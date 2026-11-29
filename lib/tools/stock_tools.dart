@@ -376,17 +376,22 @@ List<AppTool> buildStockTools({bool enabled = true}) {
         ),
       }),
       promptHint:
-          '缠论结论要给依据：中枢区间、背驰力度、买卖点位置。买卖点不是买卖建议，'
-          '要说清它成立的条件和失效的价位。'
-          '`last.is_intraday=true` 说明最后一根还没收盘：它的价格会一直漂，'
-          '不能当收盘价、也不能当「现状」写进结论（要写就写「盘中价，收盘后需重取」）。'
-          '背驰信号带 `macd_area_prev` / `macd_area_cur`，面积比可以直接自己算，'
-          '不要再说「面积是公式内部算的无法复算」。'
-          '中枢与买卖点都带 `date`，引用时写日期，不要只写索引。'
-          '不要跨工具比较中枢「个数」：不同工具用的 K 线根数不同，个数本来就会变；'
-          '要看个数就用 `bars_used` 自己核对。'
-          '`repaints=true` 是 BACKSET 的固有行为：中枢右端会随新 K 线后延，'
-          '图上看到的结构不等于当时就能确认的结构，报告里要写明这一点。',
+          '返回分三块，按这个顺序读：\n'
+          '1) `structure_type` + `position`：走势类型（上涨趋势/下跌趋势/盘整/无中枢）'
+          '与现价位置（中枢上方/内/下方）。这是结构总判断，先看它。\n'
+          '2) `boxes`：每个中枢带 `level`（笔级别/线段级别/本级别/更高级别）、'
+          '`evolution`（新生/延伸/扩展）、`height`、`pen_count`。'
+          '级别是按跨度估计的（`level_estimated=true`），回答时说明是估计值。\n'
+          '3) `divergences` + `points`：背驰带 `area_prev`/`area_cur`，'
+          '强度 = 1 - area_cur/area_prev，可以自己复算；'
+          '买卖点带 `box_zg`/`box_zd` 引用链，二买二卖还带 `ref_kind`/`ref_idx` 指向一买一卖。\n'
+          '回答要求：\n'
+          '· 买卖点必须给失效价位（跌破/突破哪个价），不要说「注意风险」这类空话。\n'
+          '· 背驰必须说清是哪两段、围绕哪个中枢，不要只说「有背驰」。\n'
+          '· 三买/三卖不需要背驰——它是回抽确认，不要把它和背驰混为一谈。\n'
+          '· `last.is_intraday=true` 时说明是盘中价，收盘后需重取。\n'
+          '· `repaints=true` 是 BACKSET 的固有行为，中枢右端会随新 K 线后延。\n'
+          '· 不要描述数据来源、缓存、根数——用户不看这些。',
       execute: (args) async {
         try {
           final symbol = resolveSymbol(args['symbol']);

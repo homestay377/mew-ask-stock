@@ -4,19 +4,31 @@
 /// 不需要先切面板、也不需要读屏幕。
 library;
 
+import 'chan_analysis.dart';
 import 'chan_cache.dart';
+import 'chan_summary.dart';
 import 'chanlun.dart';
 import 'data_quality.dart';
 import 'numbers.dart';
-import 'stock_fundamental.dart';
 import 'stock_source.dart';
 
 /// 单个标的的缠论分析结果（含渲染好的中文摘要）。
 class StockAnalysis {
-  StockAnalysis({required this.series, required this.chan, required this.summary, required this.elapsedMs});
+  StockAnalysis({
+    required this.series,
+    required this.chan,
+    required this.analysis,
+    required this.summary,
+    required this.elapsedMs,
+  });
 
   final KlineSeries series;
   final ChanResult chan;
+
+  /// 分析层结果：级别、演化、背驰、买卖点、走势类型。
+  ///
+  /// 公式只管画线（笔、中枢 ZG/ZD），这些判断是分析层补的。
+  final ChanAnalysis analysis;
 
   /// 给模型读的中文摘要，已包含所有关键数字。
   final String summary;
@@ -48,45 +60,54 @@ class StockAnalysis {
     },
     'pens': chan.pens.length,
     'bars_used': series.bars.length,
-    // 中枢、背驰、买卖点都带日期：只给索引，模型只能自己换算，还会猜错 ±1 个交易日。
+
+    // ---------- 分析层结果（公式不做的部分）----------
+    'structure_type': analysis.structureType,
+    'position': analysis.position,
+
+    // 中枢：带级别、演化类型、高度。级别是估计值（见 ChanAnalyzer 注释）。
     'boxes': [
+      for (final b in analysis.boxes)
+        {
+          ...b.toJson(),
+          'start_date': StockAnalyzer._dateAt(series, b.s),
+          'end_date': StockAnalyzer._dateAt(series, b.e),
+          'level_estimated': true,
+        },
+    ],
+
+    // 背驰：带两段面积，模型能自己复算强度
+    'divergences': [
+      for (final d in analysis.divergences)
+        {
+          ...d.toJson(),
+          'date': StockAnalyzer._dateAt(series, d.idx),
+          'box_start_date': StockAnalyzer._dateAt(series, d.box.s),
+          'box_end_date': StockAnalyzer._dateAt(series, d.box.e),
+        },
+    ],
+
+    // 买卖点：带中枢引用链与失效条件
+    'points': [
+      for (final p in analysis.points)
+        {
+          ...p.toJson(),
+          'date': StockAnalyzer._dateAt(series, p.idx),
+        },
+    ],
+
+    // 公式自己的笔与中枢（画线用），保留兼容
+    'formula_boxes': [
       for (final b in chan.boxes)
         {
           'tag': b.tag,
           'start': b.s,
           'end': b.e,
-          'start_date': StockAnalyzer._dateAt(series, b.s),
-          'end_date': StockAnalyzer._dateAt(series, b.e),
           'zg': r2(b.zg),
           'zd': r2(b.zd),
         },
     ],
-    'signals': [
-      for (final s in chan.signals)
-        {
-          'idx': s.idx,
-          'date': StockAnalyzer._dateAt(series, s.idx),
-          'type': s.type,
-          'label': s.label,
-          'price': r2(s.price),
-          'strength': s.strength,
-          // 原始面积一起给：模型才能自己核「哪一段 vs 哪一段」，
-          // 而不是只能说「面积是公式内部算的，无法复算」。
-          if (s.fromIdx != null) 'from_idx': s.fromIdx,
-          if (s.areaPrev != null) 'macd_area_prev': r2(s.areaPrev),
-          if (s.areaCur != null) 'macd_area_cur': r2(s.areaCur),
-        },
-    ],
-    'points': [
-      for (final p in chan.points)
-        {
-          'idx': p.idx,
-          'date': StockAnalyzer._dateAt(series, p.idx),
-          'label': p.label,
-          'price': r2(p.price),
-          'reason': p.reason,
-        },
-    ],
+
     // BACKSET 导致中枢右端会随新数据后延；显式告诉模型，别把它当成终稿。
     'repaints': true,
     'repaints_note': '中枢右端会随新 K 线后延（公式用了 BACKSET），图上看到的结构不等于当时就能确认的结构',
@@ -130,110 +151,18 @@ class StockAnalyzer {
       symbol: series.symbol,
       name: series.name,
     );
+    // ★ 分析层：公式只画笔和中枢，级别/背驰/买卖点/走势类型在这里补
+    final an = ChanAnalyzer.analyze(bars: series.bars, chan: chan);
     sw.stop();
     return StockAnalysis(
       series: series,
       chan: chan,
-      summary: renderSummary(series, chan),
+      analysis: an,
+      summary: renderChanSummary(series, chan, an),
       elapsedMs: sw.elapsedMilliseconds,
     );
   }
 
-  /// 渲染成中文摘要。
-  ///
-  /// ## 与旧版的差别
-  ///
-  /// 旧版把每个「没有」「拿不到」都写成一行，模型会照抄进回答：
-  /// ```
-  /// 没有识别到背驰信号。
-  /// 没有识别到三类买卖点。
-  /// 估值数据拿不到（涨幅/停牌原因，或该标的不适用）
-  /// 没有财报数据（ETF、指数、或上市不足一期）
-  /// 近期没有上龙虎榜记录
-  /// ⚠ 拿不到的数据不要猜，直接告诉用户查不到。
-  /// ```
-  /// 用户要的是结论，不是这份操作日志。
-  ///
-  /// 新版口径：
-  ///  - **缺失即沉默**：没有信号就整段不出现
-  ///  - **故障必须说**：接口失败、降级、单位可疑 —— 影响可信度，必须留
-  ///  - **一次说清**：同一类问题合并成一行
-  ///  - **给替代**：拿不到估值就说用结构判断，不要只说拿不到
-  static String renderSummary(KlineSeries s, ChanResult r) {
-    // 空列表直接返回说明，避免 s.last / s.first 抛 RangeError
-    if (s.bars.isEmpty) return '【${s.name} ${s.symbol}】本次没有取到 K 线。';
-
-    final b = StringBuffer();
-    final last = s.last;
-    final q = s.quality;
-    final clock = s.clock;
-
-    // ---------- 可信度 ----------
-    final conf = _confidenceOf(s, q);
-    final intraday = clock.closed == false;
-
-    // ---------- 头部：一句话说清是什么、什么时候、多少钱 ----------
-    b.writeln('【${s.name} ${s.symbol} · ${periodName(s.period)}】');
-    b.writeln(
-      '${intraday ? '现价' : '收盘'} ${fmtNum(last.c)}'
-      '（${_pct(last.c, last.o)}，${displayBarTime(s.period, last.t)}${intraday ? ' 盘中' : ''}）'
-      ' · 高 ${fmtNum(last.h)} 低 ${fmtNum(last.l)}',
-    );
-
-    // ---------- 数据来历：只留最短的一行 ----------
-    // 不写「数据质量存疑」「XX 对不上」这类话：脏数据在取数层已经净化掉了，
-    // 报告里再提一遍只是噪音。用户要的是结论，不是质检日志。
-    b.writeln('数据：${_shortProvenance(s, conf)}');
-
-    // ---------- 结构 ----------
-    b.writeln('笔 ${r.pens.length} 个，中枢 ${r.boxes.length} 个');
-    if (r.boxes.isNotEmpty) {
-      b.writeln('中枢：');
-      for (final box in r.boxes) {
-        b.writeln(
-          '  ${box.tag} ${_dateAt(s, box.s)}~${_dateAt(s, box.e)} '
-          'ZG=${fmtNum(box.zg)} ZD=${fmtNum(box.zd)}',
-        );
-      }
-    }
-
-    final pos = r.stats.boxPosition;
-    if (pos != null && pos.isNotEmpty) b.writeln('现价位置：$pos');
-
-    // ---------- 信号：没有就整段消失 ----------
-    if (r.signals.isNotEmpty) {
-      b.writeln('背驰 ${r.signals.length} 处：');
-      for (final sig in r.signals) {
-        b.writeln('  ${sig.label} ${_dateAt(s, sig.idx)} @${fmtNum(sig.price)}（衰减 ${sig.strength}）');
-      }
-    }
-
-    if (r.points.isNotEmpty) {
-      b.writeln('买卖点 ${r.points.length} 个：');
-      for (final p in r.points) {
-        b.writeln('  ${p.label} ${_dateAt(s, p.idx)} @${fmtNum(p.price)} —— ${p.reason}');
-      }
-    }
-
-    // ---------- 工具限制：只在真的影响结论时才说 ----------
-    if (r.unknownFunctions.isNotEmpty) {
-      b.writeln('限制：${r.unknownFunctions.length} 个公式函数未实现，依赖它们的判断不可用');
-    }
-
-    if (r.errors.isNotEmpty) {
-      b.writeln('限制：公式解析有 ${r.errors.length} 条错误，结果可能不完整');
-    }
-
-    return b.toString().trimRight();
-  }
-
-  /// 一句话来历。压到最短：源 · 复权 · 可信度。
-  ///
-  /// 不写「缓存 3 天前」「主源降级」这些——它们属于运维信息，
-  /// 对「这只股票现在什么结构」没有帮助，只会挤占阅读注意力。
-  /// 真正需要警惕的情况（摘牌、停牌）由 `_confidenceOf` 直接降级，
-  /// 在「可信度」两个字上体现就够了。
-  static String _shortProvenance(KlineSeries s, String conf) => '${s.source}·${s.adjust} · 可信度$conf';
 
   /// 可信度评级。规则保守：宁可说「中」，不要说「高」。
   static String _confidenceOf(KlineSeries s, KlineQuality q) {
@@ -275,13 +204,6 @@ class StockAnalyzer {
     return '低';
   }
 
-  /// 涨跌幅。基准为 0 时给「—」，不要算出 Infinity。
-  static String _pct(double now, double base) {
-    if (base == 0 || !base.isFinite) return '—';
-    final p = (now - base) / base * 100;
-    final sign = p >= 0 ? '+' : '';
-    return '$sign${p.toStringAsFixed(2)}%';
-  }
 
   /// 取第 [i] 根 K 线的日期；越界返回「?」。
   static String _dateAt(KlineSeries s, int i) {
