@@ -194,6 +194,7 @@ class Quote {
     this.floatCap,
     this.totalCap,
     this.fallbackReason,
+    this.source = 'tencent',
   });
 
   final String symbol;
@@ -215,6 +216,20 @@ class Quote {
   ///
   /// 东财是**延迟行情**，字段一样但时效不同；不标出来模型会把延迟价当实时价用。
   final String? fallbackReason;
+
+  /// 数据来自哪个源：`tencent` / `sina` / `eastmoney`。
+  ///
+  /// 这个字段的意义不是「记录日志」，而是让上层能给「字段缺失」做正确归因：
+  /// 新浪快照根本没有 PE/PB，降级到新浪时估值必然为 null，
+  /// 这时候说「该标的不适用」是错的，应该说「当前源没有这个字段」。
+  final String source;
+
+  /// 给人看的源名称。
+  String get sourceLabel => switch (source) {
+    'sina' => '新浪',
+    'eastmoney' => '东财',
+    _ => '腾讯',
+  };
 
   /// 换手率（%）
   final double? turnover;
@@ -244,6 +259,7 @@ class Quote {
     floatCap: floatCap,
     totalCap: totalCap,
     fallbackReason: reason,
+    source: source,
   );
 
   /// 这份快照是不是延迟行情（东财备源）。
@@ -313,30 +329,85 @@ class StockSource {
 
   // ------------------------------------------------------------ 代码规范化
 
-  /// 把用户输入（`300274` / `sz300274` / `阳光电源`）规范成腾讯用的 `sz300274`。
+  /// 把用户输入（`300274` / `sz300274`）规范成腾讯用的 `sz300274`。
   ///
-  /// 纯数字按 A 股规则补前缀：6/9 开头沪市，0/2/3 开头深市，4/8 开头北交所。
+  /// **按代码段判市场，不按首位数字猜。** 旧实现按首位猜，实测在这些段上全错：
+  ///  - `920xxx` 北交所新段 → 旧实现给 sh/sz，腾讯返回空
+  ///  - `110/111/113/118/132` 沪市可转债 → 旧实现给 sz，名称丢失
+  ///  - `51x/56x/58x` 沪市 ETF → 旧实现给 sz，名称丢失
+  ///  - `000688` 科创50指数 → 旧实现给 sz，取到「国城矿业」
+  ///
+  /// 判定顺序：指数白名单 → 北交所 → 可转债 → 沪市 → 深市。
+  /// 白名单必须最先判：同一个 6 位数字在沪深两边可能都存在。
   String normalize(String input) {
     final s = input.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '');
     if (s.isEmpty) throw StockDataError('股票代码不能为空');
 
-    // 已经是 sz300274 / sh600519 形式
+    // 已带前缀：前缀与代码段矛盾时以代码段为准，避免上游错误传染
     final m = RegExp(r'^(sh|sz|bj)(\d{6})$').firstMatch(s);
-    if (m != null) return s;
+    if (m != null) {
+      final six = m.group(2)!;
+      return '${_marketOf(six, declared: m.group(1)!).prefix}$six';
+    }
 
-    // 境外品种原样透传：腾讯用 usIXIC / usAAPL / hk00700 这类代码
+    // 境外品种原样透传：腾讯用 usAAPL / hk00700 这类代码
     final us = RegExp(r'^(us|hk)([a-z]+\.?[a-z]*|\d{4,5})$').firstMatch(s);
     if (us != null) return s;
 
-    // 纯 6 位数字
     if (RegExp(r'^\d{6}$').hasMatch(s)) {
-      final c = s[0];
-      if (c == '6' || c == '9') return 'sh$s';
-      if (c == '4' || c == '8') return 'bj$s';
-      return 'sz$s';
+      return '${_marketOf(s).prefix}$s';
     }
 
-    throw StockDataError('无法识别的代码「$input」，请用 6 位数字或 sh/sz 前缀');
+    throw StockDataError('无法识别的代码「$input」，请用 6 位数字或 sh/sz/bj 前缀');
+  }
+
+  /// 指数白名单：这些代码在沪深两边都可能存在，必须显式指定市场。
+  /// 不做白名单就会出现「000688 → 国城矿业」这种事。
+  ///
+  /// `000001` 刻意**不**放进白名单：它既是上证指数也是平安银行，
+  /// 用户输入 000001 时几乎都是指平安银行。要上证指数请写「上证指数」或 sh000001。
+  static const _indexSh = <String>{
+    '000010',
+    '000016',
+    '000300',
+    '000688',
+    '000852',
+    '000905',
+    '000906',
+    '000985',
+  };
+
+  /// 判定 6 位代码属于哪个市场。
+  ///
+  /// [declared] 是调用方给的前缀，只在判不出来时兜底。
+  static ({String prefix, String label}) _marketOf(String six, {String? declared}) {
+    // 1) 指数白名单优先级最高
+    if (_indexSh.contains(six)) return (prefix: 'sh', label: '指数');
+    if (six.startsWith('399')) return (prefix: 'sz', label: '指数');
+
+    // 2) 北交所：4xx/8xx 老段，920xxx 新段（东财有完整 K 线）
+    if (six.startsWith('4') || six.startsWith('8') || six.startsWith('920')) {
+      return (prefix: 'bj', label: '北交所');
+    }
+
+    // 3) 可转债：沪 110/111/113/118/132，深 123/127/128
+    if (RegExp(r'^1(1[0138]|32)').hasMatch(six)) return (prefix: 'sh', label: '沪市可转债');
+    if (RegExp(r'^12[378]').hasMatch(six)) return (prefix: 'sz', label: '深市可转债');
+
+    // 4) 沪市：6xx 股票、900 B股、5xx 基金
+    if (six.startsWith('6') || six.startsWith('900') || six.startsWith('5')) {
+      return (prefix: 'sh', label: '沪市');
+    }
+
+    // 5) 深市：0xx/2xx/3xx 股票，15x/16x/18x 基金
+    if (six.startsWith('0') || six.startsWith('2') || six.startsWith('3')) {
+      return (prefix: 'sz', label: '深市');
+    }
+    if (RegExp(r'^1[5-8]').hasMatch(six)) return (prefix: 'sz', label: '深市基金');
+
+    // 6) 判不出来：用调用方给的前缀，没有就报错，不猜
+    if (declared != null) return (prefix: declared, label: '未知');
+    throw StockDataError('无法判断「$six」属于哪个市场，请显式加 sh/sz/bj 前缀');
   }
 
   // ------------------------------------------------------------- K 线
@@ -696,10 +767,14 @@ class StockSource {
       price: num_(3),
       high: num_(4),
       low: num_(5),
-      // 新浪成交量单位是「股」，腾讯是「手」：除以 100 统一成手。
-      volume: num_(8) / 100,
+      // ★ 新浪 g[8] 单位就是「股」，原样保留。
+      //   旧代码在这里 `/100`，导致降级到新浪时量能缩小 100 倍（实测 sh600519：
+      //   3980835 股被算成 39808 手，而腾讯给的是 3980800 股）。
+      //   现在三个源统一成「股」。
+      volume: num_(8),
       amount: num_(9) == 0 ? null : num_(9),
       time: f.length > 31 ? '${f[30]} ${f[31]}' : null,
+      source: 'sina',
     );
   }
 
@@ -728,8 +803,10 @@ class StockSource {
       open: _d(f[5]) ?? 0,
       high: _d(f[33]) ?? 0,
       low: _d(f[34]) ?? 0,
-      volume: (_d(f[6]) ?? 0) * 100, // 手 -> 股
-      amount: (_d(f[37]) ?? 0) * 10000, // 万元 -> 元
+      // ★ 三个源统一口径：volume 是「股」，amount 是「元」，市值是「亿」。
+      //   腾讯 f[6] 手 → 股；f[37] 万元 → 元。
+      volume: (_d(f[6]) ?? 0) * 100,
+      amount: (_d(f[37]) ?? 0) * 10000,
       time: f[30],
       pe: ratio(39),
       pb: ratio(46),
@@ -743,9 +820,13 @@ class StockSource {
     // 东财 secid：沪市前缀 1，深市/北交所前缀 0
     final market = code.startsWith('sh') ? '1' : '0';
     final num = code.substring(2);
+    // ★ 用 push2 而不是 push2delay：实测 push2 完全可用且是实时行情，
+    //   旧代码用延迟源，等于把延迟价当实时价讲给用户。
+    //   字段补齐 PE/PB/换手/市值，让降级到东财时估值不丢。
     final body = await _text(
-      'https://push2delay.eastmoney.com/api/qt/stock/get'
-      '?secid=$market.$num&fields=f43,f44,f45,f46,f47,f48,f57,f58,f60,f169,f170',
+      'https://push2.eastmoney.com/api/qt/stock/get'
+      '?secid=$market.$num'
+      '&fields=f43,f44,f45,f46,f47,f48,f57,f58,f60,f116,f117,f162,f167,f168',
     );
     final root = jsonDecode(body);
     final data = root is Map ? root['data'] : null;
@@ -753,8 +834,19 @@ class StockSource {
 
     double px(Object? v) {
       final d = _d(v) ?? 0;
-      return d / 100; // 东财价格字段是分
+      return d / 100; // 东财价格字段单位是「分」
     }
+
+    /// 东财的比率字段（PE/PB/换手）都放大了 100 倍。
+    /// 0 当成「没有」：ETF/指数接口给 0.00，显示成 0 倍会误导。
+    double? ratio(Object? v) {
+      final d = _d(v);
+      if (d == null || d == 0) return null;
+      return d / 100;
+    }
+
+    final totalCap = _d(data['f116']);
+    final floatCap = _d(data['f117']);
 
     return Quote(
       symbol: code,
@@ -764,8 +856,17 @@ class StockSource {
       open: px(data['f46']),
       high: px(data['f44']),
       low: px(data['f45']),
-      volume: _d(data['f47']) ?? 0,
+      // ★ f47 单位是「手」，×100 统一成「股」，和腾讯/新浪一致。
+      volume: (_d(data['f47']) ?? 0) * 100,
+      // f48 单位是「元」，原样。
       amount: _d(data['f48']),
+      pe: ratio(data['f162']),
+      pb: ratio(data['f167']),
+      turnover: ratio(data['f168']),
+      // 东财市值单位是「元」，Quote 的口径是「亿」，转一下。
+      floatCap: (floatCap == null || floatCap <= 0) ? null : floatCap / 1e8,
+      totalCap: (totalCap == null || totalCap <= 0) ? null : totalCap / 1e8,
+      source: 'eastmoney',
     );
   }
 
@@ -1058,14 +1159,12 @@ class StockSource {
   ///
   /// ★ 必须用 SECUCODE 而不是 SECURITY_CODE：后者不带市场，
   ///   `000001` 会同时匹配到上证指数和平安银行，指数被查出一堆财报数据。
-  static String _emSecucode(String code) {
-    final suffix = switch (code.substring(0, 2)) {
-      'sh' => 'SH',
-      'bj' => 'BJ',
-      _ => 'SZ',
-    };
-    return '${code.substring(2)}.$suffix';
-  }
+  /// 东财 datacenter 过滤用的 SECURITY_CODE：**纯 6 位，不带市场后缀**。
+  ///
+  /// 不要用 SECUCODE（`600519.SH` 这种）：该字段的过滤在 2026-11 已失效，
+  /// 传进去会返回 `{"code":9201,"返回数据为空"}`，导致财报和龙虎榜永远是空列表，
+  /// 然后摘要把它说成「这只股票没有财报」——归因完全错了。
+  static String _emSecurityCode(String code) => code.length >= 8 ? code.substring(2) : code;
 
   /// 取一只股票的估值、财报、龙虎榜。
   ///
@@ -1078,7 +1177,19 @@ class StockSource {
     final boards = results[2] as List<BillBoard>;
 
     final notes = <String>[];
-    if (val == null || val.isEmpty) notes.add('估值数据拿不到（涨幅/停牌原因，或该标的不适用）');
+    if (val == null || val.isEmpty) {
+      // ★ 归因要分清三种情况，旧代码一律写「该标的不适用」，是错的：
+      //   1) 降级到了新浪/东财延迟源：新浪快照只有 34 个字段，根本没有 PE/PB，
+      //      这是**源的限制**，不是标的问题。
+      //   2) 腾讯成功但字段为 0：ETF/指数确实没有 PE/PB。
+      //   3) 腾讯挂了：接口故障。
+      final q = await _lastQuoteForNote(code);
+      if (q != null && q.fallbackReason != null) {
+        notes.add('估值取不到：主源失败已降级到 ${q.sourceLabel}，该源没有 PE/PB 字段（不代表该标的没有）');
+      } else {
+        notes.add('估值取不到：ETF/指数没有 PE/PB，或该标的停牌');
+      }
+    }
     // 区分「接口挂了」和「真没有」：原来两者都写成「没有财报数据」，
     // 东财字段一改就会把接口故障说成「ETF/指数没有财报」。
     if (reports.isEmpty) {
@@ -1136,18 +1247,39 @@ class StockSource {
   /// 用来把「接口挂了」和「这只标的本来就没有财报」区分开。
   String? _lastReportsError;
 
+  /// 最近一次快照的来源标记，用于给「估值取不到」做正确归因。
+  /// 值为 `tencent` / `sina` / `eastmoney`，null 表示还没取过。
+  String? _lastQuoteSource;
+
+  /// 取最近一次快照来源，供归因使用。失败返回 null。
+  Future<({String sourceLabel, String? fallbackReason})?> _lastQuoteForNote(String code) async {
+    try {
+      final q = await quoteCached(code);
+      return (sourceLabel: q.sourceLabel, fallbackReason: q.fallbackReason);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 最近一次拉龙虎榜失败的原因。
   String? _lastBoardsError;
 
   Future<List<Report>> _reports(String code) async {
     _lastReportsError = null;
     try {
-      // ★ 不能带 sortColumns=REPORT_DATE：该列不存在，接口会报 9501。
-      //   默认返回已经按报告期倒序。
+      // ★ 三个实测到的坑（2026-11-29 验证）：
+      //   1) filter 必须用 SECURITY_CODE，不能用 SECUCODE：
+      //      SECUCODE 过滤返回 {"code":9201,"返回数据为空"}，财报永远空列表。
+      //   2) filter 里的 = 和 " 不能被二次编码，否则东财解析不出来。
+      //      所以这里手动拼串，不要用 Uri(queryParameters:)。
+      //   3) 必须显式 sortColumns=REPORTDATE&sortTypes=-1。
+      //      旧注释说「默认已倒序」是错的，实测返回 2025Q3 排在 2026Q3 前面，
+      //      拿 rows.first 当最新一期会拿到一年前的数据。
       final body = await _text(
         'https://datacenter-web.eastmoney.com/api/data/v1/get'
         '?reportName=RPT_LICO_FN_CPD&columns=ALL'
-        '&filter=(SECUCODE%3D%22${_emSecucode(code)}%22)&pageSize=4&pageNumber=1',
+        '&filter=(SECURITY_CODE="${_emSecurityCode(code)}")'
+        '&sortColumns=REPORTDATE&sortTypes=-1&pageSize=4&pageNumber=1',
       );
       final root = jsonDecode(body);
       final result = root is Map ? root['result'] : null;
@@ -1187,11 +1319,12 @@ class StockSource {
   Future<List<BillBoard>> _boards(String code) async {
     _lastBoardsError = null;
     try {
+      // 同财报：SECUCODE 过滤已失效，必须用 SECURITY_CODE。
       final body = await _text(
         'https://datacenter-web.eastmoney.com/api/data/v1/get'
         '?reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=ALL'
-        '&filter=(SECUCODE%3D%22${_emSecucode(code)}%22)&pageSize=5'
-        '&sortColumns=TRADE_DATE&sortTypes=-1',
+        '&filter=(SECURITY_CODE="${_emSecurityCode(code)}")'
+        '&sortColumns=TRADE_DATE&sortTypes=-1&pageSize=5&pageNumber=1',
       );
       final root = jsonDecode(body);
       final result = root is Map ? root['result'] : null;

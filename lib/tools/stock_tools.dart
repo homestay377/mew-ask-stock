@@ -19,7 +19,7 @@ import '../stock/stock_analyzer.dart';
 import '../stock/numbers.dart';
 import '../stock/period_resolver.dart';
 import '../stock/stock_fundamental.dart';
-import '../stock/market_router.dart';
+import '../stock/route_table.dart';
 import '../stock/stock_source.dart';
 import 'tool.dart';
 
@@ -69,16 +69,21 @@ String? panelPeriod() {
 /// 用户看到的是转圈，模型看到的是「取不到」。这里先分诊，
 /// 该走 App 的直接把路指出来，省一轮工具调用和一分钟等待。
 /// 返回 null 表示这是接口能覆盖的标的，继续正常取数。
+///
+/// ★ 判定统一走 [RouteTable]，不再用 `MarketRouter.decide`。
+///   两套判定并存就会出现「路由说走接口、这里说走 App」的自相矛盾：
+///   旧的 `MarketRouter` 把北交所全判成 App，而东财 push2his 上北交所
+///   有完整前复权 K 线，现在应该走接口。
 String? routeAway(String symbol) {
-  final d = MarketRouter.decide(symbol);
-  if (d.isApi) return null;
+  final plan = RouteTable.plan(null, symbol);
+  if (plan.route != DataRoute.app) return null;
   return jsonEncode({
-    'error': '${d.kind.label}「$symbol」不在本地行情接口的覆盖范围，K 线面板也画不出来。',
+    'error': '${plan.kind}「$symbol」不在本地行情接口的覆盖范围，K 线面板也画不出来。',
     'route': 'app',
-    'app': d.app,
-    'reason': d.reason,
+    'app': plan.app,
+    'reason': plan.reason,
     'next':
-        '用 vd_open 打开「${d.app}」，搜「$symbol」，再用 vd_observe 读界面文字；'
+        '用 vd_open 打开「${plan.app}」，搜「$symbol」，再用 vd_observe 读界面文字；'
         '这类品种不做缠论与多周期计算，也不要把界面上读到的数字说成接口取的。',
   });
 }
@@ -490,7 +495,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final symbols = rawSymbols.split(RegExp(r'[,，\s]+')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
           if (symbols.isEmpty) return jsonEncode({'error': 'symbols 解析后为空'});
           // 多级别对照只对接口覆盖的标的成立；混进外汇/黄金会让整次调用白跑。
-          final unsupported = symbols.where((s) => !MarketRouter.decide(s).isApi).toList();
+          final unsupported = symbols.where((s) => RouteTable.plan(null, s).route == DataRoute.app).toList();
           if (unsupported.isNotEmpty) return routeAway(unsupported.first)!;
           // 只分析一只时把面板切过去；多只对比不切，否则面板会停在他不看的那只上。
           if (symbols.length == 1) await focusPanel(symbols.first);
@@ -731,7 +736,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
               .take(20)
               .toList();
           // 扫描是 A 股内部的事：混进外汇/黄金只会让 20 只全报「取数失败」。
-          final unsupported = symbols.where((s) => !MarketRouter.decide(s).isApi).toList();
+          final unsupported = symbols.where((s) => RouteTable.plan(null, s).route == DataRoute.app).toList();
           if (unsupported.isNotEmpty) return routeAway(unsupported.first)!;
           final period = '${args['period'] ?? 'day'}';
 

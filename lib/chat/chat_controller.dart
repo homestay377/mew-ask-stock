@@ -30,6 +30,8 @@ import '../tools/local_tools.dart';
 import '../tools/phone_tools.dart';
 import '../tools/virtual_display_tools.dart';
 import '../tools/mcp.dart';
+import '../stock/route_injection.dart';
+import '../stock/stock_bridge.dart';
 import '../tools/stock_tools.dart';
 import '../tools/tool.dart';
 import '../tools/workspace_tools.dart';
@@ -302,6 +304,48 @@ class ChatController extends ChangeNotifier {
     }
   }
 
+  /// 最后一条用户消息的纯文本，用来判断本题该走哪条取数路线。
+  ///
+  /// 只取 text part：图片、工具结果都不算「用户在问什么」。
+  /// 取不到返回 null，路由层会退化成「按总纲自己判断」。
+  String? _lastUserText() {
+    final msgs = _conv.currentMessages;
+    for (var i = msgs.length - 1; i >= 0; i--) {
+      final m = msgs[i];
+      if (m.role != Role.user) continue;
+      final text = m.text.trim();
+      return text.isEmpty ? null : text;
+    }
+    return null;
+  }
+
+  /// 从最近用户消息里粗略提取股票代码/名称，供路由层判定标的类型。
+  ///
+  /// 只是「提取线索」，不是解析器：真正的规范化在 StockSource.normalize 里做。
+  /// 提取不到就返回 null，让路由层按问题本身判断。
+  String? _lastStockSymbol() {
+    final text = _lastUserText();
+    if (text == null) return null;
+
+    // 显式带前缀的代码优先
+    final prefixed = RegExp(r'\b(sh|sz|bj)\d{6}\b', caseSensitive: false).firstMatch(text);
+    if (prefixed != null) return prefixed.group(0)!.toLowerCase();
+
+    // 港股
+    final hk = RegExp(r'\bhk\d{4,5}\b', caseSensitive: false).firstMatch(text);
+    if (hk != null) return hk.group(0)!.toLowerCase();
+
+    // 纯 6 位数字
+    final six = RegExp(r'\b\d{6}\b').firstMatch(text);
+    if (six != null) return six.group(0);
+
+    // 面板当前标的兜底：用户说「这只」时，面板就是答案
+    final cur = stockPanelRequest.currentSymbol;
+    if (cur != null && cur.isNotEmpty) return cur;
+
+    return null;
+  }
+
   Future<List<AppTool>> _collectTools(ModelConfig model) async {
     final a = assistant;
     final s = settings;
@@ -508,7 +552,13 @@ class ChatController extends ChangeNotifier {
           extraModeIds: _conv.modeIds,
           memories: memories,
           recentTitles: recent,
-          toolHints: [for (final tool in tools) ?tool.promptHint],
+          toolHints: [
+            for (final tool in tools) ?tool.promptHint,
+            // 取数路由总纲：必须在工具说明之后注入，优先级更高。
+            // 规则只写在这里一处，工具层不再各自重复判断。
+            if (a.enableStockTools)
+              buildRouteHints(question: _lastUserText(), symbol: _lastStockSymbol()),
+          ],
         );
         final params = GenerationParams(
           model: model,

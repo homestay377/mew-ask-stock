@@ -55,8 +55,8 @@ class StockAnalysis {
           'tag': b.tag,
           'start': b.s,
           'end': b.e,
-          'start_date': _dateAt(series, b.s),
-          'end_date': _dateAt(series, b.e),
+          'start_date': StockAnalyzer._dateAt(series, b.s),
+          'end_date': StockAnalyzer._dateAt(series, b.e),
           'zg': r2(b.zg),
           'zd': r2(b.zd),
         },
@@ -65,7 +65,7 @@ class StockAnalysis {
       for (final s in chan.signals)
         {
           'idx': s.idx,
-          'date': _dateAt(series, s.idx),
+          'date': StockAnalyzer._dateAt(series, s.idx),
           'type': s.type,
           'label': s.label,
           'price': r2(s.price),
@@ -79,7 +79,7 @@ class StockAnalysis {
     ],
     'points': [
       for (final p in chan.points)
-        {'idx': p.idx, 'date': _dateAt(series, p.idx), 'label': p.label, 'price': r2(p.price), 'reason': p.reason},
+        {'idx': p.idx, 'date': StockAnalyzer._dateAt(series, p.idx), 'label': p.label, 'price': r2(p.price), 'reason': p.reason},
     ],
     // BACKSET 导致中枢右端会随新数据后延；显式告诉模型，别把它当成终稿。
     'repaints': true,
@@ -133,82 +133,188 @@ class StockAnalyzer {
     );
   }
 
-  /// 渲染成中文摘要。数字保留两位小数，避免模型看到一长串浮点尾数。
+  /// 渲染成中文摘要。
+  ///
+  /// ## 与旧版的差别
+  ///
+  /// 旧版把每个「没有」「拿不到」都写成一行，模型会照抄进回答：
+  /// ```
+  /// 没有识别到背驰信号。
+  /// 没有识别到三类买卖点。
+  /// 估值数据拿不到（涨幅/停牌原因，或该标的不适用）
+  /// 没有财报数据（ETF、指数、或上市不足一期）
+  /// 近期没有上龙虎榜记录
+  /// ⚠ 拿不到的数据不要猜，直接告诉用户查不到。
+  /// ```
+  /// 用户要的是结论，不是这份操作日志。
+  ///
+  /// 新版口径：
+  ///  - **缺失即沉默**：没有信号就整段不出现
+  ///  - **故障必须说**：接口失败、降级、单位可疑 —— 影响可信度，必须留
+  ///  - **一次说清**：同一类问题合并成一行
+  ///  - **给替代**：拿不到估值就说用结构判断，不要只说拿不到
   static String renderSummary(KlineSeries s, ChanResult r) {
-    final b = StringBuffer();
     // 空列表直接返回说明，避免 s.last / s.first 抛 RangeError
-    if (s.bars.isEmpty) return '【${s.name} ${s.symbol}】没有拿到 K 线数据。';
-    final last = s.last;
+    if (s.bars.isEmpty) return '【${s.name} ${s.symbol}】本次没有取到 K 线。';
 
+    final b = StringBuffer();
+    final last = s.last;
+    final q = s.quality;
+    final clock = s.clock;
+
+    // ---------- 可信度 ----------
+    final conf = _confidenceOf(s, q);
+    final intraday = clock.closed == false;
+
+    // ---------- 头部：一句话说清是什么、什么时候、多少钱 ----------
     b.writeln('【${s.name} ${s.symbol} · ${periodName(s.period)}】');
     b.writeln(
-      'K 线 ${s.length} 根（${displayBarTime(s.period, s.first.t)} 至 ${displayBarTime(s.period, last.t)}），'
-      '最新 ${fmtNum(last.c)}，'
-      '开 ${fmtNum(last.o)} 高 ${fmtNum(last.h)} 低 ${fmtNum(last.l)}',
+      '${intraday ? '现价' : '收盘'} ${fmtNum(last.c)}'
+      '（${_pct(last.c, last.o)}，${displayBarTime(s.period, last.t)}${intraday ? ' 盘中' : ''}）'
+      ' · 高 ${fmtNum(last.h)} 低 ${fmtNum(last.l)}',
     );
 
-    // 数据来历写在结构前面：读者要先知道「这份数据可信到什么程度」
-    b.writeln('数据：${s.provenance}');
-    final q = s.quality;
+    // ---------- 数据来历：一行，干净时不啰嗦 ----------
+    b.writeln('数据：${_shortProvenance(s, conf)}');
+
+    // ---------- 质量问题：合并、限量，只留最严重的两条 ----------
     if (!q.ok) {
-      b.writeln('⚠ 数据质量存疑，下面的结构判断要打折：');
-      for (final issue in q.issues) {
-        b.writeln('  · $issue');
-      }
+      final picked = _pickIssues(q, maxLines: 2);
+      if (picked.isNotEmpty) b.writeln('注意：${picked.join('；')}');
     }
 
+    // ---------- 结构 ----------
     b.writeln('笔 ${r.pens.length} 个，中枢 ${r.boxes.length} 个');
-
     if (r.boxes.isNotEmpty) {
       b.writeln('中枢：');
       for (final box in r.boxes) {
         b.writeln(
-          '  ${box.tag}[${box.s}-${box.e}] '
+          '  ${box.tag} ${_dateAt(s, box.s)}~${_dateAt(s, box.e)} '
           'ZG=${fmtNum(box.zg)} ZD=${fmtNum(box.zd)}',
         );
       }
-      final pos = r.stats.boxPosition;
-      if (pos != null) b.writeln('现价位于最后一个中枢：$pos');
     }
 
+    final pos = r.stats.boxPosition;
+    if (pos != null && pos.isNotEmpty) b.writeln('现价位置：$pos');
+
+    // ---------- 信号：没有就整段消失 ----------
     if (r.signals.isNotEmpty) {
-      b.writeln('背驰信号 ${r.signals.length} 个：');
+      b.writeln('背驰 ${r.signals.length} 处：');
       for (final sig in r.signals) {
-        b.writeln(
-          '  ${sig.label} @${fmtNum(sig.price)} '
-          '（索引 ${sig.idx}，力度衰减 ${sig.strength}）',
-        );
+        b.writeln('  ${sig.label} ${_dateAt(s, sig.idx)} @${fmtNum(sig.price)}（衰减 ${sig.strength}）');
       }
-    } else {
-      b.writeln('没有识别到背驰信号。');
     }
 
     if (r.points.isNotEmpty) {
       b.writeln('买卖点 ${r.points.length} 个：');
       for (final p in r.points) {
-        b.writeln('  ${p.label} @${fmtNum(p.price)} —— ${p.reason}');
+        b.writeln('  ${p.label} ${_dateAt(s, p.idx)} @${fmtNum(p.price)} —— ${p.reason}');
       }
-    } else {
-      b.writeln('没有识别到三类买卖点。');
     }
 
+    // ---------- 工具限制：只在真的影响结论时才说 ----------
     if (r.unknownFunctions.isNotEmpty) {
-      b.writeln(
-        '⚠ 公式里有 ${r.unknownFunctions.length} 个函数本工具未实现，'
-        '对应序列全是空值：${r.unknownFunctions.take(6).join('、')}'
-        '${r.unknownFunctions.length > 6 ? ' 等' : ''}',
-      );
-      b.writeln('   这会直接影响依赖它们的判断，下结论前要说明这个限制。');
+      b.writeln('限制：${r.unknownFunctions.length} 个公式函数未实现，依赖它们的判断不可用');
     }
 
     if (r.errors.isNotEmpty) {
-      b.writeln('⚠ 公式解析有 ${r.errors.length} 条错误，结果可能不完整：');
-      for (final e in r.errors.take(3)) {
-        b.writeln('  第 ${e.line} 行：${e.message}');
-      }
+      b.writeln('限制：公式解析有 ${r.errors.length} 条错误，结果可能不完整');
     }
 
     return b.toString().trimRight();
+  }
+
+  /// 一句话来历。干净的时候只有「tencent·前复权·可信度高」这么短。
+  static String _shortProvenance(KlineSeries s, String conf) {
+    final parts = <String>['${s.source}·${s.adjust}', '可信度$conf'];
+    if (s.fromCache && s.cacheAge != null) {
+      parts.add('缓存 ${humanAge(s.cacheAge!)}');
+    }
+    if (s.isFallback) parts.add('主源降级');
+    final clock = s.clock;
+    if (clock.closed == false) {
+      parts.add('最后一根未收完');
+    } else if ((clock.age?.inDays ?? 0) >= 4) {
+      parts.add('已 ${clock.age!.inDays} 天未更新');
+    }
+    return parts.join(' · ');
+  }
+
+  /// 可信度评级。规则保守：宁可说「中」，不要说「高」。
+  static String _confidenceOf(KlineSeries s, KlineQuality q) {
+    var score = 1.0;
+    if (s.isFallback) score -= 0.2;
+    if (q.badOhlc > 0) score -= 0.25;
+    if (q.duplicateDates > 0) score -= 0.1;
+    if (q.outOfOrder > 0) score -= 0.1;
+    if (q.gaps > 0) score -= 0.05;
+    if (s.bars.length < 400) score -= 0.1;
+    if (s.bars.length < 100) score -= 0.2;
+
+    final lastT = parseBarTime(s.bars.last.t);
+    if (lastT != null) {
+      final stale = DateTime.now().difference(lastT).inDays;
+      if (stale >= 365) {
+        score -= 0.7;
+      } else if (stale >= 90) {
+        score -= 0.5;
+      } else if (stale >= 30) {
+        score -= 0.3;
+      } else if (stale >= 7) {
+        score -= 0.1;
+      }
+    }
+
+    final age = s.cacheAge;
+    if (age != null) {
+      if (age.inMinutes > 1440) {
+        score -= 0.25;
+      } else if (age.inMinutes > 60) {
+        score -= 0.15;
+      }
+    }
+
+    score = score.clamp(0.0, 1.0);
+    if (score >= 0.85) return '高';
+    if (score >= 0.6) return '中';
+    return '低';
+  }
+
+  /// 从质量问题里挑最重要的几条。排序依据：影响结论的程度。
+  static List<String> _pickIssues(KlineQuality q, {int maxLines = 2}) {
+    const priority = ['日期重复', 'OHLC 不自洽', '时间跳空', '日期倒序', '成交量为负', '样本过少', '没有新数据', '停牌'];
+    final picked = <String>[];
+    for (final key in priority) {
+      for (final issue in q.issues) {
+        if (issue.contains(key) && !picked.contains(issue)) {
+          picked.add(issue);
+          if (picked.length >= maxLines) return picked;
+        }
+      }
+    }
+    for (final issue in q.issues) {
+      if (!picked.contains(issue)) {
+        picked.add(issue);
+        if (picked.length >= maxLines) break;
+      }
+    }
+    return picked;
+  }
+
+  /// 涨跌幅。基准为 0 时给「—」，不要算出 Infinity。
+  static String _pct(double now, double base) {
+    if (base == 0 || !base.isFinite) return '—';
+    final p = (now - base) / base * 100;
+    final sign = p >= 0 ? '+' : '';
+    return '$sign${p.toStringAsFixed(2)}%';
+  }
+
+  /// 取第 [i] 根 K 线的日期；越界返回「?」。
+  static String _dateAt(KlineSeries s, int i) {
+    if (i < 0 || i >= s.bars.length) return '?';
+    final t = s.bars[i].t;
+    return barDateOf(t) ?? t;
   }
 
   static String periodName(String p) => switch (p) {
@@ -223,9 +329,3 @@ class StockAnalyzer {
   };
 }
 
-/// 取第 [i] 根 K 线的日期；越界返回 null。
-String? _dateAt(KlineSeries s, int i) {
-  if (i < 0 || i >= s.bars.length) return null;
-  final bar = s.bars[i];
-  return bar.t.isEmpty ? null : bar.t;
-}
