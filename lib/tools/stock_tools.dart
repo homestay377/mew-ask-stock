@@ -266,6 +266,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
       promptHint:
           '这个工具只用来**看价格和趋势**：现价位置、方向、关键价位、均线。'
           '取到 K 线后先看趋势方向和关键价位，再谈结论；不要凭一根 K 线下判断。'
+          '要算分型请调 analyze_chan 读 fractals，不要用这里返回的 bars 自己数。'
           '回答里不要描述数据来历、缓存状态、质量检查——这些是内部细节。'
           '只有一种情况要提：最后一根还没收盘（`last.is_intraday=true`），'
           '这时说明「盘中价，收盘后需重取」，因为价格还会变。\n'
@@ -333,10 +334,18 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           // 走缓存：面板刚拉过同一只的话直接命中，不再重复打三级降级。
           // 缓存给的可能是 1–60 秒内的数据，quality/clock 会如实标出来。
           final s = await source.klineCached(symbol, period: period, count: count);
-          // ★ 返回给模型的根数：原来写死 30，模型想自己数分型时不够用，
-          //   会反复重取直到超时。现在按请求的 count 给，但上限 60 控制 token。
-          //   真正要分型请用 analyze_chan 的 fractals，那边是在全量历史上算的。
-          const maxBarsToModel = 60;
+          // ★ 返回给模型的根数。
+          //
+          //   历史：最初写死 30，模型想自己数分型时不够用，反复重取直到超时；
+          //   后来放到 60，实测仍然不够——包含处理会吃掉约三分之一，
+          //   60 根只剩三十几根，算出来的分型是错的。
+          //
+          //   现在按请求的 count 给，上限 250。250 根日线约 1 年，足够人工核对分型，
+          //   token 也在可接受范围（一根约 60 token，250 根约 15k）。
+          //
+          //   注意：**算分型仍然推荐 analyze_chan 的 fractals**，那边是在全量历史上
+          //   做包含处理再识别的，比模型自己数准确。这里放宽只是给模型一个可核对的原数据。
+          const maxBarsToModel = 250;
           final bars = s.bars.length > maxBarsToModel ? s.bars.sublist(s.bars.length - maxBarsToModel) : s.bars;
 
           final closes = s.bars.map((b) => b.c).toList();

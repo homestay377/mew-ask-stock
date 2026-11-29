@@ -706,6 +706,29 @@ class SubAgentRunner {
       b.writeln('【可用工具】${tools.map((t) => t.name).join('、')}。');
       b.writeln('用它们取真实数据，不要凭印象编造；取不到就写「取不到」，不要用估计值填充。');
     }
+
+    // ★ 分型专用指引。
+    //
+    // 子智能体看不到主模型的 promptHint，所以它不知道 analyze_chan 里已经算好了分型，
+    // 会跑去 stock_kline 拿 60 根 K 线自己数——但 60 根经过包含处理只剩三十几根，
+    // 算出来的分型是错的，而且它会反复重试直到超时（实测卡 4 分钟以上）。
+    //
+    // 这里只在该子智能体确实有 analyze_chan 时才注入，避免污染其他子智能体的上下文。
+    if (tools.any((t) => t.name == 'analyze_chan')) {
+      b.writeln();
+      b.writeln('【分型怎么取 · 重要】');
+      b.writeln('问「顶分型」「底分型」「强势分型」「分型停顿」「验证分型」时，');
+      b.writeln('**调一次 analyze_chan 就够，直接读返回里的 `fractals` 数组，不要自己算**。');
+      b.writeln('`fractals` 每一项已经带：`type`（top/bottom）、`strong`（是否强势）、');
+      b.writeln('`basis`（判定依据，如「右K收1485.75 > 左K高1461.60」）、`invalidation`（失效价）、');
+      b.writeln('`pause_date`（分型停顿）、`validated_by_date`（验证分型）。');
+      b.writeln('判定口径（服务端已按这个算好）：包含处理之后，');
+      b.writeln('强势底分型 = 右K**收盘价** > 左K最高价；强势顶分型 = 右K**收盘价** < 左K最低价。');
+      b.writeln('注意比较的是**收盘价**，不是右K的最高价或最低价。');
+      b.writeln('★ 不要用 stock_kline 的 bars 手数分型：那边返回的是原始序列，');
+      b.writeln('  包含处理要靠你自己做，容易数错；analyze_chan 的 fractals 已经处理好了。');
+      b.writeln('★ 也不要为此派更下一级的智能体：数据就在 analyze_chan 的返回里。');
+    }
     if (agent.readOnly) {
       b.writeln();
       b.writeln('【只读约束】你处于只读模式：只读文件、只取数据、只给结论与建议，不要尝试改动任何状态。');
