@@ -264,11 +264,16 @@ List<AppTool> buildStockTools({bool enabled = true}) {
         'count': intProp('取多少根，默认 60，最多 640'),
       }),
       promptHint:
+          '这个工具只用来**看价格和趋势**：现价位置、方向、关键价位、均线。'
           '取到 K 线后先看趋势方向和关键价位，再谈结论；不要凭一根 K 线下判断。'
           '回答里不要描述数据来历、缓存状态、质量检查——这些是内部细节。'
-          '直接给价格位置、趋势方向、关键价位的结论。'
           '只有一种情况要提：最后一根还没收盘（`last.is_intraday=true`），'
-          '这时说明「盘中价，收盘后需重取」，因为价格还会变。',
+          '这时说明「盘中价，收盘后需重取」，因为价格还会变。\n'
+          '\n'
+          '★ **不要用这个工具去数分型**。返回的 K 线根数有限（最多 60 根），'
+          '  手动数包含关系和顶底分型一定数错。要分型就用 `analyze_chan`，'
+          '  它的返回里有 `fractals` 字段，是服务端在完整历史上算好的。\n'
+          '★ 也不要为了数分型派子智能体——子智能体拿到的工具和数据和你一样，派出去只会更慢。',
       execute: (args) async {
         try {
           final symbol = resolveSymbol(args['symbol']);
@@ -328,7 +333,13 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           // 走缓存：面板刚拉过同一只的话直接命中，不再重复打三级降级。
           // 缓存给的可能是 1–60 秒内的数据，quality/clock 会如实标出来。
           final s = await source.klineCached(symbol, period: period, count: count);
-          final bars = s.bars.length > 30 ? s.bars.sublist(s.bars.length - 30) : s.bars;
+          // ★ 返回给模型的根数：原来写死 30，模型想自己数分型时不够用，
+          //   会反复重取直到超时。现在按请求的 count 给，但上限 60 控制 token。
+          //   真正要分型请用 analyze_chan 的 fractals，那边是在全量历史上算的。
+          const maxBarsToModel = 60;
+          final bars = s.bars.length > maxBarsToModel
+              ? s.bars.sublist(s.bars.length - maxBarsToModel)
+              : s.bars;
 
           final closes = s.bars.map((b) => b.c).toList();
           double? maOf(int n) {
@@ -376,7 +387,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
         ),
       }),
       promptHint:
-          '返回分三块，按这个顺序读：\n'
+          '返回四块，按这个顺序读：\n'
           '1) `structure_type` + `position`：走势类型（上涨趋势/下跌趋势/盘整/无中枢）'
           '与现价位置（中枢上方/内/下方）。这是结构总判断，先看它。\n'
           '2) `boxes`：每个中枢带 `level`（笔级别/线段级别/本级别/更高级别）、'
@@ -385,6 +396,15 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '3) `divergences` + `points`：背驰带 `area_prev`/`area_cur`，'
           '强度 = 1 - area_cur/area_prev，可以自己复算；'
           '买卖点带 `box_zg`/`box_zd` 引用链，二买二卖还带 `ref_kind`/`ref_idx` 指向一买一卖。\n'
+          '4) `fractals`：**已算好的顶底分型**，带 `strong`（是否强势）、`basis`（判定依据）、'
+          '`invalidation`（失效价）、`pause_date`（分型停顿）、`validated_by_date`（验证分型）。\n'
+          '\n'
+          '★ 问「分型」「强势分型」「有没有顶分型/底分型」时，**直接读 `fractals`，不要自己算**。\n'
+          '  分型判定口径：包含处理之后，强势底分型 = 右K收盘 > 左K最高；'
+          '强势顶分型 = 右K收盘 < 左K最低。这个口径已经在服务端算好，'
+          '不要再去 stock_kline 取原始 K 线手动数——那边只给最近 30 根，数不准。\n'
+          '  也不要为此派子智能体：数据就在这个工具的返回里。\n'
+          '\n'
           '回答要求：\n'
           '· 买卖点必须给失效价位（跌破/突破哪个价），不要说「注意风险」这类空话。\n'
           '· 背驰必须说清是哪两段、围绕哪个中枢，不要只说「有背驰」。\n'
