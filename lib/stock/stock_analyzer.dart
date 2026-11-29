@@ -89,23 +89,12 @@ class StockAnalysis {
 
     // 买卖点：带中枢引用链与失效条件
     'points': [
-      for (final p in analysis.points)
-        {
-          ...p.toJson(),
-          'date': StockAnalyzer._dateAt(series, p.idx),
-        },
+      for (final p in analysis.points) {...p.toJson(), 'date': StockAnalyzer._dateAt(series, p.idx)},
     ],
 
     // 公式自己的笔与中枢（画线用），保留兼容
     'formula_boxes': [
-      for (final b in chan.boxes)
-        {
-          'tag': b.tag,
-          'start': b.s,
-          'end': b.e,
-          'zg': r2(b.zg),
-          'zd': r2(b.zd),
-        },
+      for (final b in chan.boxes) {'tag': b.tag, 'start': b.s, 'end': b.e, 'zg': r2(b.zg), 'zd': r2(b.zd)},
     ],
 
     // BACKSET 导致中枢右端会随新数据后延；显式告诉模型，别把它当成终稿。
@@ -163,7 +152,6 @@ class StockAnalyzer {
     );
   }
 
-
   /// 可信度评级。规则保守：宁可说「中」，不要说「高」。
   static String _confidenceOf(KlineSeries s, KlineQuality q) {
     var score = 1.0;
@@ -203,7 +191,6 @@ class StockAnalyzer {
     if (score >= 0.6) return '中';
     return '低';
   }
-
 
   /// 取第 [i] 根 K 线的日期；越界返回「?」。
   static String _dateAt(KlineSeries s, int i) {

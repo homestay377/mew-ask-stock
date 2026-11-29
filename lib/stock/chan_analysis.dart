@@ -280,10 +280,7 @@ class ChanAnalyzer {
   ///
   /// [bars] 与 [chan] 必须来自**同一次**计算（同一份 K 线、同一个公式），
   /// 否则笔和中枢的索引对不上。
-  static ChanAnalysis analyze({
-    required List<Bar> bars,
-    required ChanResult chan,
-  }) {
+  static ChanAnalysis analyze({required List<Bar> bars, required ChanResult chan}) {
     final n = bars.length;
     if (n == 0) {
       return ChanAnalysis(
@@ -353,9 +350,7 @@ class ChanAnalyzer {
           // 区间变大 = 扩展，否则 = 延伸
           final prevH = prev.zg - prev.zd;
           final curH = b.zg - b.zd;
-          evo = curH > prevH * 1.2 || span > (prev.e - prev.s) * 1.5
-              ? BoxEvolution.expand
-              : BoxEvolution.extend;
+          evo = curH > prevH * 1.2 || span > (prev.e - prev.s) * 1.5 ? BoxEvolution.expand : BoxEvolution.extend;
         }
       }
 
@@ -363,13 +358,7 @@ class ChanAnalyzer {
       final inSpan = pens.where((p) => p.idx >= b.s && p.idx <= b.e).length;
 
       out.add(
-        AnalyzedBox(
-          box: b,
-          level: BoxLevel.fromSpan(span),
-          evolution: evo,
-          penCount: inSpan,
-          height: b.zg - b.zd,
-        ),
+        AnalyzedBox(box: b, level: BoxLevel.fromSpan(span), evolution: evo, penCount: inSpan, height: b.zg - b.zd),
       );
     }
     return out;
@@ -384,11 +373,7 @@ class ChanAnalyzer {
   ///
   /// 旧实现只比较「隔一笔的同向段」，不要求中枢归属，
   /// 会把跨越多个中枢的两段拿来比，结论没有意义。
-  static List<Divergence> _findDivergences(
-    List<Bi> bi,
-    List<double> hist,
-    List<AnalyzedBox> boxes,
-  ) {
+  static List<Divergence> _findDivergences(List<Bi> bi, List<double> hist, List<AnalyzedBox> boxes) {
     final out = <Divergence>[];
     if (bi.isEmpty || boxes.isEmpty) return out;
 

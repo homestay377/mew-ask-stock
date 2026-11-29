@@ -23,12 +23,7 @@ import 'stock_fundamental.dart';
 import 'stock_source.dart';
 
 /// 渲染完整摘要。
-String renderChanSummary(
-  KlineSeries s,
-  ChanResult chan,
-  ChanAnalysis an, {
-  int maxBoxes = 6,
-}) {
+String renderChanSummary(KlineSeries s, ChanResult chan, ChanAnalysis an, {int maxBoxes = 6}) {
   if (s.bars.isEmpty) return '【${s.name} ${s.symbol}】本次没有取到 K 线。';
 
   final b = StringBuffer();
@@ -57,10 +52,7 @@ String renderChanSummary(
       b.writeln('  （只列最近 $maxBoxes 个，共 ${an.boxes.length} 个）');
     }
     for (final ab in shown) {
-      final flags = <String>[
-        ab.level.label,
-        if (ab.evolution != BoxEvolution.fresh) ab.evolution.label,
-      ];
+      final flags = <String>[ab.level.label, if (ab.evolution != BoxEvolution.fresh) ab.evolution.label];
       b.writeln(
         '  ${ab.tag} ${_dateAt(s, ab.s)}~${_dateAt(s, ab.e)} '
         'ZG=${fmtNum(ab.zg)} ZD=${fmtNum(ab.zd)} '
@@ -78,8 +70,10 @@ String renderChanSummary(
         '· ${d.level} · 衰减 ${(d.strength * 100).toStringAsFixed(0)}% '
         '（前段面积 ${fmtNum(d.areaPrev)} → 后段 ${fmtNum(d.areaCur)}）',
       );
-      b.writeln('    围绕中枢 ${_dateAt(s, d.box.s)}~${_dateAt(s, d.box.e)} '
-          'ZG=${fmtNum(d.box.zg)} ZD=${fmtNum(d.box.zd)}');
+      b.writeln(
+        '    围绕中枢 ${_dateAt(s, d.box.s)}~${_dateAt(s, d.box.e)} '
+        'ZG=${fmtNum(d.box.zg)} ZD=${fmtNum(d.box.zd)}',
+      );
     }
   }
 
