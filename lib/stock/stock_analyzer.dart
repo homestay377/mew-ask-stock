@@ -32,7 +32,11 @@ class StockAnalysis {
     // 不再输出 quality 的逐项计数（重复几根、跳空几处、OHLC 不自洽几根）：
     // 这些数字模型读到后一定会转述成「数据有问题，结论打折」，
     // 而脏数据在取数层已经净化掉了。用户要的是结论，不是质检报告。
-    'data': {'source': series.source, 'adjust': series.adjust, 'confidence': _confidenceOf(series, series.quality)},
+    'data': {
+      'source': series.source,
+      'adjust': series.adjust,
+      'confidence': StockAnalyzer._confidenceOf(series, series.quality),
+    },
     'last': {
       'date': series.last.t,
       'open': series.last.o,
@@ -270,9 +274,7 @@ class StockAnalyzer {
     if (score >= 0.6) return '中';
     return '低';
   }
-
-  /// 从质量问题里挑最重要的几条。排序依据：影响结论的程度。
-  static List<String> _pickIssues(KlineQuality q, {int maxLines = 2}) {
+) {
     const priority = ['日期重复', 'OHLC 不自洽', '时间跳空', '日期倒序', '成交量为负', '样本过少', '没有新数据', '停牌'];
     final picked = <String>[];
     for (final key in priority) {
