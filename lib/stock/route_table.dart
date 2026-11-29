@@ -74,17 +74,19 @@ class RoutePlan {
   /// code 可能为 null（按中文名判出的 app 路线），这时不写「代码 null」，
   /// 改成让模型先搜索。
   String get instruction => switch (route) {
-    DataRoute.api => code == null
-        ? '走接口：${tools.join(' → ')}。这类数据是结构化的，可以算缠论、可以对照多周期。'
-        : '走接口：${tools.join(' → ')}。代码 $code。这类数据是结构化的，可以算缠论、可以对照多周期。',
+    DataRoute.api =>
+      code == null
+          ? '走接口：${tools.join(' → ')}。这类数据是结构化的，可以算缠论、可以对照多周期。'
+          : '走接口：${tools.join(' → ')}。代码 $code。这类数据是结构化的，可以算缠论、可以对照多周期。',
     DataRoute.panel =>
       '走面板：先 chart_context 读用户此刻看到的图，不要重新取数。'
           '用户问「这根」「现在」时，答案必须来自面板当前状态。',
-    DataRoute.app => code == null
-        ? '走虚拟屏：vd_open「${app ?? '同花顺'}」→ 搜索用户说的品种 → vd_observe 读界面。'
-              '这类品种**不做缠论、不做多周期**，读到的数字不要说成接口取的。'
-        : '走虚拟屏：vd_open「${app ?? '同花顺'}」→ 搜索「$code」→ vd_observe 读界面。'
-              '这类品种**不做缠论、不做多周期**，读到的数字不要说成接口取的。',
+    DataRoute.app =>
+      code == null
+          ? '走虚拟屏：vd_open「${app ?? '同花顺'}」→ 搜索用户说的品种 → vd_observe 读界面。'
+                '这类品种**不做缠论、不做多周期**，读到的数字不要说成接口取的。'
+          : '走虚拟屏：vd_open「${app ?? '同花顺'}」→ 搜索「$code」→ vd_observe 读界面。'
+                '这类品种**不做缠论、不做多周期**，读到的数字不要说成接口取的。',
   };
 }
 
@@ -139,16 +141,7 @@ class RouteTable {
   };
 
   /// 用户指向「当前图表」的说法。
-  static const _panelHints = [
-    '这根',
-    '这个图',
-    '当前图',
-    '当前指标',
-    '我选中',
-    '现在这个',
-    '图上',
-    '屏幕上',
-  ];
+  static const _panelHints = ['这根', '这个图', '当前图', '当前指标', '我选中', '现在这个', '图上', '屏幕上'];
 
   /// 判断一个问题该走哪条路。
   ///
@@ -180,12 +173,7 @@ class RouteTable {
     if (q.isNotEmpty) {
       for (final e in _aggregateKeywords.entries) {
         if (q.contains(e.key)) {
-          return RoutePlan(
-            route: DataRoute.api,
-            kind: '市场聚合',
-            reason: '「${e.key}」要靠整张市场表，不是一只股票',
-            tools: [e.value.$2],
-          );
+          return RoutePlan(route: DataRoute.api, kind: '市场聚合', reason: '「${e.key}」要靠整张市场表，不是一只股票', tools: [e.value.$2]);
         }
       }
       // 4) 问题里有关键词，但没给代码
@@ -209,13 +197,7 @@ class RouteTable {
     // 1) 外汇/贵金属代码：6 位字母，且在已知表里
     if (_appKeywords.containsKey(s)) {
       final e = _appKeywords[s]!;
-      return RoutePlan(
-        route: DataRoute.app,
-        kind: e.$1,
-        code: s,
-        app: e.$2,
-        reason: '${e.$1}不在本地行情接口覆盖范围，K 线面板也画不出来',
-      );
+      return RoutePlan(route: DataRoute.app, kind: e.$1, code: s, app: e.$2, reason: '${e.$1}不在本地行情接口覆盖范围，K 线面板也画不出来');
     }
 
     // 2) 北交所：920 新段 + 4/8 老段 —— 东财有完整 K 线，走接口
@@ -232,24 +214,12 @@ class RouteTable {
 
     // 港股：腾讯有 hk 前缀行情，但面板不画，走 App
     if (RegExp(r'^hk\d{4,5}$').hasMatch(s)) {
-      return RoutePlan(
-        route: DataRoute.app,
-        kind: '港股',
-        code: s,
-        app: '同花顺',
-        reason: '港股 K 线面板不画，走虚拟屏读界面',
-      );
+      return RoutePlan(route: DataRoute.app, kind: '港股', code: s, app: '同花顺', reason: '港股 K 线面板不画，走虚拟屏读界面');
     }
 
     // 美股
     if (s.startsWith('us') && s.length > 2) {
-      return RoutePlan(
-        route: DataRoute.app,
-        kind: '美股',
-        code: s,
-        app: '同花顺',
-        reason: '美股 K 线面板不画，走虚拟屏读界面',
-      );
+      return RoutePlan(route: DataRoute.app, kind: '美股', code: s, app: '同花顺', reason: '美股 K 线面板不画，走虚拟屏读界面');
     }
 
     // 沪深代码

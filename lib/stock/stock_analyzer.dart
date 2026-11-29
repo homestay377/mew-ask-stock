@@ -334,4 +334,3 @@ class StockAnalyzer {
     _ => p,
   };
 }
-

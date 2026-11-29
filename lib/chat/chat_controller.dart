@@ -556,8 +556,7 @@ class ChatController extends ChangeNotifier {
             for (final tool in tools) ?tool.promptHint,
             // 取数路由总纲：必须在工具说明之后注入，优先级更高。
             // 规则只写在这里一处，工具层不再各自重复判断。
-            if (a.enableStockTools)
-              buildRouteHints(question: _lastUserText(), symbol: _lastStockSymbol()),
+            if (a.enableStockTools) buildRouteHints(question: _lastUserText(), symbol: _lastStockSymbol()),
           ],
         );
         final params = GenerationParams(
