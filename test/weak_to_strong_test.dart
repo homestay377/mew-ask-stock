@@ -7,17 +7,25 @@ import 'package:mewhub/stock/weak_to_strong.dart';
 /// 重点是**必要条件不能糊弄**：任何一条不过就必须判「不成立」，
 /// 不能因为加分项多就把结论拉成「弱转强」。
 void main() {
-  List<Bar> bars(List<List<double>> rows) => [
-    for (var i = 0; i < rows.length; i++)
-      Bar(
-        rows[i][0],
-        rows[i][1],
-        rows[i][2],
-        rows[i][3],
-        v: rows[i].length > 4 ? rows[i][4] : 1000,
-        t: '2026110${i + 1}',
-      ),
-  ];
+  /// 扫描器要求至少 8 根（要算 5 日均量 + 前一日对比），
+  /// 所以用例里统一在前面补平盘垫底，保证「最后一根」就是被测信号。
+  List<Bar> bars(List<List<double>> rows) {
+    final pad = [
+      for (var i = 0; i < (8 - rows.length).clamp(0, 8); i++) [10.5, 10.6, 10.4, 10.5],
+    ];
+    final all = [...pad, ...rows];
+    return [
+      for (var i = 0; i < all.length; i++)
+        Bar(
+          all[i][0],
+          all[i][1],
+          all[i][2],
+          all[i][3],
+          v: all[i].length > 4 ? all[i][4] : 1000,
+          t: '202611${(i + 1).toString().padLeft(2, '0')}',
+        ),
+    ];
+  }
 
   test('标准弱转强：昨收阴低位 → 今高开高走放量吞没', () {
     final k = bars([

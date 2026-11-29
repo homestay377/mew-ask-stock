@@ -9,14 +9,7 @@ import 'package:mewhub/stock/chanlun.dart';
 void main() {
   List<Bar> bars(List<List<double>> rows, {double vol = 1000}) => [
     for (var i = 0; i < rows.length; i++)
-      Bar(
-        rows[i][0],
-        rows[i][1],
-        rows[i][2],
-        rows[i][3],
-        v: rows[i].length > 4 ? rows[i][4] : vol,
-        t: '2026110${i + 1}',
-      ),
+      Bar(rows[i][0], rows[i][1], rows[i][2], rows[i][3], v: rows[i].length > 4 ? rows[i][4] : vol, t: '2026110${i + 1}'),
   ];
 
   test('看涨吞没：前阴被今阳实体完全包住', () {
@@ -97,11 +90,13 @@ void main() {
   });
 
   test('十字星：实体 ≤ 振幅 10%', () {
+    // scan 要求至少 5 根
     final input = <Bar>[
       Bar(10, 10.1, 9.9, 10, v: 1000, t: '20261101'),
       Bar(10, 10.1, 9.9, 10, v: 1000, t: '20261102'),
       Bar(10, 10.1, 9.9, 10, v: 1000, t: '20261103'),
-      Bar(10, 10.5, 9.5, 10.0, v: 1000, t: '20261104'),
+      Bar(10, 10.1, 9.9, 10, v: 1000, t: '20261104'),
+      Bar(10, 10.5, 9.5, 10.0, v: 1000, t: '20261105'),
     ];
     final out = CandlePatterns.scan(input);
     expect(out.map((e) => e.name), contains('十字星'));
