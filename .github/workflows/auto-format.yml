@@ -1,0 +1,25 @@
+name: Auto Format
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.format-trigger']
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: feat/market-router
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+      - run: flutter pub get
+      - run: dart format lib test
+      - run: |
+          git config user.name "auto-format"
+          git config user.email "auto-format@local"
+          git add -A
+          git diff --cached --quiet || (git commit -m "style: dart format (auto)" && git push)
