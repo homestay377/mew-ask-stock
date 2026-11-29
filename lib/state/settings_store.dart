@@ -118,10 +118,7 @@ class SettingsStore extends ChangeNotifier {
     final assistants = [
       for (final a in s.assistants)
         if (a.enableStockTools)
-          a.copyWith(
-            lorebookIds: {...a.lorebookIds, ...bookIds},
-            modeIds: {...a.modeIds, ...modeIds},
-          )
+          a.copyWith(lorebookIds: {...a.lorebookIds, ...bookIds}, modeIds: {...a.modeIds, ...modeIds})
         else
           a,
     ];
