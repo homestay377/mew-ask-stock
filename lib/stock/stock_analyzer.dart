@@ -79,7 +79,13 @@ class StockAnalysis {
     ],
     'points': [
       for (final p in chan.points)
-        {'idx': p.idx, 'date': StockAnalyzer._dateAt(series, p.idx), 'label': p.label, 'price': r2(p.price), 'reason': p.reason},
+        {
+          'idx': p.idx,
+          'date': StockAnalyzer._dateAt(series, p.idx),
+          'label': p.label,
+          'price': r2(p.price),
+          'reason': p.reason,
+        },
     ],
     // BACKSET 导致中枢右端会随新数据后延；显式告诉模型，别把它当成终稿。
     'repaints': true,
