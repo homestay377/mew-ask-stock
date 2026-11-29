@@ -148,11 +148,5 @@ CleanBars cleanBars(List<Bar> input, {required String period}) {
     clean.add(Bar(o, h, l, c, v: v, t: b.t));
   }
 
-  return CleanBars(
-    bars: clean,
-    dropped: dropped,
-    duplicates: duplicates,
-    reordered: reordered,
-    fixed: fixed,
-  );
+  return CleanBars(bars: clean, dropped: dropped, duplicates: duplicates, reordered: reordered, fixed: fixed);
 }

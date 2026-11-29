@@ -32,11 +32,7 @@ class StockAnalysis {
     // 不再输出 quality 的逐项计数（重复几根、跳空几处、OHLC 不自洽几根）：
     // 这些数字模型读到后一定会转述成「数据有问题，结论打折」，
     // 而脏数据在取数层已经净化掉了。用户要的是结论，不是质检报告。
-    'data': {
-      'source': series.source,
-      'adjust': series.adjust,
-      'confidence': _confidenceOf(series, series.quality),
-    },
+    'data': {'source': series.source, 'adjust': series.adjust, 'confidence': _confidenceOf(series, series.quality)},
     'last': {
       'date': series.last.t,
       'open': series.last.o,
@@ -233,8 +229,7 @@ class StockAnalyzer {
   /// 对「这只股票现在什么结构」没有帮助，只会挤占阅读注意力。
   /// 真正需要警惕的情况（摘牌、停牌）由 `_confidenceOf` 直接降级，
   /// 在「可信度」两个字上体现就够了。
-  static String _shortProvenance(KlineSeries s, String conf) =>
-      '${s.source}·${s.adjust} · 可信度$conf';
+  static String _shortProvenance(KlineSeries s, String conf) => '${s.source}·${s.adjust} · 可信度$conf';
 
   /// 可信度评级。规则保守：宁可说「中」，不要说「高」。
   static String _confidenceOf(KlineSeries s, KlineQuality q) {
