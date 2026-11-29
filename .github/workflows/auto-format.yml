@@ -2,6 +2,9 @@ name: Auto Format
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.format-trigger'
 
 permissions:
   contents: write
