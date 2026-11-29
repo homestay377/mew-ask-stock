@@ -58,17 +58,29 @@ class SettingsStore extends ChangeNotifier {
     return store;
   }
 
+  /// 内置股票知识的版本号。
+  ///
+  /// ★ 改世界书/模式/快捷短语内容时**必须**把这个数字 +1，
+  ///   否则老用户永远拿不到更新：种子逻辑靠标记文件判断「装过没有」，
+  ///   标记在就一直跳过。v1 是初版，v2 重写了世界书关键词、
+  ///   修掉了与新报告口径冲突的表述。
+  static const stockKnowledgeVersion = 2;
+
   /// 补齐内置的缠论世界书与股票模式。
   ///
-  /// **只补一次**：用一个标记文件记录「已经装过」。否则用户手动删掉之后，
-  /// 下次启动又会被加回来，等于删不掉。
+  /// **按版本补**：标记文件里存版本号，低于当前版本就重新补一遍。
+  /// 用户手动删掉的条目会被重新加回来——这是刻意的：
+  /// 世界书是「口径说明」，删掉会让模型用错定义，比多一条更危险。
   static Future<AppSettings> _ensureBuiltinStockKnowledge(AppSettings s) async {
     final flag = File('${AppPaths.support.path}/.stock_knowledge_seeded');
-    if (await flag.exists()) return s;
+    if (await flag.exists()) {
+      final v = int.tryParse((await flag.readAsString()).trim()) ?? 0;
+      if (v >= stockKnowledgeVersion) return s;
+    }
 
     try {
       if (await flag.parent.exists()) {
-        await flag.writeAsString('1', flush: true);
+        await flag.writeAsString('$stockKnowledgeVersion', flush: true);
       }
     } catch (_) {
       // 标记写不进去就退化成「每次都补」，不影响使用
@@ -96,13 +108,20 @@ class SettingsStore extends ChangeNotifier {
 
     final books = [...s.lorebooks, ...newBooks];
 
-    // 世界书是「按助手挂载」的（assistant.lorebookIds）。开股票工具的助手自动挂上，
-    // 否则新建了世界书却没人引用，等于没写。
+    // 世界书和模式都是「按助手挂载」的（assistant.lorebookIds / modeIds）。
+    // 开了股票工具的助手自动挂上，否则装了却没人引用，等于没写。
+    //
+    // ★ 模式之前一直没挂：defaultStockModes() 装进 settings.modes，
+    //   但没有任何地方给 assistant.modeIds 赋值，三个模式写了却从没生效。
     final bookIds = {for (final b in newBooks) b.id};
+    final modeIds = {for (final m in newModes) m.id};
     final assistants = [
       for (final a in s.assistants)
-        if (a.enableStockTools && a.lorebookIds.intersection(bookIds).isEmpty)
-          a.copyWith(lorebookIds: {...a.lorebookIds, ...bookIds})
+        if (a.enableStockTools)
+          a.copyWith(
+            lorebookIds: {...a.lorebookIds, ...bookIds},
+            modeIds: {...a.modeIds, ...modeIds},
+          )
         else
           a,
     ];
