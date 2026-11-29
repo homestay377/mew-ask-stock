@@ -337,9 +337,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           //   会反复重取直到超时。现在按请求的 count 给，但上限 60 控制 token。
           //   真正要分型请用 analyze_chan 的 fractals，那边是在全量历史上算的。
           const maxBarsToModel = 60;
-          final bars = s.bars.length > maxBarsToModel
-              ? s.bars.sublist(s.bars.length - maxBarsToModel)
-              : s.bars;
+          final bars = s.bars.length > maxBarsToModel ? s.bars.sublist(s.bars.length - maxBarsToModel) : s.bars;
 
           final closes = s.bars.map((b) => b.c).toList();
           double? maOf(int n) {
