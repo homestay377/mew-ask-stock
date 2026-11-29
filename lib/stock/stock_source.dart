@@ -770,9 +770,8 @@ class StockSource {
     final code = normalize(symbol);
     final errors = <String>[];
 
-    // 记录主源是谁、拿到了什么，后面补全时用
+    // 记录主源拿到的结果，后面补全时用
     Quote? primary;
-    String? primaryName;
 
     final sources = <(String, Future<Quote> Function())>[
       ('tencent', () => _quoteTencent(code)),
@@ -790,7 +789,6 @@ class StockSource {
         final q = await _retryOnceQuote(fetcher);
         DataSourceHealth.recordSuccess(name, 'quote');
         primary = q;
-        primaryName = name;
         break;
       } catch (e) {
         DataSourceHealth.recordFailure(name, 'quote', e);
