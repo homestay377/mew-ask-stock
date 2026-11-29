@@ -6,6 +6,7 @@ library;
 
 import 'chan_analysis.dart';
 import 'chan_cache.dart';
+import 'chan_fractal.dart';
 import 'chan_summary.dart';
 import 'chanlun.dart';
 import 'data_quality.dart';
@@ -96,6 +97,15 @@ class StockAnalysis {
     'formula_boxes': [
       for (final b in chan.boxes) {'tag': b.tag, 'start': b.s, 'end': b.e, 'zg': r2(b.zg), 'zd': r2(b.zd)},
     ],
+
+    // ---------- 分型（附加信息，不参与上面的判定）----------
+    //
+    // 包含处理后的顶/底分型，标出强势与否、停顿、验证。
+    // 判定口径：强势底分型 = 右K收盘 > 左K最高；强势顶分型 = 右K收盘 < 左K最低。
+    //
+    // 这一块只给模型参考，**不影响二买/三买/背驰的计算**。
+    'fractals': ChanFractal.describe(series.bars, maxCount: 10),
+    'fractals_note': '分型是附加参考，不参与买卖点判定；强势底分型可作为介入点候选，失效价为分型最低点',
 
     // BACKSET 导致中枢右端会随新数据后延；显式告诉模型，别把它当成终稿。
     'repaints': true,
