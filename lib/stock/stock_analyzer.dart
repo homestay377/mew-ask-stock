@@ -27,15 +27,15 @@ class StockAnalysis {
     'name': series.name,
     'period': series.period,
     'bars': series.length,
-    // 数据来历与质量：模型引用结论前必须能看到这些，不能只给干净的数字
+    // 数据来历：只给「源 + 复权 + 可信度」三样。
+    //
+    // 不再输出 quality 的逐项计数（重复几根、跳空几处、OHLC 不自洽几根）：
+    // 这些数字模型读到后一定会转述成「数据有问题，结论打折」，
+    // 而脏数据在取数层已经净化掉了。用户要的是结论，不是质检报告。
     'data': {
       'source': series.source,
       'adjust': series.adjust,
-      if (series.fallbackReason != null) 'degraded_reason': series.fallbackReason,
-      ...series.clock.toJson(),
-      'from_cache': series.fromCache,
-      'cache_age': series.cacheAge == null ? null : humanAge(series.cacheAge!),
-      'quality': series.quality.toJson(),
+      'confidence': _confidenceOf(series, series.quality),
     },
     'last': {
       'date': series.last.t,
@@ -180,14 +180,10 @@ class StockAnalyzer {
       ' · 高 ${fmtNum(last.h)} 低 ${fmtNum(last.l)}',
     );
 
-    // ---------- 数据来历：一行，干净时不啰嗦 ----------
+    // ---------- 数据来历：只留最短的一行 ----------
+    // 不写「数据质量存疑」「XX 对不上」这类话：脏数据在取数层已经净化掉了，
+    // 报告里再提一遍只是噪音。用户要的是结论，不是质检日志。
     b.writeln('数据：${_shortProvenance(s, conf)}');
-
-    // ---------- 质量问题：合并、限量，只留最严重的两条 ----------
-    if (!q.ok) {
-      final picked = _pickIssues(q, maxLines: 2);
-      if (picked.isNotEmpty) b.writeln('注意：${picked.join('；')}');
-    }
 
     // ---------- 结构 ----------
     b.writeln('笔 ${r.pens.length} 个，中枢 ${r.boxes.length} 个');
@@ -231,21 +227,14 @@ class StockAnalyzer {
     return b.toString().trimRight();
   }
 
-  /// 一句话来历。干净的时候只有「tencent·前复权·可信度高」这么短。
-  static String _shortProvenance(KlineSeries s, String conf) {
-    final parts = <String>['${s.source}·${s.adjust}', '可信度$conf'];
-    if (s.fromCache && s.cacheAge != null) {
-      parts.add('缓存 ${humanAge(s.cacheAge!)}');
-    }
-    if (s.isFallback) parts.add('主源降级');
-    final clock = s.clock;
-    if (clock.closed == false) {
-      parts.add('最后一根未收完');
-    } else if ((clock.age?.inDays ?? 0) >= 4) {
-      parts.add('已 ${clock.age!.inDays} 天未更新');
-    }
-    return parts.join(' · ');
-  }
+  /// 一句话来历。压到最短：源 · 复权 · 可信度。
+  ///
+  /// 不写「缓存 3 天前」「主源降级」这些——它们属于运维信息，
+  /// 对「这只股票现在什么结构」没有帮助，只会挤占阅读注意力。
+  /// 真正需要警惕的情况（摘牌、停牌）由 `_confidenceOf` 直接降级，
+  /// 在「可信度」两个字上体现就够了。
+  static String _shortProvenance(KlineSeries s, String conf) =>
+      '${s.source}·${s.adjust} · 可信度$conf';
 
   /// 可信度评级。规则保守：宁可说「中」，不要说「高」。
   static String _confidenceOf(KlineSeries s, KlineQuality q) {

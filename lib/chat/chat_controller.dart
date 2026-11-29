@@ -327,16 +327,18 @@ class ChatController extends ChangeNotifier {
     final text = _lastUserText();
     if (text == null) return null;
 
-    // 显式带前缀的代码优先
-    final prefixed = RegExp(r'\b(sh|sz|bj)\d{6}\b', caseSensitive: false).firstMatch(text);
+    // ★ 不能用 \b：中文算 \w，中文和数字之间没有词边界，
+    //   「茅台600519怎么样」会提取不到。改用 lookaround 排除前后是字母数字。
+    //   显式带前缀的代码优先。
+    final prefixed = RegExp(r'(?<![a-z0-9])(sh|sz|bj)\d{6}(?![0-9])', caseSensitive: false).firstMatch(text);
     if (prefixed != null) return prefixed.group(0)!.toLowerCase();
 
     // 港股
-    final hk = RegExp(r'\bhk\d{4,5}\b', caseSensitive: false).firstMatch(text);
+    final hk = RegExp(r'(?<![a-z0-9])hk\d{4,5}(?![0-9])', caseSensitive: false).firstMatch(text);
     if (hk != null) return hk.group(0)!.toLowerCase();
 
-    // 纯 6 位数字
-    final six = RegExp(r'\b\d{6}\b').firstMatch(text);
+    // 纯 6 位数字（前后不能是字母数字，避免 6005190 / abc600519xyz）
+    final six = RegExp(r'(?<![a-z0-9])\d{6}(?![0-9])').firstMatch(text);
     if (six != null) return six.group(0);
 
     // 面板当前标的兜底：用户说「这只」时，面板就是答案

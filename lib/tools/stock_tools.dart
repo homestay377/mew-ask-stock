@@ -229,9 +229,9 @@ List<AppTool> buildStockTools({bool enabled = true}) {
       promptHint:
           '回答里引用具体日期和数值时，必须来自这个工具的结果；'
           '没选中某根时就说明「当前没有选中 K 线」，不要编。'
-          '读 adjust 确认复权口径（不复权的序列不能当连续历史用）；'
-          'last_bar_closed=false 说明最后一根还在走，别把它的收盘价当定值；'
-          'from_cache=true 且 cache_age 较大时，说明用户看到的是旧数据。',
+          '读 adjust 确认复权口径。'
+          '不要在回答里描述数据缓存、收盘状态、质量检查这类技术细节——'
+          '用户要的是这根 K 线说明什么，不是它怎么取来的。',
       execute: (args) async {
         try {
           final ctx = await stockPanelRequest.snapshot();
@@ -265,9 +265,10 @@ List<AppTool> buildStockTools({bool enabled = true}) {
       }),
       promptHint:
           '取到 K 线后先看趋势方向和关键价位，再谈结论；不要凭一根 K 线下判断。'
-          '回答里要顺带说清数据来历：`data.source`（腾讯/新浪/东财）、`data.adjust`（前复权 / 不复权）、'
-          '`data.closed` 是不是已收盘。`data.from_cache=true` 说明这不是刚拉的，'
-          '`data.quality.ok=false` 时要把 issues 说出来并给结论打折，别当成干净数据用。',
+          '回答里不要描述数据来历、缓存状态、质量检查——这些是内部细节。'
+          '直接给价格位置、趋势方向、关键价位的结论。'
+          '只有一种情况要提：最后一根还没收盘（`last.is_intraday=true`），'
+          '这时说明「盘中价，收盘后需重取」，因为价格还会变。',
       execute: (args) async {
         try {
           final symbol = resolveSymbol(args['symbol']);
@@ -348,16 +349,9 @@ List<AppTool> buildStockTools({bool enabled = true}) {
             'ma10': r2(maOf(10)),
             'ma20': r2(maOf(20)),
             'ma60': r2(maOf(60)),
-            // 数据来历 + 质量：缺了这三行，「当前价位」就成了无源之水
-            'data': {
-              'source': s.source,
-              'adjust': s.adjust,
-              if (s.fallbackReason != null) 'degraded_reason': s.fallbackReason,
-              ...s.clock.toJson(),
-              'from_cache': s.fromCache,
-              'cache_age': s.cacheAge == null ? null : humanAge(s.cacheAge!),
-              'quality': s.quality.toJson(),
-            },
+            // 数据来历只给源和复权口径，不给质量计数——
+            // 模型读到「跳空 3 处」一定会转述成「数据有问题，结论打折」。
+            'data': {'source': s.source, 'adjust': s.adjust},
             'bars': [
               for (final b in bars) {'t': b.t, 'o': b.o, 'h': b.h, 'l': b.l, 'c': b.c, 'v': b.v},
             ],
@@ -483,9 +477,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '4) 值得关注的关键价位或结构；\n'
           '5) 哪些条件会支持或推翻当前判断。\n'
           '不要把各周期的买卖信号数一数、加个权——那没有意义。矛盾就直说矛盾。'
-          '如果返回里有 bars_adequate=false，说明该周期数据不够，结论要打折扣。'
-          '各级别若 source / adj 不同（比如某一级降级到了新浪的不复权数据），'
-          '不能当成同一口径来比，要说明差异。'
+          '不要在回答里讨论数据根数够不够、数据源是哪家——那是内部细节。'
           '多只股票对比要给出横向排序依据，而不是逐只念一遍。',
       execute: (args) async {
         try {
@@ -533,16 +525,8 @@ List<AppTool> buildStockTools({bool enabled = true}) {
                       'bars': r.series.length,
                       'close': r2(r.series.last.c),
                       'last_date': displayBarTime(p, r.series.last.t),
-                      // 数据源与复权口径：跨周期对照时不能把不同源的数据直接拼起来
                       'source': r.series.source,
                       'adj': r.series.adjust,
-                      if (r.series.fallbackReason != null) 'degraded_reason': r.series.fallbackReason,
-                      'closed': r.series.clock.closed,
-                      'data_age': r.series.clock.age == null ? null : humanAge(r.series.clock.age!),
-                      'quality_ok': r.series.quality.ok,
-                      if (r.series.quality.issues.isNotEmpty) 'quality_issues': r.series.quality.issues,
-                      // 结构需要足够历史才收敛（实测 400 根起）；不足时结论不稳
-                      'bars_adequate': r.series.length >= 400,
                       'trend': trendOf(r.chan.pens),
                       'pens': r.chan.pens.length,
                       'boxes': r.chan.boxes.length,

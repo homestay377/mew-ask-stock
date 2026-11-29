@@ -15,6 +15,7 @@ import 'dart:typed_data';
 import 'package:gbk_codec/gbk_codec.dart';
 
 import 'chanlun.dart';
+import 'clean_bars.dart';
 import 'data_quality.dart';
 import 'minute.dart';
 import 'numbers.dart';
@@ -96,7 +97,7 @@ class KlineSeries {
     fetchedAt: fetchedAt,
     fromCache: true,
     cacheAge: age,
-  ).._quality = _quality;
+  );
 
   /// 给降级结果补上原因，其它原样。
   KlineSeries withFallback(String? reason) => KlineSeries(
@@ -109,7 +110,7 @@ class KlineSeries {
     fetchedAt: fetchedAt,
     fromCache: fromCache,
     cacheAge: cacheAge,
-  ).._quality = _quality;
+  );
 
   /// 一句话描述数据来历，摘要里直接用。
   /// 例：`腾讯 · 前复权 · 最后一根 2026-11-20 已收盘 · 拉取于 2 分钟前`
@@ -458,15 +459,40 @@ class StockSource {
       () => _klineEastmoney(code, p, count),
     ]) {
       try {
-        final s = await _retryOnce(fetcher);
+        final raw = await _retryOnce(fetcher);
+        // ★ 统一净化：三个源各自只挡「明显非法」，挡不住重复/倒序/OHLC 不自洽。
+        //   在这里兜一次，下游（缠论、指标、摘要）拿到的就一定是干净序列。
+        final cleaned = _clean(raw, p);
         // 降级成功也要留痕：主源挂了这件事必须传到分析层，
         // 不然模型会把「新浪不复权数据」当成腾讯的连续序列来解读。
-        return errors.isEmpty ? s : s.withFallback(errors.join('；'));
+        return errors.isEmpty ? cleaned : cleaned.withFallback(errors.join('；'));
       } catch (e) {
         errors.add('$e');
       }
     }
     throw StockDataError('行情源都失败了：${errors.join('；')}');
+  }
+
+  /// 对一批 K 线做统一净化，结果换掉 bars，其余元信息原样保留。
+  ///
+  /// 净化掉的根数记在 `fallbackReason` 之外的地方没有意义——
+  /// 用户要看的是结论，不是「丢了几根」。这里只保证数据干净。
+  static KlineSeries _clean(KlineSeries s, String period) {
+    final r = cleanBars(s.bars, period: period);
+    if (!r.changed) return s;
+    // 净化后一根不剩：说明源给的全是废数据，让上层走降级
+    if (r.bars.isEmpty) throw StockDataError('${s.symbol} 的 K 线净化后为空');
+    return KlineSeries(
+      symbol: s.symbol,
+      name: s.name,
+      period: s.period,
+      bars: r.bars,
+      source: s.source,
+      fallbackReason: s.fallbackReason,
+      fetchedAt: s.fetchedAt,
+      fromCache: s.fromCache,
+      cacheAge: s.cacheAge,
+    );
   }
 
   /// 同一个源内先重试一次再降级。
@@ -535,6 +561,10 @@ class StockSource {
       final l = _d(f[4]);
       final v = _d(f[5]);
       if (o == null || c == null || h == null || l == null) continue;
+      // ★ 必须丢掉负价/零价：前复权会把早期价格算成负数
+      //   （实测 sh600036 周线 1245 根里 605 根负价），
+      //   负价上算出来的笔和中枢没有意义。腾讯那边一直有这层过滤，东财漏了。
+      if (o <= 0 || c <= 0 || h <= 0 || l <= 0) continue;
       bars.add(Bar(o, h, l, c, v: v ?? 0, t: f[0]));
     }
     if (bars.isEmpty) throw StockDataError('东财 K 线解析后为空');
@@ -666,6 +696,9 @@ class StockSource {
       // 新浪的量是「股」，腾讯是「手」，统一除以 100 好让指标口径一致
       final v = (_d(e['volume']) ?? 0) / 100;
       if (o == null || h == null || l == null || c == null) continue;
+      // ★ 同样必须丢掉负价/零价：停牌日会给 0，前复权早期会给负数，
+      //   两者进指标都会让 high<low 或除零，直接把整列算废。
+      if (o <= 0 || h <= 0 || l <= 0 || c <= 0) continue;
       bars.add(Bar(o, h, l, c, v: v, t: t));
     }
     if (bars.isEmpty) throw StockDataError('新浪 K 线解析后为空');
