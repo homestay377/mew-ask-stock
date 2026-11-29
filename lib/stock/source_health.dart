@@ -141,15 +141,15 @@ class _SourceState {
   /// 最近一次失败原因，给日志和降级说明用。
   String? lastError;
 
+  /// 是否处于熔断期。
+  ///
+  /// **纯判断，不改状态。** 原来在 getter 里清 `openUntil`，
+  /// 而 getter 会被多处调用，await 之间切换执行时容易互相干扰。
+  /// 过期清理放到 [recordFailure] 和 [recordSuccess] 里做。
   bool get isOpen {
     final until = openUntil;
     if (until == null) return false;
-    if (DateTime.now().isAfter(until)) {
-      // 熔断自然到期：清掉，允许半开试探
-      openUntil = null;
-      return false;
-    }
-    return true;
+    return DateTime.now().isBefore(until);
   }
 
   void recordSuccess() {
@@ -161,6 +161,22 @@ class _SourceState {
   void recordFailure(SourceErrorKind kind, String error) {
     lastError = error;
     if (!kind.countsTowardCircuit) return;
+
+    // ★ 已经熔断中就什么都不做。
+    //
+    //   原来这里无条件 `consecutiveFailures++` 并重设 `openUntil`，
+    //   导致熔断期间任何一个漏进来的失败都会把冷却时间推后——
+    //   只要还有请求在打，熔断就永远不解除，等于永久熔断到 App 重启。
+    //   现在熔断期间直接返回，让冷却自然到期。
+    if (isOpen) return;
+
+    // 冷却已过期但还留着旧值：先把计数清掉，重新从 1 开始数。
+    final until = openUntil;
+    if (until != null && !DateTime.now().isBefore(until)) {
+      openUntil = null;
+      consecutiveFailures = 0;
+    }
+
     consecutiveFailures++;
     if (consecutiveFailures >= DataSourceHealth.failureThreshold) {
       // 指数退避：第一次熔断 60 秒，之后翻倍，最多 5 分钟。
@@ -189,6 +205,11 @@ class DataSourceHealth {
   /// 熔断时长上限（秒）。
   static const maxCooldownSeconds = 300;
 
+  /// 健康状态表。
+  ///
+  /// 键形如 `tencent|kline`、`sina|quote`。键的数量是**固定的**：
+  /// 3 个源 × 2 个能力 = 最多 6 个，不会随股票数量增长，所以不需要清理机制。
+  /// 以后如果要按 symbol 分键，必须同时加 LRU 上限。
   static final Map<String, _SourceState> _states = {};
 
   static String _key(String source, String capability) => '$source|$capability';

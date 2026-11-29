@@ -298,13 +298,26 @@ class StockSource {
 
   // ---------------------------------------------------------------- HTTP
 
+  /// 整个请求（建连 + 读响应）的总超时。
+  ///
+  /// 原来只有 `req.close()` 那一步有 12 秒超时，**建连阶段完全没有保护**。
+  /// DNS 解析卡住或 TCP 握手挂起时，`.timeout()` 还没开始计时，
+  /// 请求会一直挂着——这是「莫名其妙转圈」的来源之一。
+  ///
+  /// 现在整条链包一个 15 秒总超时，比读超时留 3 秒余量给建连。
+  static const _requestTimeout = Duration(seconds: 15);
+
   Future<Uint8List> _bytes(String url, {String? referer}) async {
     try {
-      final req = await _client.getUrl(Uri.parse(url));
-      req.headers.set(HttpHeaders.userAgentHeader, _ua);
-      req.headers.set(HttpHeaders.acceptHeader, '*/*');
-      if (referer != null) req.headers.set(HttpHeaders.refererHeader, referer);
-      final resp = await req.close().timeout(const Duration(seconds: 12));
+      final resp = await _client
+          .getUrl(Uri.parse(url))
+          .then((req) {
+            req.headers.set(HttpHeaders.userAgentHeader, _ua);
+            req.headers.set(HttpHeaders.acceptHeader, '*/*');
+            if (referer != null) req.headers.set(HttpHeaders.refererHeader, referer);
+            return req.close();
+          })
+          .timeout(_requestTimeout);
       final builder = await resp.fold<BytesBuilder>(BytesBuilder(), (b, d) => b..add(d));
       if (resp.statusCode != 200) {
         throw StockDataError('接口返回 HTTP ${resp.statusCode}');
@@ -1487,19 +1500,28 @@ class StockSource {
   // ------------------------------------------------------------ 多级别
 
   /// 并发拉多个级别，返回按固定顺序排列的结果（失败的有 error）。
+  /// 并发拉多个级别。
+  ///
+  /// ★ 必须限并发。原来用 `Future.wait` 全打出去，5 个周期同时请求，
+  ///   而每个 `kline()` 内部还有三级降级 × 2 次重试——
+  ///   最坏情况 5 × 3 × 2 = 30 个请求同时打腾讯，非常容易被限流甚至封 IP。
+  ///
+  ///   现在限 3 并发。`scan_stocks` 早就用了 `mapLimit(6)`，这里之前漏了。
   Future<List<KlineSeries>> multiLevel(
     String symbol, {
     List<String> periods = const ['week', 'day', 'm60', 'm30', 'm15'],
     int count = chanBarCount,
   }) async {
-    final results = await Future.wait(
-      periods.map((p) async {
+    final results = await mapLimit<KlineSeries?, KlineSeries?>(
+      periods,
+      3,
+      (String p) async {
         try {
           return await kline(symbol, period: p, count: count);
         } catch (_) {
           return null;
         }
-      }),
+      },
     );
     return [for (final r in results) ?r];
   }
