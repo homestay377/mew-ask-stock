@@ -1512,17 +1512,13 @@ class StockSource {
     List<String> periods = const ['week', 'day', 'm60', 'm30', 'm15'],
     int count = chanBarCount,
   }) async {
-    final results = await mapLimit<String, KlineSeries?>(
-      periods,
-      3,
-      (String p) async {
-        try {
-          return await kline(symbol, period: p, count: count);
-        } catch (_) {
-          return null;
-        }
-      },
-    );
+    final results = await mapLimit<String, KlineSeries?>(periods, 3, (String p) async {
+      try {
+        return await kline(symbol, period: p, count: count);
+      } catch (_) {
+        return null;
+      }
+    });
     return [for (final r in results) ?r];
   }
 }
