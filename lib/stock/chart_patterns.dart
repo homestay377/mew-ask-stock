@@ -108,8 +108,7 @@ class ChartPatterns {
     out.addAll(_gaps(bars));
 
     // 失效的形态没有交易价值，直接不输出（缺失即沉默）。
-    final live = out.where((p) => p.state != '已失效').toList()
-      ..sort((a, b) => a.endIdx - b.endIdx);
+    final live = out.where((p) => p.state != '已失效').toList()..sort((a, b) => a.endIdx - b.endIdx);
     if (live.length > maxCount) return live.sublist(live.length - maxCount);
     return live;
   }
@@ -392,7 +391,8 @@ class ChartPatterns {
         keyLow: bot,
         keyHigh: top,
         target: top + (top - bot),
-        basis: '上沿 ${_p(top)} 下沿 ${_p(bot)}，振幅 ${(height * 100).toStringAsFixed(1)}%，各被触碰 ${highs.length}/${lows.length} 次',
+        basis:
+            '上沿 ${_p(top)} 下沿 ${_p(bot)}，振幅 ${(height * 100).toStringAsFixed(1)}%，各被触碰 ${highs.length}/${lows.length} 次',
       ),
     ];
   }
@@ -426,9 +426,7 @@ class ChartPatterns {
         ChartPattern(
           name: up ? '上升旗形' : '下降旗形',
           bias: up ? PatternBias.bull : PatternBias.bear,
-          state: up
-              ? (last > top ? '已突破' : '形成中')
-              : (last < bot ? '已突破' : '形成中'),
+          state: up ? (last > top ? '已突破' : '形成中') : (last < bot ? '已突破' : '形成中'),
           startIdx: pole.from,
           endIdx: consol.last.to,
           startDate: _d(bars, pole.from),
@@ -534,7 +532,8 @@ class ChartPatterns {
         keyLow: b,
         keyHigh: neck,
         target: neck + (neck - b),
-        basis: '三低 ${_p(a)} → ${_p(b)} → ${_p(c)}，左右抬升 ${(left * 100).toStringAsFixed(1)}% / ${(right * 100).toStringAsFixed(1)}%',
+        basis:
+            '三低 ${_p(a)} → ${_p(b)} → ${_p(c)}，左右抬升 ${(left * 100).toStringAsFixed(1)}% / ${(right * 100).toStringAsFixed(1)}%',
       ),
     ];
   }

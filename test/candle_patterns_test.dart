@@ -9,7 +9,14 @@ import 'package:mewhub/stock/chanlun.dart';
 void main() {
   List<Bar> bars(List<List<double>> rows, {double vol = 1000}) => [
     for (var i = 0; i < rows.length; i++)
-      Bar(rows[i][0], rows[i][1], rows[i][2], rows[i][3], v: rows[i].length > 4 ? rows[i][4] : vol, t: '2026110${i + 1}'),
+      Bar(
+        rows[i][0],
+        rows[i][1],
+        rows[i][2],
+        rows[i][3],
+        v: rows[i].length > 4 ? rows[i][4] : vol,
+        t: '2026110${i + 1}',
+      ),
   ];
 
   test('看涨吞没：前阴被今阳实体完全包住', () {

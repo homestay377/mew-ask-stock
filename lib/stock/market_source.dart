@@ -360,7 +360,6 @@ class MarketSource {
     }
   }
 
-
   // ---------------------------------------------------------------- 涨跌分布（东财）
 
   /// 涨跌家数分布。一次拿到上涨/下跌/平盘家数与涨停跌停家数。
@@ -434,15 +433,7 @@ class MarketSource {
           error: null,
         );
       } catch (e) {
-        return (
-          advance: null,
-          decline: null,
-          flat: null,
-          limitUp: null,
-          limitDown: null,
-          date: null,
-          error: '$e',
-        );
+        return (advance: null, decline: null, flat: null, limitUp: null, limitDown: null, date: null, error: '$e');
       }
     });
   }

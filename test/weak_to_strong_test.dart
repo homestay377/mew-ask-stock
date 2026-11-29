@@ -9,7 +9,14 @@ import 'package:mewhub/stock/weak_to_strong.dart';
 void main() {
   List<Bar> bars(List<List<double>> rows) => [
     for (var i = 0; i < rows.length; i++)
-      Bar(rows[i][0], rows[i][1], rows[i][2], rows[i][3], v: rows[i].length > 4 ? rows[i][4] : 1000, t: '2026110${i + 1}'),
+      Bar(
+        rows[i][0],
+        rows[i][1],
+        rows[i][2],
+        rows[i][3],
+        v: rows[i].length > 4 ? rows[i][4] : 1000,
+        t: '2026110${i + 1}',
+      ),
   ];
 
   test('标准弱转强：昨收阴低位 → 今高开高走放量吞没', () {

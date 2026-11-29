@@ -16,7 +16,13 @@ void main() {
 
   ChanAnalysis analysisWith(TradePoint p) => ChanAnalysis(
     boxes: [
-      AnalyzedBox(box: p.box, level: BoxLevel.daily, evolution: BoxEvolution.fresh, penCount: 9, height: p.box.zg - p.box.zd),
+      AnalyzedBox(
+        box: p.box,
+        level: BoxLevel.daily,
+        evolution: BoxEvolution.fresh,
+        penCount: 9,
+        height: p.box.zg - p.box.zd,
+      ),
     ],
     divergences: const [],
     points: [p],
@@ -26,7 +32,8 @@ void main() {
   );
 
   List<Bar> bars(double close) => [
-    for (var i = 0; i < 40; i++) Bar(close, close + 0.05, close - 0.05, i == 39 ? close : close - 0.02, v: 1000, t: '20261101'),
+    for (var i = 0; i < 40; i++)
+      Bar(close, close + 0.05, close - 0.05, i == 39 ? close : close - 0.02, v: 1000, t: '20261101'),
   ];
 
   test('三买：输出可买/观察，且触发价在 ZG 上方、止损就是 ZG', () {

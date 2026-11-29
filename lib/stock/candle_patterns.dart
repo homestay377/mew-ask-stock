@@ -162,7 +162,8 @@ class CandlePatterns {
             idx: i,
             date: b.t,
             strength: '强',
-            basis: '实体 ${_p(body)} = ${(body / atr).toStringAsFixed(1)}×ATR，占振幅 ${(body / range * 100).toStringAsFixed(0)}%',
+            basis:
+                '实体 ${_p(body)} = ${(body / atr).toStringAsFixed(1)}×ATR，占振幅 ${(body / range * 100).toStringAsFixed(0)}%',
             keyLow: b.l,
             keyHigh: b.h,
           ),

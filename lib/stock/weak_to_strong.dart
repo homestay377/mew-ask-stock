@@ -153,7 +153,8 @@ class WeakToStrongScanner {
     }
 
     // 1) 昨天必须是「弱」的：收阴，或长上影，或收盘在振幅下 40%
-    final yesterdayWeak = (p.c < p.o) || (pClosePos < 0.4) || ((p.h - (p.o > p.c ? p.o : p.c)) > pBody * 1.5 && pBody > 0);
+    final yesterdayWeak =
+        (p.c < p.o) || (pClosePos < 0.4) || ((p.h - (p.o > p.c ? p.o : p.c)) > pBody * 1.5 && pBody > 0);
     need(
       yesterdayWeak,
       '昨日偏弱：${p.c < p.o ? '收阴' : '收盘位于振幅 ${(pClosePos * 100).toStringAsFixed(0)}% 处'}',

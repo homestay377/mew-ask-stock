@@ -293,13 +293,7 @@ class EmotionCycle {
       dims['_avg'] = '加权均值 ${avg.toStringAsFixed(2)}（存在冲突信号）';
     }
 
-    return EmotionCycle(
-      phase: phase,
-      reasons: reasons,
-      warnings: warns,
-      dimensions: dims,
-      asOf: i.asOf,
-    );
+    return EmotionCycle(phase: phase, reasons: reasons, warnings: warns, dimensions: dims, asOf: i.asOf);
   }
 
   /// 均值 → 阶段。

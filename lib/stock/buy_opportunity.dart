@@ -190,14 +190,9 @@ class BuyPlanner {
 
     // 去重 + 排序
     final seen = <String>{};
-    final uniq = out.where((o) => seen.add(o.title)).toList()
-      ..sort((a, b) => b.score - a.score);
+    final uniq = out.where((o) => seen.add(o.title)).toList()..sort((a, b) => b.score - a.score);
 
-    return BuyPlan(
-      opportunities: uniq,
-      summary: _summary(uniq, emotion, price),
-      phase: emotion,
-    );
+    return BuyPlan(opportunities: uniq, summary: _summary(uniq, emotion, price), phase: emotion);
   }
 
   // ------------------------------------------------------------ 缠论买点
@@ -241,7 +236,9 @@ class BuyPlanner {
     final nearDiv = _firstOrNull(an.divergences.where((d) => !d.isTop && (d.idx - p.idx).abs() <= 5));
     if (nearDiv != null) {
       score += 12;
-      ev.add('同时存在底背驰，力度衰减 ${(nearDiv.strength * 100).toStringAsFixed(0)}%（面积 ${nearDiv.areaPrev.toStringAsFixed(1)} → ${nearDiv.areaCur.toStringAsFixed(1)}）');
+      ev.add(
+        '同时存在底背驰，力度衰减 ${(nearDiv.strength * 100).toStringAsFixed(0)}%（面积 ${nearDiv.areaPrev.toStringAsFixed(1)} → ${nearDiv.areaCur.toStringAsFixed(1)}）',
+      );
       tags.add('底背驰');
     }
 
@@ -425,11 +422,7 @@ class BuyPlanner {
   // ------------------------------------------------------------ 弱转强
 
   static BuyOpportunity? _fromW2s(WeakToStrong w2s, double price, List<CandlePattern> candles, EmotionCycle? emotion) {
-    final ev = <String>[
-      '弱转强 ${w2s.grade}（${w2s.score} 分）',
-      ...w2s.evidence,
-      '必要条件：${w2s.gatePassed.join('；')}',
-    ];
+    final ev = <String>['弱转强 ${w2s.grade}（${w2s.score} 分）', ...w2s.evidence, '必要条件：${w2s.gatePassed.join('；')}'];
     var score = w2s.score;
     final cd = _lastOrNull(candles.where((x) => x.bias == CandleBias.bull));
     if (cd != null) {
@@ -470,16 +463,8 @@ class BuyPlanner {
 
   // ------------------------------------------------------------ 强势分型
 
-  static BuyOpportunity? _fromFractal(
-    Fractal f,
-    double price,
-    List<CandlePattern> candles,
-    EmotionCycle? emotion,
-  ) {
-    final ev = <String>[
-      '强势底分型 ${f.time}（${f.strengthBasis}）',
-      '分型低点 ${_p(f.low)}，右K收盘 ${_p(f.rightClose)}',
-    ];
+  static BuyOpportunity? _fromFractal(Fractal f, double price, List<CandlePattern> candles, EmotionCycle? emotion) {
+    final ev = <String>['强势底分型 ${f.time}（${f.strengthBasis}）', '分型低点 ${_p(f.low)}，右K收盘 ${_p(f.rightClose)}'];
     var score = 40;
     final cd = _lastOrNull(candles.where((x) => x.bias == CandleBias.bull));
     if (cd != null) {

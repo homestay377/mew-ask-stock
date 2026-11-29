@@ -20,7 +20,8 @@ void main() {
 
   /// 造一段价格序列，最后一根收盘为 [close]。
   List<Bar> bars(int n, double close) => [
-    for (var i = 0; i < n; i++) Bar(close, close + 0.1, close - 0.1, i == n - 1 ? close : close - 0.05, v: 1000, t: '20261101'),
+    for (var i = 0; i < n; i++)
+      Bar(close, close + 0.1, close - 0.1, i == n - 1 ? close : close - 0.05, v: 1000, t: '20261101'),
   ];
 
   test('双底：两个低点相差 1% 以内，收盘越过颈线判已突破', () {
