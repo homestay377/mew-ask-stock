@@ -164,6 +164,13 @@ class StockAnalyzer {
 
   /// 可信度评级。规则保守：宁可说「中」，不要说「高」。
   static String _confidenceOf(KlineSeries s, KlineQuality q) {
+    // ★ 空数据要返回「未知」，不是「低」。
+    //
+    //   旧逻辑走到最后 clamp 会给出「低」，模型看到「低」会理解成
+    //   「这股票数据很差」，而实际情况是「没取到，不知道」。
+    //   这两件事对用户的意义完全不同。
+    if (s.bars.isEmpty) return '未知';
+
     var score = 1.0;
     if (s.isFallback) score -= 0.2;
     if (q.badOhlc > 0) score -= 0.25;
@@ -199,7 +206,10 @@ class StockAnalyzer {
     score = score.clamp(0.0, 1.0);
     if (score >= 0.85) return '高';
     if (score >= 0.6) return '中';
-    return '低';
+    if (score >= 0.25) return '低';
+    // 扣到 0.25 以下基本都是「数据严重不足」而不是「标的有问题」，
+    // 这种情况说「未知」比说「低」更准确。
+    return '未知';
   }
 
   /// 取第 [i] 根 K 线的日期；越界返回「?」。

@@ -16,6 +16,7 @@ import 'package:gbk_codec/gbk_codec.dart';
 
 import 'chanlun.dart';
 import 'clean_bars.dart';
+import 'source_health.dart';
 import 'data_quality.dart';
 import 'minute.dart';
 import 'numbers.dart';
@@ -452,14 +453,26 @@ class StockSource {
     final p = normalizePeriod(period);
 
     // 三级降级：腾讯（前复权，最快最稳）→ 新浪（不复权）→ 东财（前复权，连接不稳）
+    //
+    // ★ 每个源都过一层健康检查：连续失败 3 次的源会熔断 60 秒，
+    //   期间直接跳过，不再白等 12 秒超时。腾讯挂了的场景下，
+    //   批量扫 20 只股票从 4 分钟降到几十秒。
     final errors = <String>[];
-    for (final fetcher in <Future<KlineSeries> Function()>[
-      () => _klineTencent(code, p, count),
-      () => _klineSina(code, p, count),
-      () => _klineEastmoney(code, p, count),
-    ]) {
+    final sources = <(String, Future<KlineSeries> Function())>[
+      ('tencent', () => _klineTencent(code, p, count)),
+      ('sina', () => _klineSina(code, p, count)),
+      ('eastmoney', () => _klineEastmoney(code, p, count)),
+    ];
+    for (final (name, fetcher) in sources) {
+      // 熔断中：直接跳过，但要在 errors 里留痕（不然模型不知道为什么降级）
+      if (!DataSourceHealth.isAvailable(name, 'kline')) {
+        final remain = DataSourceHealth.cooldownRemaining(name, 'kline');
+        errors.add('$name 熔断中（剩 ${remain}s）');
+        continue;
+      }
       try {
         final raw = await _retryOnce(fetcher);
+        DataSourceHealth.recordSuccess(name, 'kline');
         // ★ 统一净化：三个源各自只挡「明显非法」，挡不住重复/倒序/OHLC 不自洽。
         //   在这里兜一次，下游（缠论、指标、摘要）拿到的就一定是干净序列。
         final cleaned = _clean(raw, p);
@@ -467,6 +480,7 @@ class StockSource {
         // 不然模型会把「新浪不复权数据」当成腾讯的连续序列来解读。
         return errors.isEmpty ? cleaned : cleaned.withFallback(errors.join('；'));
       } catch (e) {
+        DataSourceHealth.recordFailure(name, 'kline', e);
         errors.add('$e');
       }
     }
@@ -506,9 +520,12 @@ class StockSource {
         return await fetcher();
       } catch (e) {
         last = e;
-        final msg = '$e';
-        // 确定性错误（周期不支持、代码非法）重试没意义
-        if (msg.contains('不支持') || msg.contains('非法') || msg.contains('无法识别')) break;
+        // ★ 按错误类型决定要不要重试，不是「一律重试」。
+        //
+        //   旧逻辑只挡了「不支持/非法/无法识别」，403 限流照样重试一次——
+        //   越重试封得越狠，这是自杀。现在限流立刻放弃，让降级链往下走。
+        final kind = classifyError(e);
+        if (!kind.retryable) break;
         if (i < sourceRetries) {
           await Future<void>.delayed(const Duration(milliseconds: 250));
         }
@@ -736,22 +753,108 @@ class StockSource {
   /// 等于把最不稳的源当成了唯一的备选。新浪快照是实时的，插在中间。
   ///
   /// 降级成功会写 [Quote.fallbackReason]：模型据此判断这是不是延迟价。
+  /// 快照。腾讯 → 新浪 → 东财，逐级降级。
+  ///
+  /// ## 与旧版的差别：字段级补全，不是整条换源
+  ///
+  /// 旧逻辑是「腾讯失败 → 整条用新浪」。但新浪快照只有 34 个字段，
+  /// **根本没有 PE/PB/换手/市值**——降级一次，估值全变 null，
+  /// 摘要只能说「估值拿不到」，归因还错写成「该标的不适用」。
+  ///
+  /// 现在：主源给价格量能，缺的估值字段单独找东财补。
+  /// 每个字段都用最合适的源，而不是一个源包打天下。
+  ///
+  /// 字段级补全只在**主源成功但字段为 null** 时才触发，
+  /// 主源整条失败时仍然走原来的整条降级。
   Future<Quote> quote(String symbol) async {
     final code = normalize(symbol);
     final errors = <String>[];
-    for (final fetcher in <Future<Quote> Function()>[
-      () => _quoteTencent(code),
-      () => _quoteSina(code),
-      () => _quoteEastmoney(code),
-    ]) {
+
+    // 记录主源是谁、拿到了什么，后面补全时用
+    Quote? primary;
+    String? primaryName;
+
+    final sources = <(String, Future<Quote> Function())>[
+      ('tencent', () => _quoteTencent(code)),
+      ('sina', () => _quoteSina(code)),
+      ('eastmoney', () => _quoteEastmoney(code)),
+    ];
+
+    for (final (name, fetcher) in sources) {
+      if (!DataSourceHealth.isAvailable(name, 'quote')) {
+        final remain = DataSourceHealth.cooldownRemaining(name, 'quote');
+        errors.add('$name 熔断中（剩 ${remain}s）');
+        continue;
+      }
       try {
         final q = await _retryOnceQuote(fetcher);
-        return errors.isEmpty ? q : q.withFallback(errors.join('；'));
+        DataSourceHealth.recordSuccess(name, 'quote');
+        primary = q;
+        primaryName = name;
+        break;
       } catch (e) {
+        DataSourceHealth.recordFailure(name, 'quote', e);
         errors.add('$e');
       }
     }
-    throw StockDataError('快照源都失败了：${errors.join('；')}');
+
+    if (primary == null) {
+      throw StockDataError('快照源都失败了：${errors.join('；')}');
+    }
+
+    // ---------- 字段级补全 ----------
+    // 主源缺哪些字段，就去找有这些字段的源补。
+    // 只有「缺估值类字段」才补——价格量能这些核心字段缺了说明主源本身有问题。
+    var result = primary;
+    if (_needsValuation(result)) {
+      final filled = await _supplementValuation(code, result);
+      if (filled != null) result = filled;
+    }
+
+    if (errors.isEmpty) return result;
+    return result.withFallback(errors.join('；'));
+  }
+
+  /// 估值类字段是否缺失。缺任意一个就要补。
+  static bool _needsValuation(Quote q) =>
+      q.pe == null || q.pb == null || q.turnover == null || q.totalCap == null;
+
+  /// 用东财补估值字段。
+  ///
+  /// 腾讯有全部估值字段但偶发为 0（ETF/指数）；新浪完全没有；
+  /// 东财 push2 有 PE/PB/换手/市值，是补全的最佳来源。
+  ///
+  /// 返回补全后的 Quote；拿不到返回 null（保持原样）。
+  Future<Quote?> _supplementValuation(String code, Quote primary) async {
+    // 东财自己就是主源时不用补——它缺就是真没有
+    if (primary.source == 'eastmoney') return null;
+    if (!DataSourceHealth.isAvailable('eastmoney', 'quote')) return null;
+    try {
+      final em = await _quoteEastmoney(code);
+      DataSourceHealth.recordSuccess('eastmoney', 'quote');
+      // 只补空字段，已有的不动
+      return Quote(
+        symbol: primary.symbol,
+        name: primary.name,
+        price: primary.price,
+        prevClose: primary.prevClose,
+        open: primary.open,
+        high: primary.high,
+        low: primary.low,
+        volume: primary.volume,
+        amount: primary.amount,
+        time: primary.time,
+        pe: primary.pe ?? em.pe,
+        pb: primary.pb ?? em.pb,
+        turnover: primary.turnover ?? em.turnover,
+        floatCap: primary.floatCap ?? em.floatCap,
+        totalCap: primary.totalCap ?? em.totalCap,
+        fallbackReason: primary.fallbackReason,
+        source: primary.source,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 同源重试一次再降级（与 K 线一致）。
@@ -762,8 +865,9 @@ class StockSource {
         return await fetcher();
       } catch (e) {
         last = e;
-        final msg = '$e';
-        if (msg.contains('不支持') || msg.contains('非法') || msg.contains('无法识别')) break;
+        // 与 _retryOnce 同理：限流不重试，只有网络断和超时才值得再来一次
+        final kind = classifyError(e);
+        if (!kind.retryable) break;
         if (i < sourceRetries) {
           await Future<void>.delayed(const Duration(milliseconds: 250));
         }
