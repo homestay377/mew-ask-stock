@@ -201,18 +201,7 @@ class ChanFractal {
         } else if (b.l < prev.low) {
           up = false;
         }
-        out.add(
-          MergedBar(
-            startIdx: i,
-            endIdx: i,
-            high: b.h,
-            low: b.l,
-            close: b.c,
-            volume: b.v,
-            time: b.t,
-            count: 1,
-          ),
-        );
+        out.add(MergedBar(startIdx: i, endIdx: i, high: b.h, low: b.l, close: b.c, volume: b.v, time: b.t, count: 1));
         continue;
       }
 
