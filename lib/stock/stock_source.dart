@@ -1238,10 +1238,6 @@ class StockSource {
   /// 用来把「接口挂了」和「这只标的本来就没有财报」区分开。
   String? _lastReportsError;
 
-  /// 最近一次快照的来源标记，用于给「估值取不到」做正确归因。
-  /// 值为 `tencent` / `sina` / `eastmoney`，null 表示还没取过。
-  String? _lastQuoteSource;
-
   /// 取最近一次快照来源，供归因使用。失败返回 null。
   Future<({String sourceLabel, String? fallbackReason})?> _lastQuoteForNote(String code) async {
     try {
