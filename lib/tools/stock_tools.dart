@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../core/util.dart';
 import '../stock/chanlun.dart';
+import '../stock/emotion_cycle.dart';
 import '../stock/chart_shapes.dart';
 import '../stock/data_quality.dart';
 import '../stock/market_source.dart';
@@ -107,6 +108,54 @@ Future<void> focusPanel(String symbol, {Object? period}) async {
     await stockPanelRequest.show(code, period: p);
   } catch (_) {
     // 中文名、外汇之类交给工具自己报错；这里只负责把面板对上。
+  }
+}
+
+/// 取情绪周期，任何一步失败都返回 null（不否决买点）。
+///
+/// 情绪层是「加分/减分项」，不是必要条件。接口限流时返回 null，
+/// 让分析照常出结论，而不是因为拿不到涨停数就整次失败。
+Future<EmotionCycle?> _emotionBestEffort(MarketSource market) async {
+  try {
+    final br = await market.breadth();
+    final lad = await market.boardLadder();
+    final amt = await market.indexAmount(days: 6);
+    if (br.advance == null && br.limitUp == null && lad.maxBoards == null) return null;
+
+    double? amountYi;
+    double? prevAmountYi;
+    double? ma5;
+    String? date;
+    if (amt.items.isNotEmpty) {
+      final lastRow = amt.items.last;
+      amountYi = (lastRow['amount_yi'] as num?)?.toDouble();
+      date = lastRow['date'] as String?;
+      if (amt.items.length >= 2) {
+        prevAmountYi = (amt.items[amt.items.length - 2]['amount_yi'] as num?)?.toDouble();
+      }
+      if (amt.items.length >= 5) {
+        final seg = amt.items.sublist(amt.items.length - 5);
+        final sum = seg.fold<double>(0, (a, e) => a + ((e['amount_yi'] as num?)?.toDouble() ?? 0));
+        ma5 = sum / seg.length;
+      }
+    }
+
+    return EmotionCycle.judge(
+      EmotionInput(
+        limitUp: br.limitUp ?? lad.limitUp,
+        limitDown: br.limitDown,
+        maxBoards: lad.maxBoards,
+        boardCount2Plus: lad.boards2Plus,
+        advance: br.advance,
+        decline: br.decline,
+        amountYi: amountYi,
+        prevAmountYi: prevAmountYi,
+        amountMa5Yi: ma5,
+        asOf: date,
+      ),
+    );
+  } catch (_) {
+    return null;
   }
 }
 
@@ -214,6 +263,103 @@ List<AppTool> buildStockTools({bool enabled = true}) {
         if (errors.isNotEmpty) payload['errors'] = errors;
         payload['unavailable'] = ['北向资金逐日净额（接口返回全 0，额度披露已停）', '连板梯队细分（只有每只股的连板数）'];
         return jsonEncode(payload);
+      },
+    ),
+    AppTool(
+      name: 'market_emotion',
+      displayName: '情绪周期',
+      description: '''判定当下市场处在情绪周期的哪个阶段，给出建议仓位。
+六个阶段：冰点 → 修复 → 发酵 → 高潮 → 分歧 → 退潮。
+
+同时返回：涨停/跌停家数、最高连板、二板及以上家数、涨跌家数、成交额环比、指数涨跌幅。
+回答「今天能不能做」「该重仓还是空仓」「市场情绪怎么样」这类问题时用这个。''',
+      parameters: objectSchema({}),
+      promptHint:
+          '读法：先看 `phase_label`，再看 `position`（仓位建议），最后看 `reasons` 与 `warnings`。\n'
+          '· `can_open_new=false` 时，任何个股买点都只能小仓试错，不能重仓。\n'
+          '· `reduce_only=true` 时，只谈兑现与减仓，不谈买入。\n'
+          '· `warnings` 不为空说明信号冲突，必须原样说出来（例如涨停多但跌停也多）。\n'
+          '· 阶段判断基于涨停/跌停/连板/涨跌家数/量能，**不要用指数涨跌代替情绪判断**——'
+          '指数涨 2% 但只有 20 家涨停，那是权重拉抬，不是情绪好。\n'
+          '· 每个数字都要带出来，不要只说「情绪不错」。',
+      execute: (args) async {
+        try {
+          final errors = <String, String>{};
+          final br = await market.breadth();
+          if (br.error != null) errors['breadth'] = br.error!;
+          final lad = await market.boardLadder();
+          if (lad.error != null) errors['board_ladder'] = lad.error!;
+          final amt = await market.indexAmount(days: 6);
+          if (amt.error != null) errors['amount'] = amt.error!;
+          final idx = await market.indices();
+          if (idx.error != null) errors['indices'] = idx.error!;
+
+          // 成交额环比：取最近两根上证日线
+          double? amountYi;
+          double? prevAmountYi;
+          double? amountMa5Yi;
+          String? tradeDate;
+          if (amt.items.isNotEmpty) {
+            final lastRow = amt.items.last;
+            amountYi = (lastRow['amount_yi'] as num?)?.toDouble();
+            tradeDate = lastRow['date'] as String?;
+            if (amt.items.length >= 2) {
+              prevAmountYi = (amt.items[amt.items.length - 2]['amount_yi'] as num?)?.toDouble();
+            }
+            if (amt.items.length >= 5) {
+              final seg = amt.items.sublist(amt.items.length - 5);
+              final sum = seg.fold<double>(0, (a, e) => a + ((e['amount_yi'] as num?)?.toDouble() ?? 0));
+              amountMa5Yi = sum / seg.length;
+            }
+          }
+
+          // 指数涨跌幅：优先创业板（小盘弹性更能代表情绪）
+          double? indexPct;
+          for (final e in idx.items) {
+            if (e['name'] == '创业板指') {
+              final v = e['change_pct'];
+              if (v is num) indexPct = v.toDouble();
+            }
+          }
+          indexPct ??= idx.items.isEmpty ? null : (idx.items.first['change_pct'] as num?)?.toDouble();
+
+          final input = EmotionInput(
+            limitUp: br.limitUp ?? lad.limitUp,
+            limitDown: br.limitDown,
+            maxBoards: lad.maxBoards,
+            boardCount2Plus: lad.boards2Plus,
+            advance: br.advance,
+            decline: br.decline,
+            amountYi: amountYi,
+            prevAmountYi: prevAmountYi,
+            amountMa5Yi: amountMa5Yi,
+            indexChangePct: indexPct,
+            asOf: tradeDate,
+          );
+          final cycle = EmotionCycle.judge(input);
+
+          final payload = <String, dynamic>{
+            ...cycle.toJson(),
+            'raw': {
+              'limit_up': br.limitUp,
+              'limit_down': br.limitDown,
+              'advance': br.advance,
+              'decline': br.decline,
+              'flat': br.flat,
+              'max_boards': lad.maxBoards,
+              'boards_2plus': lad.boards2Plus,
+              'amount_yi': amountYi,
+              'prev_amount_yi': prevAmountYi,
+              'amount_ma5_yi': amountMa5Yi,
+              'index_change_pct': indexPct,
+              'trade_date': tradeDate,
+            },
+          };
+          if (errors.isNotEmpty) payload['errors'] = errors;
+          return jsonEncode(payload);
+        } catch (e) {
+          return jsonEncode({'error': '$e'});
+        }
       },
     ),
     AppTool(
@@ -384,8 +530,10 @@ List<AppTool> buildStockTools({bool enabled = true}) {
       name: 'analyze_chan',
       displayName: '缠论',
       description:
-          '对单个标的做缠论分析：笔、中枢、背驰、三类买卖点（一买/二买/三买/一卖/二卖/三卖）。'
-          '返回可直接引用的中文结论与全部关键数字。这是分析走势结构的首选工具。',
+          '对单个标的做完整分析：笔、中枢、背驰、三类买卖点（一买/二买/三买/一卖/二卖/三卖）、'
+          '强势分型、蜡烛图组合、典型形态（双底/头肩/三角/箱体/旗形/缺口/圆弧）、弱转强，'
+          '最后合成**买入机会清单**（含触发价、止损价、目标价）。'
+          '返回可直接引用的中文结论与全部关键数字。这是分析个股的首选工具。',
       parameters: objectSchema({
         'symbol': strProp('股票代码。不传则分析面板当前标的'),
         'period': strProp(
@@ -418,7 +566,19 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '· 三买/三卖不需要背驰——它是回抽确认，不要把它和背驰混为一谈。\n'
           '· `last.is_intraday=true` 时说明是盘中价，收盘后需重取。\n'
           '· `repaints=true` 是 BACKSET 的固有行为，中枢右端会随新 K 线后延。\n'
-          '· 不要描述数据来源、缓存、根数——用户不看这些。',
+          '· 不要描述数据来源、缓存、根数——用户不看这些。\n'
+          '\n'
+          '5) `buy_plan`：**这是最终结论，回答「能不能买」时直接用它**。\n'
+          '  · `summary` 一句话结论；`opportunities[]` 每条带 `grade`（可买/观察/等确认）、'
+          '`trigger`（触发价）、`stop`（止损价）、`target`（目标价）、`rr`（盈亏比）、`evidence`、`risk`。\n'
+          '  · `chase=true` 表示现价已高于触发价 3% 以上，必须提醒「不要追，等回踩」。\n'
+          '  · `phase_blocked=true` 表示被情绪周期否决（退潮/冰点），即使结构好也只能小仓。\n'
+          '  · `grade=等确认` 时不要写成「可以买」，要写「等站上 trigger」。\n'
+          '  · 没有 `stop` 的机会不存在——所有机会都必须报止损价。\n'
+          '6) `candles` / `patterns` / `weak_to_strong`：证据层。引用时带具体名字与依据，'
+          '不要只说「出现了看涨形态」。`weak_to_strong.ok=false` 时把 `gate_failed` 说出来。\n'
+          '7) `emotion`（在 buy_plan 里）：情绪周期阶段与仓位建议。'
+          '`reduce_only=true` 时任何买点都只能说「减仓或观望」。',
       execute: (args) async {
         try {
           final symbol = resolveSymbol(args['symbol']);
@@ -437,8 +597,10 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           if (!pr.isOk) return jsonEncode({'error': pr.error});
           final period = pr.value!;
           final az = await analyzer();
+          // 情绪周期：best-effort，取不到就不做否决（不能让情绪层把整次分析搞挂）。
+          final emotion = await _emotionBestEffort(market);
           // 走缓存：面板刚分析过同一只就直接命中，两边算的是同一份结果。
-          final r = await az.analyze(symbol, period: period, useCache: true);
+          final r = await az.analyze(symbol, period: period, useCache: true, emotion: emotion);
           return jsonEncode({'summary': r.summary, 'detail': r.toJson()});
         } catch (e) {
           return jsonEncode({'error': '$e'});

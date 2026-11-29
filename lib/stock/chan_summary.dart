@@ -4,6 +4,7 @@
 ///
 ///  - 笔、中枢区间、延伸线 → **公式算的**，这里只转述，不改
 ///  - 级别、演化、背驰、买卖点、走势类型 → **分析层算的**
+///  - 蜡烛图、形态、弱转强、买入机会 → **附加层算的**
 ///
 /// ## 写法
 ///
@@ -15,14 +16,30 @@
 /// 不写的东西：数据质量、缓存状态、取了几根——这些用户不看。
 library;
 
+import 'buy_opportunity.dart';
+import 'candle_patterns.dart';
+import 'chan_fractal.dart';
 import 'chan_analysis.dart';
 import 'chanlun.dart';
+import 'chart_patterns.dart';
 import 'data_quality.dart';
 import 'stock_fundamental.dart';
 import 'stock_source.dart';
 
 /// 渲染完整摘要。
-String renderChanSummary(KlineSeries s, ChanResult chan, ChanAnalysis an, {int maxBoxes = 6}) {
+///
+/// [plan] 为 null 时退化为旧版行为（只输出缠论部分），保证旧调用点不炸。
+String renderChanSummary(
+  KlineSeries s,
+  ChanResult chan,
+  ChanAnalysis an, {
+  int maxBoxes = 6,
+  BuyPlan? plan,
+  List<CandlePattern> candles = const [],
+  List<ChartPattern> patterns = const [],
+  List<Fractal> fractals = const [],
+  int maxFractals = 4,
+}) {
   if (s.bars.isEmpty) return '【${s.name} ${s.symbol}】本次没有取到 K 线。';
 
   final b = StringBuffer();
@@ -85,6 +102,64 @@ String renderChanSummary(KlineSeries s, ChanResult chan, ChanAnalysis an, {int m
       if (p.note != null) b.writeln('    ${p.note}');
       // 失效条件：直接给价位，模型不用自己推
       b.writeln('    失效：${_invalidation(s, p, an)}');
+    }
+  }
+
+  // ---------- 分型（只列强势的，普通分型不占篇幅）----------
+  //
+  // B 档：分型只做参考，不参与二买/三买判定。
+  // 但强势底分型是「二买候选」的直接观察对象，必须让用户看到——
+  // 所以这里只列强势分型，普通分型不出现（缺失即沉默）。
+  final strongFractals = fractals.where((f) => f.isStrong).toList();
+  if (strongFractals.isNotEmpty) {
+    final shown = strongFractals.length > maxFractals
+        ? strongFractals.sublist(strongFractals.length - maxFractals)
+        : strongFractals;
+    b.writeln('强势分型：');
+    for (final f in shown) {
+      b.writeln(
+        '  ${f.type.label} ${f.time} · ${f.strengthBasis}'
+        ' · 失效 ${fmtNum(f.invalidation)}',
+      );
+      if (f.type == FractalType.bottom) {
+        b.writeln('    底分型不破 ${fmtNum(f.low)} 且后续回调不出新低 → 二买候选（参考，未参与判定）');
+      }
+    }
+  }
+
+  // ---------- 典型形态 ----------
+  if (patterns.isNotEmpty) {
+    b.writeln('形态：');
+    for (final p in patterns) {
+      b.writeln(
+        '  ${p.name}（${p.state}）${p.startDate}~${p.endDate} · 颈线 ${fmtNum(p.neckline)}'
+        ' · 目标 ${fmtNum(p.target)}',
+      );
+      b.writeln('    ${p.basis}');
+    }
+  }
+
+  // ---------- 蜡烛图 ----------
+  if (candles.isNotEmpty) {
+    b.writeln('K 线组合：');
+    for (final c in candles) {
+      b.writeln('  ${c.date} ${c.name}（${c.strength}·${c.bias.label}）${c.basis}');
+    }
+  }
+
+  // ---------- 买入机会（最终结论）----------
+  if (plan != null) {
+    b.writeln('买入机会：${plan.summary}');
+    for (final o in plan.opportunities) {
+      b.writeln(
+        '  【${o.grade.label}】${o.title}（${o.score} 分）'
+        ' 触发 ${fmtNum(o.trigger)} 止损 ${fmtNum(o.stop)} 目标 ${fmtNum(o.target)}'
+        '${o.chase ? ' ⚠已高于触发价，追高' : ''}',
+      );
+      for (final e in o.evidence) {
+        b.writeln('    · $e');
+      }
+      b.writeln('    风险：${o.risk}');
     }
   }
 

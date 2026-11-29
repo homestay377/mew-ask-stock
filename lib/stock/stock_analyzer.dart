@@ -4,14 +4,19 @@
 /// 不需要先切面板、也不需要读屏幕。
 library;
 
+import 'buy_opportunity.dart';
+import 'candle_patterns.dart';
 import 'chan_analysis.dart';
 import 'chan_cache.dart';
 import 'chan_fractal.dart';
 import 'chan_summary.dart';
 import 'chanlun.dart';
+import 'chart_patterns.dart';
 import 'data_quality.dart';
+import 'emotion_cycle.dart';
 import 'numbers.dart';
 import 'stock_source.dart';
+import 'weak_to_strong.dart';
 
 /// 单个标的的缠论分析结果（含渲染好的中文摘要）。
 class StockAnalysis {
@@ -21,6 +26,11 @@ class StockAnalysis {
     required this.analysis,
     required this.summary,
     required this.elapsedMs,
+    required this.fractals,
+    required this.candles,
+    required this.patterns,
+    required this.weakToStrong,
+    required this.plan,
   });
 
   final KlineSeries series;
@@ -34,6 +44,21 @@ class StockAnalysis {
   /// 给模型读的中文摘要，已包含所有关键数字。
   final String summary;
   final int elapsedMs;
+
+  /// 分型（附加层，不参与买卖点判定）。
+  final List<Fractal> fractals;
+
+  /// 蜡烛图形态。
+  final List<CandlePattern> candles;
+
+  /// 典型形态（双底/头肩/三角/箱体/旗形/缺口/圆弧）。
+  final List<ChartPattern> patterns;
+
+  /// 弱转强。
+  final WeakToStrong? weakToStrong;
+
+  /// 买入机会合成结果（已含情绪周期，若调用方传入）。
+  final BuyPlan plan;
 
   Map<String, dynamic> toJson() => {
     'symbol': series.symbol,
@@ -104,8 +129,20 @@ class StockAnalysis {
     // 判定口径：强势底分型 = 右K收盘 > 左K最高；强势顶分型 = 右K收盘 < 左K最低。
     //
     // 这一块只给模型参考，**不影响二买/三买/背驰的计算**。
-    'fractals': ChanFractal.describe(series.bars, maxCount: 10),
+    'fractals': _fractalJson(),
     'fractals_note': '分型是附加参考，不参与买卖点判定；强势底分型可作为介入点候选，失效价为分型最低点',
+
+    // ---------- 蜡烛图组合 ----------
+    'candles': [for (final c in candles) c.toJson()],
+
+    // ---------- 典型形态 ----------
+    'patterns': [for (final p in patterns) p.toJson()],
+
+    // ---------- 弱转强 ----------
+    if (weakToStrong != null) 'weak_to_strong': weakToStrong!.toJson(),
+
+    // ---------- 买入机会（最终结论）----------
+    'buy_plan': plan.toJson(),
 
     // BACKSET 导致中枢右端会随新数据后延；显式告诉模型，别把它当成终稿。
     'repaints': true,
@@ -114,6 +151,30 @@ class StockAnalysis {
     'formulaErrors': chan.errors.length,
     'elapsedMs': elapsedMs,
   };
+
+  /// 分型 JSON：在 `toJson` 的基础上补停顿与验证标记。
+  ///
+  /// 停顿/验证是「这个分型有没有被后续 K 线确认」的证据，
+  /// 缺了它模型只能说「有个底分型」，说了也等于没说。
+  List<Map<String, dynamic>> _fractalJson() {
+    final out = <Map<String, dynamic>>[];
+    for (final f in fractals) {
+      final j = f.toJson();
+      final p = ChanFractal.pauseIndex(series.bars, f);
+      if (p != null) {
+        j['pause_idx'] = p;
+        j['pause_date'] = series.bars[p].t;
+      }
+      final v = ChanFractal.validate(fractals, f);
+      if (v != null) {
+        j['validated_by_idx'] = v.midIdx;
+        j['validated_by_date'] = v.time;
+      }
+      out.add(j);
+    }
+    if (out.length > 10) return out.sublist(out.length - 10);
+    return out;
+  }
 }
 
 class StockAnalyzer {
@@ -131,12 +192,15 @@ class StockAnalyzer {
   /// [useCache] 为 true 时走 [StockSource.klineCached]：面板刚加载过同一只就
   /// 直接命中，不再重打三级降级。默认 false 保持原行为（一次性分析要最新数据），
   /// 由 AI 工具显式打开——它本来就是和面板看同一张图。
+  ///
+  /// [emotion] 传入时，买入机会会按情绪周期做否决与仓位提示。
   Future<StockAnalysis> analyze(
     String symbol, {
     String period = 'day',
     int count = chanBarCount,
     int viewStart = 0,
     bool useCache = false,
+    EmotionCycle? emotion,
   }) async {
     final sw = Stopwatch()..start();
     final series = useCache
@@ -152,13 +216,44 @@ class StockAnalyzer {
     );
     // ★ 分析层：公式只画笔和中枢，级别/背驰/买卖点/走势类型在这里补
     final an = ChanAnalyzer.analyze(bars: series.bars, chan: chan);
+
+    // ---------- 附加层：全部只读，不改上面的判定 ----------
+    final merged = ChanFractal.merge(series.bars);
+    final fractals = ChanFractal.find(merged);
+    final candles = CandlePatterns.scan(series.bars);
+    final patterns = ChartPatterns.scan(series.bars, chan.bi);
+    final w2s = WeakToStrongScanner.latest(series.bars);
+
+    final plan = BuyPlanner.plan(
+      bars: series.bars,
+      analysis: an,
+      fractals: fractals,
+      patterns: patterns,
+      candles: candles,
+      w2s: w2s,
+      emotion: emotion,
+    );
+
     sw.stop();
     return StockAnalysis(
       series: series,
       chan: chan,
       analysis: an,
-      summary: renderChanSummary(series, chan, an),
+      summary: renderChanSummary(
+        series,
+        chan,
+        an,
+        plan: plan,
+        candles: candles,
+        patterns: patterns,
+        fractals: fractals,
+      ),
       elapsedMs: sw.elapsedMilliseconds,
+      fractals: fractals,
+      candles: candles,
+      patterns: patterns,
+      weakToStrong: w2s,
+      plan: plan,
     );
   }
 

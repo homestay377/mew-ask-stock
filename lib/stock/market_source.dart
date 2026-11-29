@@ -360,6 +360,180 @@ class MarketSource {
     }
   }
 
+
+  // ---------------------------------------------------------------- 涨跌分布（东财）
+
+  /// 涨跌家数分布。一次拿到上涨/下跌/平盘家数与涨停跌停家数。
+  ///
+  /// 返回的 `fenbu` 是一个 23 个对象的数组，键是档位：
+  ///  - `0` 平盘
+  ///  - `1`..`10` 涨幅 1%..10% 各档，`11` 涨停
+  ///  - `-1`..`-10` 跌幅各档，`-11` 跌停
+  ///
+  /// 实测 2026-11-27：`10`=1332、`11`=417、`-11`=2、`0`=12。
+  /// 所以涨停家数必须读 `11` 档，不能读 `10` 档——那是 10% 涨但没封板。
+  Future<({int? advance, int? decline, int? flat, int? limitUp, int? limitDown, String? date, String? error})>
+  breadth() async {
+    final url = Uri.parse(
+      'https://push2ex.eastmoney.com/getTopicZDFenBu'
+      '?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt',
+    );
+    return _Em.serial<
+      ({int? advance, int? decline, int? flat, int? limitUp, int? limitDown, String? date, String? error})
+    >(() async {
+      try {
+        final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/')));
+        final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
+        final fenbu = data?['fenbu'];
+        if (fenbu is! List || fenbu.isEmpty) {
+          return (
+            advance: null,
+            decline: null,
+            flat: null,
+            limitUp: null,
+            limitDown: null,
+            date: null,
+            error: '返回为空（非交易日或限流）',
+          );
+        }
+        var up = 0;
+        var down = 0;
+        var flat = 0;
+        int? lu;
+        int? ld;
+        for (final e in fenbu) {
+          if (e is! Map) continue;
+          for (final entry in e.entries) {
+            final k = int.tryParse('${entry.key}');
+            final v = entry.value is num ? (entry.value as num).toInt() : 0;
+            if (k == null) continue;
+            if (k == 0) {
+              flat += v;
+            } else if (k > 0) {
+              if (k == 11) {
+                lu = v;
+              } else {
+                up += v;
+              }
+            } else {
+              if (k == -11) {
+                ld = v;
+              } else {
+                down += v;
+              }
+            }
+          }
+        }
+        return (
+          advance: up + (lu ?? 0),
+          decline: down + (ld ?? 0),
+          flat: flat,
+          limitUp: lu,
+          limitDown: ld,
+          date: asStr(data?['qdate']),
+          error: null,
+        );
+      } catch (e) {
+        return (
+          advance: null,
+          decline: null,
+          flat: null,
+          limitUp: null,
+          limitDown: null,
+          date: null,
+          error: '$e',
+        );
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- 连板梯队（东财）
+
+  /// 连板梯队：最高连板数与二板及以上家数。
+  ///
+  /// 需要一次拉全量涨停池（实测当日 417 只），所以 pagesize 给 500。
+  /// 只取聚合值，不返回个股列表——个股列表由 `limitUpPool` 负责。
+  Future<({int? maxBoards, int? boards2Plus, int? limitUp, String? error})> boardLadder() async {
+    final date = _ymd(DateTime.now());
+    final url = Uri.parse(
+      'https://push2ex.eastmoney.com/getTopicZTPool'
+      '?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=500'
+      '&sort=fbt:asc&date=$date',
+    );
+    return _Em.serial<({int? maxBoards, int? boards2Plus, int? limitUp, String? error})>(() async {
+      try {
+        final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/')));
+        final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
+        if (data == null) return (maxBoards: null, boards2Plus: null, limitUp: null, error: '返回为空（非交易日或限流）');
+        final pool = data['pool'];
+        var maxBoards = 0;
+        var b2 = 0;
+        if (pool is List) {
+          for (final e in pool) {
+            if (e is! Map) continue;
+            final lbc = asMap(e)['lbc'];
+            if (lbc is! num) continue;
+            final v = lbc.toInt();
+            if (v > maxBoards) maxBoards = v;
+            if (v >= 2) b2++;
+          }
+        }
+        final tc = data['tc'];
+        return (
+          maxBoards: maxBoards == 0 ? null : maxBoards,
+          boards2Plus: b2,
+          limitUp: tc is num ? tc.toInt() : (pool is List ? pool.length : null),
+          error: null,
+        );
+      } catch (e) {
+        return (maxBoards: null, boards2Plus: null, limitUp: null, error: '$e');
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- 两市成交额（东财）
+
+  /// 上证指数最近 [days] 个交易日的成交额（亿），用于算环比。
+  ///
+  /// 用上证单市成交额而不是两市合计：两市合计要拼两个接口，
+  /// 而环比只需要「同口径的昨日值」，单市足以反映量能变化。
+  Future<({List<Map<String, dynamic>> items, String? error})> indexAmount({int days = 3}) async {
+    final url = Uri.parse(
+      'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.000001'
+      '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58'
+      '&klt=101&fqt=0&end=20500101&lmt=$days',
+    );
+    return _Em.serial<({List<Map<String, dynamic>> items, String? error})>(() async {
+      try {
+        final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/')));
+        final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
+        final klines = data?['klines'];
+        if (klines is! List || klines.isEmpty) {
+          return (items: <Map<String, dynamic>>[], error: '返回为空');
+        }
+        final items = <Map<String, dynamic>>[];
+        for (final e in klines) {
+          final f = asStr(e).split(',');
+          // 字段：日期,开,收,高,低,量,额,振幅,涨跌幅
+          if (f.length < 9) continue;
+          final amt = _d(f[6]);
+          final close = _d(f[2]);
+          if (amt == null || close == null) continue;
+          items.add({
+            'date': f[0],
+            // 元 → 亿
+            'amount_yi': (amt / 100000000 * 100).round() / 100,
+            'close': close,
+            'change_pct': _d(f[8]),
+          });
+        }
+        return (items: items, error: null);
+      } catch (e) {
+        return (items: <Map<String, dynamic>>[], error: '$e');
+      }
+    });
+  }
+
   // ---------------------------------------------------------------- 工具
 
   static String _ymd(DateTime d) => '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
