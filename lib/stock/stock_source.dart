@@ -816,8 +816,7 @@ class StockSource {
   }
 
   /// 估值类字段是否缺失。缺任意一个就要补。
-  static bool _needsValuation(Quote q) =>
-      q.pe == null || q.pb == null || q.turnover == null || q.totalCap == null;
+  static bool _needsValuation(Quote q) => q.pe == null || q.pb == null || q.turnover == null || q.totalCap == null;
 
   /// 用东财补估值字段。
   ///

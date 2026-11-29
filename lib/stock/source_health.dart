@@ -56,9 +56,7 @@ enum SourceErrorKind {
   ///
   /// 超时不计：可能只是这次网络抖。源不支持不计：那是能力问题不是故障。
   bool get countsTowardCircuit =>
-      this == SourceErrorKind.rateLimited ||
-      this == SourceErrorKind.network ||
-      this == SourceErrorKind.malformed;
+      this == SourceErrorKind.rateLimited || this == SourceErrorKind.network || this == SourceErrorKind.malformed;
 }
 
 /// 把异常文本分类。
@@ -213,8 +211,7 @@ class DataSourceHealth {
   }
 
   /// 最近一次失败原因。
-  static String? lastError(String source, String capability) =>
-      _states[_key(source, capability)]?.lastError;
+  static String? lastError(String source, String capability) => _states[_key(source, capability)]?.lastError;
 
   static void recordSuccess(String source, String capability) {
     _states.putIfAbsent(_key(source, capability), _SourceState.new).recordSuccess();
