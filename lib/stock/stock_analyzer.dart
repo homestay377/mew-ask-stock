@@ -274,25 +274,6 @@ class StockAnalyzer {
     if (score >= 0.6) return '中';
     return '低';
   }
-) {
-    const priority = ['日期重复', 'OHLC 不自洽', '时间跳空', '日期倒序', '成交量为负', '样本过少', '没有新数据', '停牌'];
-    final picked = <String>[];
-    for (final key in priority) {
-      for (final issue in q.issues) {
-        if (issue.contains(key) && !picked.contains(issue)) {
-          picked.add(issue);
-          if (picked.length >= maxLines) return picked;
-        }
-      }
-    }
-    for (final issue in q.issues) {
-      if (!picked.contains(issue)) {
-        picked.add(issue);
-        if (picked.length >= maxLines) break;
-      }
-    }
-    return picked;
-  }
 
   /// 涨跌幅。基准为 0 时给「—」，不要算出 Infinity。
   static String _pct(double now, double base) {
