@@ -674,6 +674,8 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '周期：day/week/month/m60/m30/m15，默认沿用面板周期',
           enumValues: ['day', 'week', 'month', 'm60', 'm30', 'm15'],
         ),
+        'with_fundamental': boolProp('同时返回基本面（公司概况/主营/财报/估值），默认 false'),
+        'with_news': boolProp('同时返回消息面（公告/研报/相关快讯/异动），默认 false'),
       }),
       promptHint:
           '返回四块，按这个顺序读：\n'
@@ -736,7 +738,43 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final emotion = await _emotionBestEffort(market);
           // 走缓存：面板刚分析过同一只就直接命中，两边算的是同一份结果。
           final r = await az.analyze(symbol, period: period, useCache: true, emotion: emotion);
-          return jsonEncode({'summary': r.summary, 'detail': r.toJson()});
+          final payload = <String, dynamic>{'summary': r.summary, 'detail': r.toJson()};
+
+          // 一次调用拿全套：可选附基本面 / 消息面，省去模型再调两个工具。
+          // best-effort：任一块失败只影响该块，结构分析照常返回。
+          if (args['with_fundamental'] == true) {
+            try {
+              final f = await source.fundamental(symbol);
+              final cp = await companyProfile.full(symbol);
+              final f10Text = renderCompanyProfile(cp);
+              payload['fundamental'] = {
+                'summary': f10Text.isEmpty ? renderFundamental(f) : '$f10Text\n\n${renderFundamental(f)}',
+                if (cp.errors.isNotEmpty) 'f10_errors': cp.errors,
+              };
+            } catch (e) {
+              payload['fundamental'] = {'error': '$e'};
+            }
+          }
+          if (args['with_news'] == true) {
+            try {
+              final six = RegExp(r'\d{6}').firstMatch(symbol)?.group(0) ?? symbol;
+              final notices = await news.notices(six, limit: 5);
+              final reports = await news.reports(six, limit: 3);
+              final fn = await news.fastNews(limit: 60);
+              final related = fn.items.where((e) {
+                final sl = e['stocks'];
+                return sl is List && sl.any((s) => asStr(s) == six);
+              }).take(3).toList();
+              payload['news'] = {
+                'notices': notices.items,
+                'reports': reports.items,
+                'related': related,
+              };
+            } catch (e) {
+              payload['news'] = {'error': '$e'};
+            }
+          }
+          return jsonEncode(payload);
         } catch (e) {
           return jsonEncode({'error': '$e'});
         }

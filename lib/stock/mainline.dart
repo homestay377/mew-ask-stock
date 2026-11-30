@@ -17,6 +17,7 @@ import 'dart:async';
 import '../core/net.dart';
 import '../core/util.dart';
 import 'ttl_cache.dart';
+import 'snapshot_store.dart';
 
 class MainlineStock {
   MainlineStock({required this.code, required this.name, required this.changePct, required this.amountYi});
@@ -25,6 +26,19 @@ class MainlineStock {
   final double? changePct;
   final double amountYi;
   Map<String, dynamic> toJson() => {'code': code, 'name': name, 'change_pct': changePct, 'amount_yi': amountYi};
+
+  static MainlineStock? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final code = '${j['code'] ?? ''}';
+    if (code.isEmpty) return null;
+    final amt = j['amount_yi'];
+    return MainlineStock(
+      code: code,
+      name: '${j['name'] ?? ''}',
+      changePct: j['change_pct'] is num ? (j['change_pct'] as num).toDouble() : null,
+      amountYi: amt is num ? amt.toDouble() : 0,
+    );
+  }
 }
 
 class MainlineSector {
@@ -71,6 +85,34 @@ class MainlineSector {
     'score': score,
     'established': established,
   };
+
+  static MainlineSector? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final m = j.cast<String, dynamic>();
+    double? d(Object? v) => v is num ? v.toDouble() : null;
+    int? i(Object? v) => v is num ? v.toInt() : null;
+    final hitsRaw = m['hits'];
+    final hits = <MainlineStock>[];
+    if (hitsRaw is List) {
+      for (final x in hitsRaw) {
+        final s = MainlineStock.fromJson(x);
+        if (s != null) hits.add(s);
+      }
+    }
+    return MainlineSector(
+      code: '${m['code'] ?? ''}',
+      name: '${m['sector'] ?? ''}',
+      changePct: d(m['change_pct']),
+      amountYi: d(m['amount_yi']),
+      amountChangePct: d(m['amount_change_pct']),
+      upCount: i(m['up_count']),
+      downCount: i(m['down_count']),
+      hits: hits,
+      matchMode: '${m['match_mode'] ?? 'industry'}',
+      score: i(m['score']) ?? 0,
+      established: m['established'] == true,
+    );
+  }
 }
 
 class MainlineResult {
@@ -83,6 +125,24 @@ class MainlineResult {
     'sectors': [for (final s in sectors) s.toJson()],
     if (note != null) 'note': note,
   };
+
+  static MainlineResult? fromJson(Map<String, dynamic> j) {
+    final mkt = j['market'];
+    if (mkt is! Map) return null;
+    final secRaw = j['sectors'];
+    final secs = <MainlineSector>[];
+    if (secRaw is List) {
+      for (final x in secRaw) {
+        final s = MainlineSector.fromJson(x);
+        if (s != null) secs.add(s);
+      }
+    }
+    return MainlineResult(
+      market: mkt.cast<String, dynamic>(),
+      sectors: secs,
+      note: j['note']?.toString(),
+    );
+  }
 }
 
 class MainlineScanner {
@@ -198,6 +258,15 @@ class MainlineScanner {
     final key = 'mainline|$topSectors';
     final cached = TtlCache.get<MainlineResult>(key, const Duration(minutes: 2));
     if (cached != null) return cached;
+    // 落盘快照：跨进程存活，冷启动也能秒回。盘中 2 分钟、否则沿用同一 TTL。
+    final snap = await SnapshotStore.read('mainline_$topSectors', const Duration(minutes: 2));
+    if (snap != null) {
+      final r = MainlineResult.fromJson(snap);
+      if (r != null) {
+        TtlCache.put(key, r);
+        return r;
+      }
+    }
     // ---- L1 市场增量（两市 = 沪 + 深）----
     final sh = await _klineAmt('1.000001');
     final sz = await _klineAmt('0.399001');
@@ -332,6 +401,7 @@ class MainlineScanner {
 
     final result = MainlineResult(market: market, sectors: sectors, note: note);
     TtlCache.put(key, result);
+    unawaited(SnapshotStore.write('mainline_$topSectors', result.toJson()));
     return result;
   }
 }

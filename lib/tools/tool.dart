@@ -42,6 +42,8 @@ Map<String, dynamic> strProp(String description, {List<String>? enumValues}) => 
 
 Map<String, dynamic> intProp(String description) => {'type': 'integer', 'description': description};
 
+Map<String, dynamic> boolProp(String description) => {'type': 'boolean', 'description': description};
+
 /// Makes a third-party (MCP) input schema acceptable to every provider:
 /// the root must be an object schema with a `properties` map. `$schema`
 /// is dropped because some OpenAI-compatible gateways reject it.
