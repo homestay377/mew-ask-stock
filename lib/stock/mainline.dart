@@ -137,11 +137,7 @@ class MainlineResult {
         if (s != null) secs.add(s);
       }
     }
-    return MainlineResult(
-      market: mkt.cast<String, dynamic>(),
-      sectors: secs,
-      note: j['note']?.toString(),
-    );
+    return MainlineResult(market: mkt.cast<String, dynamic>(), sectors: secs, note: j['note']?.toString());
   }
 }
 

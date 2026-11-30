@@ -761,15 +761,14 @@ List<AppTool> buildStockTools({bool enabled = true}) {
               final notices = await news.notices(six, limit: 5);
               final reports = await news.reports(six, limit: 3);
               final fn = await news.fastNews(limit: 60);
-              final related = fn.items.where((e) {
-                final sl = e['stocks'];
-                return sl is List && sl.any((s) => asStr(s) == six);
-              }).take(3).toList();
-              payload['news'] = {
-                'notices': notices.items,
-                'reports': reports.items,
-                'related': related,
-              };
+              final related = fn.items
+                  .where((e) {
+                    final sl = e['stocks'];
+                    return sl is List && sl.any((s) => asStr(s) == six);
+                  })
+                  .take(3)
+                  .toList();
+              payload['news'] = {'notices': notices.items, 'reports': reports.items, 'related': related};
             } catch (e) {
               payload['news'] = {'error': '$e'};
             }

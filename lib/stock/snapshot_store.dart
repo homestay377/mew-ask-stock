@@ -54,11 +54,7 @@ class SnapshotStore {
       await f.parent.create(recursive: true);
       final tmp = File('${f.path}.tmp');
       await tmp.writeAsString(
-        jsonEncode({
-          'v': _version,
-          'at': DateTime.now().millisecondsSinceEpoch,
-          'data': data,
-        }),
+        jsonEncode({'v': _version, 'at': DateTime.now().millisecondsSinceEpoch, 'data': data}),
         flush: true,
       );
       await tmp.rename(f.path);
