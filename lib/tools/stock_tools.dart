@@ -1306,7 +1306,6 @@ List<AppTool> buildStockTools({bool enabled = true}) {
             }
           },
         ),
-    ),
   ];
 }
 
