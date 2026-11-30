@@ -106,7 +106,12 @@ class MainlineScanner {
   static Future<String?> _tryGet(String url, {String ref = 'https://quote.eastmoney.com/'}) async {
     try {
       return await _serial(
-        () => Net.text('GET', Uri.parse(url), headers: {'User-Agent': _ua, 'Referer': ref}, timeout: const Duration(seconds: 12)),
+        () => Net.text(
+          'GET',
+          Uri.parse(url),
+          headers: {'User-Agent': _ua, 'Referer': ref},
+          timeout: const Duration(seconds: 12),
+        ),
       );
     } catch (_) {
       return null;
@@ -296,19 +301,21 @@ class MainlineScanner {
 
       final established = expanding && (amtChg ?? 0) > 0 && hits.isNotEmpty && (chg ?? 0) > 0;
 
-      sectors.add(MainlineSector(
-        code: code,
-        name: name,
-        changePct: chg,
-        amountYi: amtYi,
-        amountChangePct: amtChg == null ? null : (amtChg * 10).round() / 10,
-        upCount: m['f104'] is num ? (m['f104'] as num).toInt() : null,
-        downCount: m['f105'] is num ? (m['f105'] as num).toInt() : null,
-        hits: hits,
-        matchMode: mode,
-        score: score.round(),
-        established: established,
-      ));
+      sectors.add(
+        MainlineSector(
+          code: code,
+          name: name,
+          changePct: chg,
+          amountYi: amtYi,
+          amountChangePct: amtChg == null ? null : (amtChg * 10).round() / 10,
+          upCount: m['f104'] is num ? (m['f104'] as num).toInt() : null,
+          downCount: m['f105'] is num ? (m['f105'] as num).toInt() : null,
+          hits: hits,
+          matchMode: mode,
+          score: score.round(),
+          established: established,
+        ),
+      );
     }
 
     sectors.sort((a, b) => b.score.compareTo(a.score));
@@ -347,10 +354,13 @@ String renderMainline(MainlineResult r) {
     final ac = s.amountChangePct == null ? '—' : s.amountChangePct!.toStringAsFixed(1);
     b.writeln('  [$flag] ${s.name}（${s.score} 分）· 涨 $c% · 成交额 $a亿 · 环比 $ac% · 占前50 ${s.hits.length} 席');
     if (s.hits.isNotEmpty) {
-      final hs = s.hits.take(5).map((h) {
-        final hc = h.changePct == null ? '—' : h.changePct!.toStringAsFixed(1);
-        return '${h.name}($hc%,${h.amountYi.toStringAsFixed(1)}亿)';
-      }).join(' / ');
+      final hs = s.hits
+          .take(5)
+          .map((h) {
+            final hc = h.changePct == null ? '—' : h.changePct!.toStringAsFixed(1);
+            return '${h.name}($hc%,${h.amountYi.toStringAsFixed(1)}亿)';
+          })
+          .join(' / ');
       b.writeln('    核心个股：$hs');
     }
   }
