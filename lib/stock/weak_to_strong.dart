@@ -1,1 +1,311 @@
-Ly8vIOW8sei9rOW8uuivhuWIq+OAggovLy8KLy8vICMjIOS7gOS5iOWPq+W8sei9rOW8ugovLy8KLy8vIOaYqOaXpeebmOmdouaYr+OAjOW8seOAjeeahO+8iOmYtOe6vy/plb/kuIrlvbEv5pS255uY5Zyo5L2O5L2NL+i3jOWBnC/ng4Lmnb8v5pS+6YeP5LiL6LeM77yJ77yMCi8vLyDku4rml6Xnm5jpnaLlj5jmiJDjgIzlvLrjgI3vvIjpq5jlvIDpq5jotbAv5pS25aSN5pio5pel5a6e5L2TL+aUvumHj+mYs+e6vy/mtqjlgZwv57yp6YeP5Zue6Lip5ZCO5ouJ6LW377yJ44CCCi8vLyDov5nmmK8gQSDogqHnn63nur/mnIDmnInmlYjnmoTkvY7kvY3lj43ovazkv6Hlj7fkuYvkuIDvvIzkvYYqKuW/hemhu+mAkOadoee7meS+neaNrioq77yMCi8vLyDlkKbliJnlsLHmmK/jgIznnIvnnYDlg4/jgI3jgIIKLy8vCi8vLyAjIyDorqHliIbkuI7pl6jmp5sKLy8vCi8vLyDlhYjov4cqKuW/heimgeadoeS7tioq77yIYGdhdGVg77yJ77yM5LiN5ruh6Laz55u05o6l5Yik44CM5LiN5oiQ56uL44CN4oCU4oCUCi8vLyDov5nkuIDmraXkuI3lgZrliqDmnYPvvIzpgb/lhY3jgIzlm5vmnaHph4zlr7nkuInmnaHkuZ/nrpflvLHovazlvLrjgI3ov5nnp43ns4rlvITjgIIKLy8vCi8vLyDov4fkuobpl6jmp5vmiY3orqHliIbvvIzliIbmlbDlj6rnlKjkuo4qKuWQjOS4gOWPquiCoeelqOS4jeWQjOaXpeacn+S5i+mXtOeahOaOkuW6jyoq77yMCi8vLyDkuI3nlKjkuo7ot6jogqHnpajmr5TovoPvvIzkuZ/kuI3mjaLnrpfmiJDmpoLnjofjgIIKLy8vCi8vLyAjIyDkuI7nvKDorrrnmoTlhbPns7sKLy8vCi8vLyDlvLHovazlvLrlj6rmmK/jgIzku4vlhaXml7bmnLrjgI3nmoTovoXliqnor4Hmja7vvIwqKuS4jeabv+S7oyoq5Lmw5Y2W54K544CCCi8vLyDovpPlh7rph4zmmI7noa7lhpkgYGluZGVwZW5kZW50X29mX2NoYW49dHJ1ZWDvvIzkuIvmuLjkuI3kvJrmi7/lroPlvZPnu5PmnoTkv6Hlj7fjgIIKbGlicmFyeTsKCmltcG9ydCAnY2hhbmx1bi5kYXJ0JzsKCi8vLyDlvLHovazlvLrliKTlrprnu5PmnpzjgIIKY2xhc3MgV2Vha1RvU3Ryb25nIHsKICBXZWFrVG9TdHJvbmcoewogICAgcmVxdWlyZWQgdGhpcy5vaywKICAgIHJlcXVpcmVkIHRoaXMuZ3JhZGUsCiAgICByZXF1aXJlZCB0aGlzLnNjb3JlLAogICAgcmVxdWlyZWQgdGhpcy5pZHgsCiAgICByZXF1aXJlZCB0aGlzLmRhdGUsCiAgICByZXF1aXJlZCB0aGlzLmdhdGVQYXNzZWQsCiAgICByZXF1aXJlZCB0aGlzLmdhdGVGYWlsZWQsCiAgICByZXF1aXJlZCB0aGlzLmV2aWRlbmNlLAogICAgcmVxdWlyZWQgdGhpcy5lbnRyeSwKICAgIHJlcXVpcmVkIHRoaXMuc3RvcCwKICAgIHJlcXVpcmVkIHRoaXMudGFyZ2V0LAogICAgcmVxdWlyZWQgdGhpcy5wb3NpdGlvbiwKICB9KTsKCiAgLy8vIOW/heimgeadoeS7tuaYr+WQpuWFqOi/h+OAggogIGZpbmFsIGJvb2wgb2s7CgogIC8vLyBg5by6YCAvIGDkuK1gIC8gYOW8sWAgLyBg5LiN5oiQ56uLYAogIGZpbmFsIFN0cmluZyBncmFkZTsKCiAgLy8vIDAtMTAw77yM5Y+q55So5LqO5ZCM5qCH55qE5LiN5ZCM5pel5pyf5o6S5bqP44CCCiAgZmluYWwgaW50IHNjb3JlOwoKICBmaW5hbCBpbnQgaWR4OwogIGZpbmFsIFN0cmluZyBkYXRlOwoKICAvLy8g5bey5ruh6Laz55qE5b+F6KaB5p2h5Lu244CCCiAgZmluYWwgTGlzdDxTdHJpbmc+IGdhdGVQYXNzZWQ7CgogIC8vLyDmnKrmu6HotrPnmoTlv4XopoHmnaHku7bvvIjkuLrnqbrooajnpLrlhajov4fvvInjgIIKICBmaW5hbCBMaXN0PFN0cmluZz4gZ2F0ZUZhaWxlZDsKCiAgLy8vIOWKoOWIhumhue+8jOavj+adoemDveW4puWFt+S9k+aVsOWtl+OAggogIGZpbmFsIExpc3Q8U3RyaW5nPiBldmlkZW5jZTsKCiAgLy8vIOinpuWPkeS7t++8iOS7iuaXpemrmOeCueS4iuaWueS4gOeCueeCue+8jOaIluaYqOaXpeWunuS9k+S4iuayv++8ieOAggogIGZpbmFsIGRvdWJsZSBlbnRyeTsKCiAgLy8vIOWkseaViOS7t++8iOaYqOaXpeS9jueCueS4i+aWue+8ieOAggogIGZpbmFsIGRvdWJsZSBzdG9wOwoKICAvLy8g56ys5LiA55uu5qCH77yI5pio5pel5a6e5L2T5LiK5rK/IC8g5YmN6auY77yJ44CCCiAgZmluYWwgZG91YmxlIHRhcmdldDsKCiAgLy8vIOe7k+aehOS9jee9ru+8muinpuWPkeaXpeaUtuebmOebuOWvueacgOi/keS4reaeoueahOS9jee9ru+8iOS4reaeouS4iuaWuS/lhoUv5LiL5pa5L+aXoOS4reaeou+8ieOAggogIGZpbmFsIFN0cmluZyBwb3NpdGlvbjsKCiAgTWFwPFN0cmluZywgZHluYW1pYz4gdG9Kc29uKCkgPT4gewogICAgJ29rJzogb2ssCiAgICAnZ3JhZGUnOiBncmFkZSwKICAgICdzY29yZSc6IHNjb3JlLAogICAgJ2RhdGUnOiBkYXRlLAogICAgJ2dhdGVfcGFzc2VkJzogZ2F0ZVBhc3NlZCwKICAgICdnYXRlX2ZhaWxlZCc6IGdhdGVGYWlsZWQsCiAgICAnZXZpZGVuY2UnOiBldmlkZW5jZSwKICAgICdlbnRyeSc6IF9yKGVudHJ5KSwKICAgICdzdG9wJzogX3Ioc3RvcCksCiAgICAndGFyZ2V0JzogX3IodGFyZ2V0KSwKICAgICdwb3NpdGlvbic6IHBvc2l0aW9uLAogICAgJ3Jpc2tfcmV3YXJkJzogX3JyKCksCiAgICAnaW5kZXBlbmRlbnRfb2ZfY2hhbic6IHRydWUsCiAgICAnbm90ZSc6ICflvLHovazlvLrmmK/ku4vlhaXml7bmnLror4Hmja7vvIzkuI3mm7/ku6PnvKDorrrkubDljZbngrnvvJvmraLmjZ/lv4XpobvmjIkgc3RvcCDmiafooYwnLAogIH07CgogIFN0cmluZz8gX3JyKCkgewogICAgZmluYWwgcmlzayA9IGVudHJ5IC0gc3RvcDsKICAgIGlmIChyaXNrIDw9IDApIHJldHVybiBudWxsOwogICAgZmluYWwgcmV3YXJkID0gdGFyZ2V0IC0gZW50cnk7CiAgICBpZiAocmV3YXJkIDw9IDApIHJldHVybiBudWxsOwogICAgcmV0dXJuICcxOiR7KHJld2FyZCAvIHJpc2spLnRvU3RyaW5nQXNGaXhlZCgyKX0nOwogIH0KCiAgc3RhdGljIGRvdWJsZT8gX3IoZG91YmxlIHYpID0+IHYuaXNGaW5pdGUgPyBkb3VibGUucGFyc2Uodi50b1N0cmluZ0FzRml4ZWQoMikpIDogbnVsbDsKfQoKLy8vIOaJq+aPj+WFpeWPo+OAggpjbGFzcyBXZWFrVG9TdHJvbmdTY2FubmVyIHsKICBjb25zdCBXZWFrVG9TdHJvbmdTY2FubmVyLl8oKTsKCiAgLy8vIOWPquWcqOacgOi/kSBbd2luZG93XSDmoLnph4zmib7vvIzlpKrml6nnmoTmsqHmnInkuqTmmJPku7flgLzjgIIKICBzdGF0aWMgY29uc3Qgd2luZG93ID0gMTA7CgogIC8vLyDmiavmj4/lubbov5Tlm57mnIDlvLrnmoTkuIDmnaHvvIjlkIzkuIDlpKnlj6rlj6/og73mnInkuIDmnaHvvInjgIIKICBzdGF0aWMgV2Vha1RvU3Ryb25nPyBsYXRlc3QoTGlzdDxCYXI+IGJhcnMsIHtMaXN0PENoYW5Cb3g+PyBib3hlc30pIHsKICAgIGlmIChiYXJzLmxlbmd0aCA8IDgpIHJldHVybiBudWxsOwogICAgZmluYWwgbiA9IGJhcnMubGVuZ3RoOwogICAgZmluYWwgdm9sTWE1ID0gX2F2Z1ZvbChiYXJzLCA1LCBuIC0gMSk7CiAgICBmaW5hbCBmcm9tID0gbiAtIHdpbmRvdyA8IDIgPyAyIDogbiAtIHdpbmRvdzsKCiAgICBXZWFrVG9TdHJvbmc/IGJlc3Q7CiAgICBmb3IgKHZhciBpID0gZnJvbTsgaSA8IG47IGkrKykgewogICAgICBmaW5hbCByID0gX2F0KGJhcnMsIGksIHZvbE1hNSwgYm94ZXMpOwogICAgICBpZiAociA9PSBudWxsKSBjb250aW51ZTsKICAgICAgaWYgKCFyLm9rKSB7CiAgICAgICAgLy8g5LiN5oiQ56uL5Lmf5L+d55WZ77ya6LCD55So5pa56KaB55yL44CM5beu5ZOq5LiA5p2h44CNCiAgICAgICAgaWYgKGkgPT0gbiAtIDEpIGJlc3QgPz89IHI7CiAgICAgICAgY29udGludWU7CiAgICAgIH0KICAgICAgaWYgKGJlc3QgPT0gbnVsbCB8fCAhYmVzdC5vayB8fCByLnNjb3JlID49IGJlc3Quc2NvcmUpIGJlc3QgPSByOwogICAgfQogICAgcmV0dXJuIGJlc3Q7CiAgfQoKICBzdGF0aWMgV2Vha1RvU3Ryb25nPyBfYXQoTGlzdDxCYXI+IGJhcnMsIGludCBpLCBkb3VibGUgdm9sTWE1LCBMaXN0PENoYW5Cb3g+PyBib3hlcykgewogICAgZmluYWwgcCA9IGJhcnNbaSAtIDFdOwogICAgZmluYWwgYiA9IGJhcnNbaV07CiAgICBmaW5hbCByYW5nZSA9IHAuaCAtIHAubDsKICAgIGZpbmFsIGJvZHkgPSAoYi5jIC0gYi5vKS5hYnMoKTsKICAgIGZpbmFsIGJSYW5nZSA9IGIuaCAtIGIubDsKCiAgICBmaW5hbCBwQm9keSA9IChwLmMgLSBwLm8pLmFicygpOwogICAgLy8g4piFIOmbtuaMr+W5heimgeW9k+aIkOOAjOS4jea7oei2s+OAje+8jOS4jeiDveebtOaOpSByZXR1cm4gbnVsbOOAggogICAgLy8gICDkuIDlrZfmnb/vvIjmtqjlgZwv6LeM5YGc5bCB5q2777yJ5ZyoIEEg6IKh5q+P5aSp6YO95pyJ77yM55u05o6l5Lii5Lya6K6p6LCD55So5pa555yL5LiN5YiwCiAgICAvLyAgIOOAjOS7iuWkqeaYr+S4gOWtl+adv+aJgOS7peWIpOS4jeS6huOAjei/meS4quS6i+Wunu+8jOWPquiDveeci+WIsOOAjOayoeaciee7k+aenOOAjeOAggogICAgLy8gICDmlLbnm5jkvY3nva7lnKjpm7bmjK/luYXml7bmjIkgMC41IOWkhOeQhu+8jOmaj+WQjueUsSBnYXRlIOaYjuehruWIpOWksei0peOAggogICAgZmluYWwgcENsb3NlUG9zID0gcmFuZ2UgPD0gMCA/IDAuNSA6IChwLmMgLSBwLmwpIC8gcmFuZ2U7CiAgICBmaW5hbCBiQ2xvc2VQb3MgPSBiUmFuZ2UgPD0gMCA/IDAuNSA6IChiLmMgLSBiLmwpIC8gYlJhbmdlOwogICAgZmluYWwgZ2FwID0gKGIubyAtIHAuYykgLyAocC5jID09IDAgPyAxIDogcC5jKTsKCiAgICAvLyAtLS0tLS0tLS0tIOW/heimgeadoeS7tiAtLS0tLS0tLS0tCiAgICBmaW5hbCBwYXNzZWQgPSA8U3RyaW5nPltdOwogICAgZmluYWwgZmFpbGVkID0gPFN0cmluZz5bXTsKCiAgICB2b2lkIG5lZWQoYm9vbCBjb25kLCBTdHJpbmcgcGFzcywgU3RyaW5nIGZhaWwpIHsKICAgICAgaWYgKGNvbmQpIHsKICAgICAgICBwYXNzZWQuYWRkKHBhc3MpOwogICAgICB9IGVsc2UgewogICAgICAgIGZhaWxlZC5hZGQoZmFpbCk7CiAgICAgIH0KICAgIH0KCiAgICAvLyAxKSDmmKjlpKnlv4XpobvmmK/jgIzlvLHjgI3nmoTvvJrmlLbpmLTvvIzmiJbplb/kuIrlvbHvvIzmiJbmlLbnm5jlnKjmjK/luYXkuIsgNDAlCiAgICBmaW5hbCB5ZXN0ZXJkYXlXZWFrID0KICAgICAgICAocC5jIDwgcC5vKSB8fCAocENsb3NlUG9zIDwgMC40KSB8fCAoKHAuaCAtIChwLm8gPiBwLmMgPyBwLm8gOiBwLmMpKSA+IHBCb2R5ICogMS41ICYmIHBCb2R5ID4gMCk7CiAgICBuZWVkKAogICAgICB5ZXN0ZXJkYXlXZWFrLAogICAgICAn5pio5pel5YGP5byx77yaJHtwLmMgPCBwLm8gPyAn5pS26Zi0JyA6ICfmlLbnm5jkvY3kuo7mjK/luYUgJHsocENsb3NlUG9zICogMTAwKS50b1N0cmluZ0FzRml4ZWQoMCl9JSDlpIQnfScsCiAgICAgICfmmKjml6XkuI3lvLHvvJrmlLbpmLPkuJTmlLbnm5jlnKjmjK/luYUgJHsocENsb3NlUG9zICogMTAwKS50b1N0cmluZ0FzRml4ZWQoMCl9JSDlpIQnLAogICAgKTsKCiAgICAvLyAyKSDku4rlpKnlv4XpobvmlLbpmLPvvIzkuJTmlLbnm5jlnKjmjK/luYXkuIogNjAlCiAgICBuZWVkKAogICAgICBiLmMgPiBiLm8gJiYgYkNsb3NlUG9zID4gMC42LAogICAgICAn5LuK5pel5pS26Ziz5LiU5pS25Zyo5oyv5bmFICR7KGJDbG9zZVBvcyAqIDEwMCkudG9TdHJpbmdBc0ZpeGVkKDApfSUg5aSEJywKICAgICAgJ+S7iuaXpeacquaUtuW8uumYs++8iOWunuS9kyAke2IuYyA+IGIubyA/ICfpmLMnIDogJ+mYtCd977yM5pS255uY5L2N572uICR7KGJDbG9zZVBvcyAqIDEwMCkudG9TdHJpbmdBc0ZpeGVkKDApfSXvvIknLAogICAgKTsKCiAgICAvLyAzKSDku4rlpKnlv4XpobvmlLblpI3mmKjml6Xlrp7kvZPnmoTkuIDljYrku6XkuIoKICAgIGZpbmFsIG1pZE9mUHJldiA9IChwLm8gKyBwLmMpIC8gMjsKICAgIG5lZWQoYi5jID4gbWlkT2ZQcmV2LCAn5pS255uYICR7X3AoYi5jKX0g5pS25aSN5pio5pel5a6e5L2T5Lit54K5ICR7X3AobWlkT2ZQcmV2KX0nLCAn5pS255uYICR7X3AoYi5jKX0g5pyq5pS25aSN5pio5pel5a6e5L2T5Lit54K5ICR7X3AobWlkT2ZQcmV2KX0nKTsKCiAgICAvLyA0KSDkuI3og73mmK/jgIzkuIDlrZfmnb/lvI/jgI3ot7PnqbrlkI7ml6Dph4/igJTigJTopoHog73nnIvliLDnnJ/lrp7mib/mjqUKICAgIG5lZWQoYi5oID4gYi5sLCAn5LuK5pel5pyJ5oyv5bmFICR7X3AoYlJhbmdlKX3vvIzlrZjlnKjnnJ/lrp7miJDkuqTljLrpl7QnLCAn5LuK5pel5peg5oyv5bmF77yI5LiA5a2X5p2/77yJ77yM5peg5rOV5Yik5pat5om/5o6lJyk7CgogICAgZmluYWwgb2sgPSBmYWlsZWQuaXNFbXB0eTsKCiAgICAvLyAtLS0tLS0tLS0tIOWKoOWIhumhuSAtLS0tLS0tLS0tCiAgICBmaW5hbCBldiA9IDxTdHJpbmc+W107CiAgICB2YXIgc2NvcmUgPSAwOwoKICAgIGlmIChnYXAgPiAwKSB7CiAgICAgIGV2LmFkZCgn6auY5byAICR7KGdhcCAqIDEwMCkudG9TdHJpbmdBc0ZpeGVkKDIpfSXvvIjmmKjmlLYgJHtfcChwLmMpfSDihpIg5LuK5byAICR7X3AoYi5vKX3vvIknKTsKICAgICAgc2NvcmUgKz0gZ2FwID4gMC4wMiA/IDE4IDogMTA7CiAgICB9IGVsc2UgaWYgKGdhcCA+IC0wLjAxKSB7CiAgICAgIGV2LmFkZCgn5bmz5byA77yIJHsoZ2FwICogMTAwKS50b1N0cmluZ0FzRml4ZWQoMil9Je+8iScpOwogICAgICBzY29yZSArPSA1OwogICAgfSBlbHNlIHsKICAgICAgZXYuYWRkKCfkvY7lvIAgJHsoZ2FwICogMTAwKS50b1N0cmluZ0FzRml4ZWQoMil9JSDlkI7mi4nlm57vvIjmtJfnm5jlnovvvIknKTsKICAgICAgc2NvcmUgKz0gODsKICAgIH0KCiAgICBpZiAodm9sTWE1ID4gMCkgewogICAgICBmaW5hbCB2ciA9IGIudiAvIHZvbE1hNTsKICAgICAgZXYuYWRkKCfph4/mr5QgJHt2ci50b1N0cmluZ0FzRml4ZWQoMil977yI5LuK6YePICR7X2ZtdFZvbChiLnYpfSAvIDXml6XlnYcgJHtfZm10Vm9sKHZvbE1hNSl977yJJyk7CiAgICAgIGlmICh2ciA+PSAxLjUpIHsKICAgICAgICBzY29yZSArPSAyMDsKICAgICAgfSBlbHNlIGlmICh2ciA+PSAxLjApIHsKICAgICAgICBzY29yZSArPSAxMDsKICAgICAgfSBlbHNlIGlmICh2ciA8IDAuNykgewogICAgICAgIHNjb3JlIC09IDg7CiAgICAgICAgZXYuYWRkKCfnvKnph4/kuIrmtqjvvIzmib/mjqXlipvlgY/lvLEnKTsKICAgICAgfQogICAgfQoKICAgIGlmIChwQm9keSA+IDAgJiYgYm9keSA+IHBCb2R5KSB7CiAgICAgIGV2LmFkZCgn5LuK5pel5a6e5L2TICR7X3AoYm9keSl9IOWkp+S6juaYqOaXpSAke19wKHBCb2R5KX3vvIjlrp7kvZPlkJ7msqHvvIknKTsKICAgICAgc2NvcmUgKz0gMTU7CiAgICB9CgogICAgZmluYWwgcHJldkxvdyA9IHAubDsKICAgIGlmIChiLmwgPiBwcmV2TG93KSB7CiAgICAgIGV2LmFkZCgn5LuK5pel5pyA5L2OICR7X3AoYi5sKX0g6auY5LqO5pio5pel5pyA5L2OICR7X3AocHJldkxvdyl977yI5pyq56C05YmN5L2O77yJJyk7CiAgICAgIHNjb3JlICs9IDEyOwogICAgfQoKICAgIGZpbmFsIHByZXZIaWdoID0gcC5oOwogICAgaWYgKGIuYyA+IHByZXZIaWdoKSB7CiAgICAgIGV2LmFkZCgn5pS255uYICR7X3AoYi5jKX0g56qB56C05pio5pel5pyA6auYICR7X3AocHJldkhpZ2gpfScpOwogICAgICBzY29yZSArPSAxODsKICAgIH0KCiAgICBpZiAocENsb3NlUG9zIDwgMC4yNSAmJiBiQ2xvc2VQb3MgPiAwLjc1KSB7CiAgICAgIGV2LmFkZCgn5pS255uY5L2N572u5LuOICR7KHBDbG9zZVBvcyAqIDEwMCkudG9TdHJpbmdBc0ZpeGVkKDApfSUg5Y+N6L2s5YiwICR7KGJDbG9zZVBvcyAqIDEwMCkudG9TdHJpbmdBc0ZpeGVkKDApfSXvvIjmnoHlvLHovazmnoHlvLrvvIknKTsKICAgICAgc2NvcmUgKz0gMTI7CiAgICB9CgogICAgaWYgKGkgPj0gMikgewogICAgICBmaW5hbCBwMiA9IGJhcnNbaSAtIDJdOwogICAgICBpZiAocDIuYyA8IHAyLm8gJiYgcC5jIDwgcC5vICYmIGIuYyA+IGIubykgewogICAgICAgIGV2LmFkZCgn5Lik6L+e6Zi05ZCO6aaW6Ziz77yI56ysIDMg5qC55Y+N6L2s77yJJyk7CiAgICAgICAgc2NvcmUgKz0gODsKICAgICAgfQogICAgfQoKICAgIHNjb3JlID0gc2NvcmUuY2xhbXAoMCwgMTAwKTsKCiAgICBmaW5hbCBlbnRyeSA9IGIuaCA+IHAuaCA/IGIuaCA6IChwLmggPiBiLmMgPyBwLmggOiBiLmMpOwogICAgZmluYWwgc3RvcCA9IHByZXZMb3c7CiAgICBmaW5hbCB0YXJnZXQgPSBfcmVjZW50SGlnaChiYXJzLCBpKTsKICAgIGZpbmFsIHBvc2l0aW9uID0gX3Bvc2l0aW9uT2YoYiwgYm94ZXMpOwoKICAgIGZpbmFsIGdyYWRlID0gIW9rCiAgICAgICAgPyAn5LiN5oiQ56uLJwogICAgICAgIDogc2NvcmUgPj0gNjAKICAgICAgICA/ICflvLonCiAgICAgICAgOiBzY29yZSA+PSAzNQogICAgICAgID8gJ+S4rScKICAgICAgICA6ICflvLEnOwoKICAgIHJldHVybiBXZWFrVG9TdHJvbmcoCiAgICAgIG9rOiBvaywKICAgICAgZ3JhZGU6IGdyYWRlLAogICAgICBzY29yZTogc2NvcmUsCiAgICAgIGlkeDogaSwKICAgICAgZGF0ZTogYi50LAogICAgICBnYXRlUGFzc2VkOiBwYXNzZWQsCiAgICAgIGdhdGVGYWlsZWQ6IGZhaWxlZCwKICAgICAgZXZpZGVuY2U6IGV2LAogICAgICBlbnRyeTogZW50cnksCiAgICAgIHN0b3A6IHN0b3AsCiAgICAgIHRhcmdldDogdGFyZ2V0ID4gZW50cnkgPyB0YXJnZXQgOiBlbnRyeSAqIDEuMDMsCiAgICAgIHBvc2l0aW9uOiBwb3NpdGlvbiwKICAgICk7CiAgfQoKICAvLy8g6Kem5Y+R5pel5pS255uY55u45a+55pyA6L+R5Lit5p6i55qE5L2N572u44CC5peg5Lit5p6i6L+U5Zue44CM5peg5Lit5p6i44CN44CCCiAgc3RhdGljIFN0cmluZyBfcG9zaXRpb25PZihCYXIgYiwgTGlzdDxDaGFuQm94Pj8gYm94ZXMpIHsKICAgIGlmIChib3hlcyA9PSBudWxsIHx8IGJveGVzLmlzRW1wdHkpIHJldHVybiAn5peg5Lit5p6iJzsKICAgIGZpbmFsIGJveCA9IGJveGVzLmxhc3Q7CiAgICBpZiAoYi5jID4gYm94LnpnKSByZXR1cm4gJ+S4reaeouS4iuaWuSc7CiAgICBpZiAoYi5jIDwgYm94LnpkKSByZXR1cm4gJ+S4reaeouS4i+aWuSc7CiAgICByZXR1cm4gJ+S4reaeouWGhSc7CiAgfQoKICAvLy8g5YmNIFtuXSDmoLnph4znmoTmnIDpq5jku7fvvIzkvZzkuLrnrKzkuIDnm67moIfvvJvpg73msqHmnInlsLHnlKjku4rmlLYgw5cxLjA144CCCiAgc3RhdGljIGRvdWJsZSBfcmVjZW50SGlnaChMaXN0PEJhcj4gYmFycywgaW50IGkpIHsKICAgIGZpbmFsIGZyb20gPSBpIC0gMjAgPCAwID8gMCA6IGkgLSAyMDsKICAgIHZhciBoaSA9IDAuMDsKICAgIGZvciAodmFyIGsgPSBmcm9tOyBrIDwgaTsgaysrKSB7CiAgICAgIGlmIChiYXJzW2tdLmggPiBoaSkgaGkgPSBiYXJzW2tdLmg7CiAgICB9CiAgICByZXR1cm4gaGkgPiAwID8gaGkgOiBiYXJzW2ldLmMgKiAxLjA1OwogIH0KCiAgc3RhdGljIGRvdWJsZSBfYXZnVm9sKExpc3Q8QmFyPiBiYXJzLCBpbnQgbiwgaW50IGVuZCkgewogICAgZmluYWwgZnJvbSA9IGVuZCAtIG4gPCAwID8gMCA6IGVuZCAtIG47CiAgICB2YXIgc3VtID0gMC4wOwogICAgdmFyIGNudCA9IDA7CiAgICBmb3IgKHZhciBpID0gZnJvbTsgaSA8IGVuZDsgaSsrKSB7CiAgICAgIHN1bSArPSBiYXJzW2ldLnY7CiAgICAgIGNudCsrOwogICAgfQogICAgcmV0dXJuIGNudCA9PSAwID8gMCA6IHN1bSAvIGNudDsKICB9CgogIHN0YXRpYyBTdHJpbmcgX2ZtdFZvbChkb3VibGUgdikgewogICAgaWYgKHYgPj0gMWU4KSByZXR1cm4gJyR7KHYgLyAxZTgpLnRvU3RyaW5nQXNGaXhlZCgyKX3kur8nOwogICAgaWYgKHYgPj0gMWU0KSByZXR1cm4gJyR7KHYgLyAxZTQpLnRvU3RyaW5nQXNGaXhlZCgxKX3kuIcnOwogICAgcmV0dXJuIHYudG9TdHJpbmdBc0ZpeGVkKDApOwogIH0KCiAgc3RhdGljIFN0cmluZyBfcChkb3VibGUgdikgPT4gdi50b1N0cmluZ0FzRml4ZWQoMik7Cn0K
+/// 弱转强识别。
+///
+/// ## 什么叫弱转强
+///
+/// 昨日盘面是「弱」的（阴线/长上影/收盘在低位/跌停/烂板/放量下跌），
+/// 今日盘面变成「强」（高开高走/收复昨日实体/放量阳线/涨停/缩量回踩后拉起）。
+/// 这是 A 股短线最有效的低位反转信号之一，但**必须逐条给依据**，
+/// 否则就是「看着像」。
+///
+/// ## 计分与门槛
+///
+/// 先过**必要条件**（`gate`），不满足直接判「不成立」——
+/// 这一步不做加权，避免「四条里对三条也算弱转强」这种糊弄。
+///
+/// 过了门槛才计分，分数只用于**同一只股票不同日期之间的排序**，
+/// 不用于跨股票比较，也不换算成概率。
+///
+/// ## 与缠论的关系
+///
+/// 弱转强只是「介入时机」的辅助证据，**不替代**买卖点。
+/// 输出里明确写 `independent_of_chan=true`，下游不会拿它当结构信号。
+library;
+
+import 'chanlun.dart';
+
+/// 弱转强判定结果。
+class WeakToStrong {
+  WeakToStrong({
+    required this.ok,
+    required this.grade,
+    required this.score,
+    required this.idx,
+    required this.date,
+    required this.gatePassed,
+    required this.gateFailed,
+    required this.evidence,
+    required this.entry,
+    required this.stop,
+    required this.target,
+    required this.position,
+  });
+
+  /// 必要条件是否全过。
+  final bool ok;
+
+  /// `强` / `中` / `弱` / `不成立`
+  final String grade;
+
+  /// 0-100，只用于同标的不同日期排序。
+  final int score;
+
+  final int idx;
+  final String date;
+
+  /// 已满足的必要条件。
+  final List<String> gatePassed;
+
+  /// 未满足的必要条件（为空表示全过）。
+  final List<String> gateFailed;
+
+  /// 加分项，每条都带具体数字。
+  final List<String> evidence;
+
+  /// 触发价（今日高点上方一点点，或昨日实体上沿）。
+  final double entry;
+
+  /// 失效价（昨日低点下方）。
+  final double stop;
+
+  /// 第一目标（昨日实体上沿 / 前高）。
+  final double target;
+
+  /// 结构位置：触发日收盘相对最近中枢的位置（中枢上方/内/下方/无中枢）。
+  final String position;
+
+  Map<String, dynamic> toJson() => {
+    'ok': ok,
+    'grade': grade,
+    'score': score,
+    'date': date,
+    'gate_passed': gatePassed,
+    'gate_failed': gateFailed,
+    'evidence': evidence,
+    'entry': _r(entry),
+    'stop': _r(stop),
+    'target': _r(target),
+    'position': position,
+    'risk_reward': _rr(),
+    'independent_of_chan': true,
+    'note': '弱转强是介入时机证据，不替代缠论买卖点；止损必须按 stop 执行',
+  };
+
+  String? _rr() {
+    final risk = entry - stop;
+    if (risk <= 0) return null;
+    final reward = target - entry;
+    if (reward <= 0) return null;
+    return '1:${(reward / risk).toStringAsFixed(2)}';
+  }
+
+  static double? _r(double v) => v.isFinite ? double.parse(v.toStringAsFixed(2)) : null;
+}
+
+/// 扫描入口。
+class WeakToStrongScanner {
+  const WeakToStrongScanner._();
+
+  /// 只在最近 [window] 根里找，太早的没有交易价值。
+  static const window = 10;
+
+  /// 扫描并返回最强的一条（同一天只可能有一条）。
+  static WeakToStrong? latest(List<Bar> bars, {List<ChanBox>? boxes}) {
+    if (bars.length < 8) return null;
+    final n = bars.length;
+    final volMa5 = _avgVol(bars, 5, n - 1);
+    final from = n - window < 2 ? 2 : n - window;
+
+    WeakToStrong? best;
+    for (var i = from; i < n; i++) {
+      final r = _at(bars, i, volMa5, boxes);
+      if (r == null) continue;
+      if (!r.ok) {
+        // 不成立也保留：调用方要看「差哪一条」
+        if (i == n - 1) best ??= r;
+        continue;
+      }
+      if (best == null || !best.ok || r.score >= best.score) best = r;
+    }
+    return best;
+  }
+
+  static WeakToStrong? _at(List<Bar> bars, int i, double volMa5, List<ChanBox>? boxes) {
+    final p = bars[i - 1];
+    final b = bars[i];
+    final range = p.h - p.l;
+    final body = (b.c - b.o).abs();
+    final bRange = b.h - b.l;
+
+    final pBody = (p.c - p.o).abs();
+    // ★ 零振幅要当成「不满足」，不能直接 return null。
+    //   一字板（涨停/跌停封死）在 A 股每天都有，直接丢会让调用方看不到
+    //   「今天是一字板所以判不了」这个事实，只能看到「没有结果」。
+    //   收盘位置在零振幅时按 0.5 处理，随后由 gate 明确判失败。
+    final pClosePos = range <= 0 ? 0.5 : (p.c - p.l) / range;
+    final bClosePos = bRange <= 0 ? 0.5 : (b.c - b.l) / bRange;
+    final gap = (b.o - p.c) / (p.c == 0 ? 1 : p.c);
+
+    // ---------- 必要条件 ----------
+    final passed = <String>[];
+    final failed = <String>[];
+
+    void need(bool cond, String pass, String fail) {
+      if (cond) {
+        passed.add(pass);
+      } else {
+        failed.add(fail);
+      }
+    }
+
+    // 1) 昨天必须是「弱」的：收阴，或长上影，或收盘在振幅下 40%
+    final yesterdayWeak =
+        (p.c < p.o) || (pClosePos < 0.4) || ((p.h - (p.o > p.c ? p.o : p.c)) > pBody * 1.5 && pBody > 0);
+    need(
+      yesterdayWeak,
+      '昨日偏弱：${p.c < p.o ? '收阴' : '收盘位于振幅 ${(pClosePos * 100).toStringAsFixed(0)}% 处'}',
+      '昨日不弱：收阳且收盘在振幅 ${(pClosePos * 100).toStringAsFixed(0)}% 处',
+    );
+
+    // 2) 今天必须收阳，且收盘在振幅上 60%
+    need(
+      b.c > b.o && bClosePos > 0.6,
+      '今日收阳且收在振幅 ${(bClosePos * 100).toStringAsFixed(0)}% 处',
+      '今日未收强阳（实体 ${b.c > b.o ? '阳' : '阴'}，收盘位置 ${(bClosePos * 100).toStringAsFixed(0)}%）',
+    );
+
+    // 3) 今天必须收复昨日实体的一半以上
+    final midOfPrev = (p.o + p.c) / 2;
+    need(b.c > midOfPrev, '收盘 ${_p(b.c)} 收复昨日实体中点 ${_p(midOfPrev)}', '收盘 ${_p(b.c)} 未收复昨日实体中点 ${_p(midOfPrev)}');
+
+    // 4) 不能是「一字板式」跳空后无量——要能看到真实承接
+    need(b.h > b.l, '今日有振幅 ${_p(bRange)}，存在真实成交区间', '今日无振幅（一字板），无法判断承接');
+
+    final ok = failed.isEmpty;
+
+    // ---------- 加分项 ----------
+    final ev = <String>[];
+    var score = 0;
+
+    if (gap > 0) {
+      ev.add('高开 ${(gap * 100).toStringAsFixed(2)}%（昨收 ${_p(p.c)} → 今开 ${_p(b.o)}）');
+      score += gap > 0.02 ? 18 : 10;
+    } else if (gap > -0.01) {
+      ev.add('平开（${(gap * 100).toStringAsFixed(2)}%）');
+      score += 5;
+    } else {
+      ev.add('低开 ${(gap * 100).toStringAsFixed(2)}% 后拉回（洗盘型）');
+      score += 8;
+    }
+
+    if (volMa5 > 0) {
+      final vr = b.v / volMa5;
+      ev.add('量比 ${vr.toStringAsFixed(2)}（今量 ${_fmtVol(b.v)} / 5日均 ${_fmtVol(volMa5)}）');
+      if (vr >= 1.5) {
+        score += 20;
+      } else if (vr >= 1.0) {
+        score += 10;
+      } else if (vr < 0.7) {
+        score -= 8;
+        ev.add('缩量上涨，承接力偏弱');
+      }
+    }
+
+    if (pBody > 0 && body > pBody) {
+      ev.add('今日实体 ${_p(body)} 大于昨日 ${_p(pBody)}（实体吞没）');
+      score += 15;
+    }
+
+    final prevLow = p.l;
+    if (b.l > prevLow) {
+      ev.add('今日最低 ${_p(b.l)} 高于昨日最低 ${_p(prevLow)}（未破前低）');
+      score += 12;
+    }
+
+    final prevHigh = p.h;
+    if (b.c > prevHigh) {
+      ev.add('收盘 ${_p(b.c)} 突破昨日最高 ${_p(prevHigh)}');
+      score += 18;
+    }
+
+    if (pClosePos < 0.25 && bClosePos > 0.75) {
+      ev.add('收盘位置从 ${(pClosePos * 100).toStringAsFixed(0)}% 反转到 ${(bClosePos * 100).toStringAsFixed(0)}%（极弱转极强）');
+      score += 12;
+    }
+
+    if (i >= 2) {
+      final p2 = bars[i - 2];
+      if (p2.c < p2.o && p.c < p.o && b.c > b.o) {
+        ev.add('两连阴后首阳（第 3 根反转）');
+        score += 8;
+      }
+    }
+
+    score = score.clamp(0, 100);
+
+    final entry = b.h > p.h ? b.h : (p.h > b.c ? p.h : b.c);
+    final stop = prevLow;
+    final target = _recentHigh(bars, i);
+    final position = _positionOf(b, boxes);
+
+    final grade = !ok
+        ? '不成立'
+        : score >= 60
+        ? '强'
+        : score >= 35
+        ? '中'
+        : '弱';
+
+    return WeakToStrong(
+      ok: ok,
+      grade: grade,
+      score: score,
+      idx: i,
+      date: b.t,
+      gatePassed: passed,
+      gateFailed: failed,
+      evidence: ev,
+      entry: entry,
+      stop: stop,
+      target: target > entry ? target : entry * 1.03,
+      position: position,
+    );
+  }
+
+  /// 触发日收盘相对最近中枢的位置。无中枢返回「无中枢」。
+  static String _positionOf(Bar b, List<ChanBox>? boxes) {
+    if (boxes == null || boxes.isEmpty) return '无中枢';
+    final box = boxes.last;
+    if (b.c > box.zg) return '中枢上方';
+    if (b.c < box.zd) return '中枢下方';
+    return '中枢内';
+  }
+
+  /// 前 [n] 根里的最高价，作为第一目标；都没有就用今收 ×1.05。
+  static double _recentHigh(List<Bar> bars, int i) {
+    final from = i - 20 < 0 ? 0 : i - 20;
+    var hi = 0.0;
+    for (var k = from; k < i; k++) {
+      if (bars[k].h > hi) hi = bars[k].h;
+    }
+    return hi > 0 ? hi : bars[i].c * 1.05;
+  }
+
+  static double _avgVol(List<Bar> bars, int n, int end) {
+    final from = end - n < 0 ? 0 : end - n;
+    var sum = 0.0;
+    var cnt = 0;
+    for (var i = from; i < end; i++) {
+      sum += bars[i].v;
+      cnt++;
+    }
+    return cnt == 0 ? 0 : sum / cnt;
+  }
+
+  static String _fmtVol(double v) {
+    if (v >= 1e8) return '${(v / 1e8).toStringAsFixed(2)}亿';
+    if (v >= 1e4) return '${(v / 1e4).toStringAsFixed(1)}万';
+    return v.toStringAsFixed(0);
+  }
+
+  static String _p(double v) => v.toStringAsFixed(2);
+}

@@ -1,1 +1,26 @@
-bmFtZTogQXV0byBGb3JtYXQKb246CiAgd29ya2Zsb3dfZGlzcGF0Y2g6CiAgcHVzaDoKICAgIHBhdGhzOgogICAgICAtICcuZm9ybWF0LXRyaWdnZXInCnBlcm1pc3Npb25zOgogIGNvbnRlbnRzOiB3cml0ZQpqb2JzOgogIGZvcm1hdDoKICAgIHJ1bnMtb246IHVidW50dS1sYXRlc3QKICAgIHN0ZXBzOgogICAgICAtIHVzZXM6IGFjdGlvbnMvY2hlY2tvdXRAdjcKICAgICAgICB3aXRoOgogICAgICAgICAgcmVmOiBmZWF0L21hcmtldC1yb3V0ZXIKICAgICAgICAgIHRva2VuOiAke3sgc2VjcmV0cy5HSVRIVUJfVE9LRU4gfX0KICAgICAgLSB1c2VzOiBzdWJvc2l0by9mbHV0dGVyLWFjdGlvbkB2MgogICAgICAgIHdpdGg6CiAgICAgICAgICBmbHV0dGVyLXZlcnNpb246ICczLjQ3LjknCiAgICAgIC0gcnVuOiBmbHV0dGVyIHB1YiBnZXQKICAgICAgLSBydW46IGRhcnQgZm9ybWF0IGxpYiB0ZXN0CiAgICAgIC0gcnVuOiB8CiAgICAgICAgICBnaXQgY29uZmlnIHVzZXIubmFtZSAiZ2l0aHViLWFjdGlvbnNbYm90XSIKICAgICAgICAgIGdpdCBjb25maWcgdXNlci5lbWFpbCAiZ2l0aHViLWFjdGlvbnNbYm90XUB1c2Vycy5ub3JlcGx5LmdpdGh1Yi5jb20iCiAgICAgICAgICBnaXQgYWRkIC1BCiAgICAgICAgICBnaXQgZGlmZiAtLWNhY2hlZCAtLXF1aWV0IHx8IChnaXQgY29tbWl0IC1tICJzdHlsZTogZGFydCBmb3JtYXQgKGF1dG8pIiAmJiBnaXQgcHVzaCkK
+name: Auto Format
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.format-trigger'
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: feat/market-router
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+      - run: flutter pub get
+      - run: dart format lib test
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "style: dart format (auto)" && git push)
