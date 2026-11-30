@@ -227,7 +227,7 @@ class CompanyProfileSource {
           groups.add({'type': label, 'items': items});
         }
         groups.sort((a, b) {
-          int p(Map m) => m['type'] == '按产品' ? 0 : (m['type'] == '按行业' ? 1 : 2);
+          int p(Map<String, dynamic> m) => m['type'] == '按产品' ? 0 : (m['type'] == '按行业' ? 1 : 2);
           return p(a).compareTo(p(b));
         });
         return (groups: groups, date: _dateOnly(latest), error: null);
@@ -309,8 +309,8 @@ String renderCompanyProfile(CompanyProfileData d) {
         final ratio = it['ratio_pct'];
         final gm = it['gross_margin_pct'];
         var s = '$name ${income ?? '—'}亿';
-        if (ratio != null) s += '(${ratio}%)';
-        if (gm != null) s += ' 毛利${gm}%';
+        if (ratio != null) s += '($ratio%)';
+        if (gm != null) s += ' 毛利$gm%';
         segs.add(s);
       }
       if (segs.isNotEmpty) b.writeln('  $type：${segs.join(' / ')}');
