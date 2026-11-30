@@ -14,6 +14,7 @@ import '../stock/emotion_cycle.dart';
 import '../stock/chart_shapes.dart';
 import '../stock/data_quality.dart';
 import '../stock/market_source.dart';
+import '../stock/news_source.dart';
 import '../stock/stock_bridge.dart';
 import '../stock/shape_store.dart';
 import '../stock/stock_analyzer.dart';
@@ -172,6 +173,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
   Future<StockAnalyzer> analyzer() async => StockAnalyzer(source: source, formula: await _formula());
 
   final market = MarketSource();
+  final news = NewsSource();
 
   return [
     AppTool(
@@ -184,6 +186,9 @@ List<AppTool> buildStockTools({bool enabled = true}) {
 - margin：最近几日两市融资融券余额（东财）
 - billboard：最近一个交易日龙虎榜（东财）
 - hot：热门榜——东财人气榜 + 同花顺热榜（带题材归因）
+- fast_news：7×24 财经快讯（东财，带关联股，**默认关，需显式指定**）
+- billboard_seats：龙虎榜买卖席位（游资/机构 + 买卖额 + 上榜原因，**默认关**）
+- limit_up_reason：涨停行业分布（哪个板块涨停最集中，**默认关**）
 
 只做实测确认可用的接口。每个数字都带 as_of 或 date，盘中数据会变。
 取不到的模块会在 errors 里写明原因（多为东财限流），**不要用别的模块的数据反推**。''',
@@ -203,13 +208,15 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '市场问题里的指数、板块、涨停数、两融、龙虎榜、热榜数字必须来自这个工具，不要凭印象说「今天普涨」。'
           '每个数字都要注明时间（as_of / date）与来源模块名。'
           'errors 里出现的模块就是取不到，如实说明，不要用板块涨幅去反推涨停家数这类指标。'
-          '注意：北向资金的逐日净额接口当前返回全 0（额度披露已停），不要把它当有效数据用。',
+          '注意：北向资金的逐日净额接口当前返回全 0（额度披露已停），不要把它当有效数据用。'
+          'fast_news 是 7×24 快讯，引用带时间与关联股；billboard_seats 看游资/机构席位，买一席位不代表继续涨；limit_up_reason 是涨停股行业分布，集中在同一板块即当日主线，只看数量不臆测持续性。',
       execute: (args) async {
         final wanted = asList(args['modules'])
             .map((e) => asStr(e).trim().toLowerCase())
             .where((e) => e.isNotEmpty)
             .toSet();
-        bool on(String name) => wanted.isEmpty || wanted.contains(name);
+        const optIn = {'fast_news', 'billboard_seats', 'limit_up_reason'};
+        bool on(String name) => wanted.isEmpty ? !optIn.contains(name) : wanted.contains(name);
         final dir = asStr(args['sector_direction']).trim().toLowerCase() == 'down' ? false : true;
         final limit = (args['limit'] is int ? args['limit'] as int : 8).clamp(1, 20).toInt();
 
@@ -259,10 +266,87 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           payload['hot_east'] = east.items;
           if (east.error != null) errors['hot_east'] = east.error!;
         }
+        if (on('fast_news')) {
+          final fn = await news.fastNews(limit: limit > 10 ? limit : 10);
+          payload['fast_news'] = fn.items;
+          if (fn.error != null) errors['fast_news'] = fn.error!;
+        }
+        if (on('billboard_seats')) {
+          final bs = await news.billboardSeats(limit: limit > 15 ? limit : 15);
+          payload['billboard_seats'] = bs.items;
+          if (bs.error != null) errors['billboard_seats'] = bs.error!;
+        }
+        if (on('limit_up_reason')) {
+          final pool = await market.limitUpPool(limit: 500);
+          if (pool.error != null) {
+            errors['limit_up_reason'] = pool.error!;
+          } else {
+            final bySector = <String, List<String>>{};
+            for (final it in pool.items) {
+              final sector = (it['sector'] as String?) ?? '未知';
+              bySector.putIfAbsent(sector, () => <String>[]).add((it['name'] as String?) ?? '');
+            }
+            final ranked = bySector.entries.toList()..sort((a, b) => b.value.length.compareTo(a.value.length));
+            payload['limit_up_reason'] = [
+              for (final e in ranked.take(10))
+                {'sector': e.key, 'count': e.value.length, 'stocks': e.value.take(6).toList()},
+            ];
+            payload['limit_up_reason_total'] = pool.count;
+          }
+        }
 
         if (errors.isNotEmpty) payload['errors'] = errors;
         payload['unavailable'] = ['北向资金逐日净额（接口返回全 0，额度披露已停）', '连板梯队细分（只有每只股的连板数）'];
         return jsonEncode(payload);
+      },
+    ),
+    AppTool(
+      name: 'stock_news',
+      displayName: '个股消息面',
+      description: '''看一只股票的消息面：公司公告、券商研报、相关快讯、盘口异动。
+- notices：最近公司公告（东财）
+- reports：券商研报（机构/研究员/评级/目标价/预测EPS）
+- news：与该股相关的财经快讯（按关联股匹配，可能很少甚至没有）
+- changes：该股盘口异动
+各块独立取数，某块失败不影响其他块（errors 里注明）。消息面只做证据，不替代缠论买点。''',
+      parameters: objectSchema({'symbol': strProp('股票代码。不传则用面板当前标的')}),
+      promptHint:
+          '消息面是**证据**，不替代买卖点，也不单独构成买入理由：\n'
+          '· 公告看有没有实质事件（回购/减持/中标/业绩预告/问询函）；只说事实，不臆测利好利空。\n'
+          '· 研报看机构评级与目标价的时间（要新），目标价是机构观点不是现价承诺。\n'
+          '· 相关快讯按关联股匹配，可能很少甚至没有——没有就说没有，不要拿宏观快讯硬蹭个股。\n'
+          '· 盘口异动是分钟级信号，只说明资金动作，不判断方向。\n'
+          '· errors 里出现的块就是取不到，如实说，不要用其他块反推。',
+      execute: (args) async {
+        try {
+          final symbol = resolveSymbol(args['symbol']);
+          if (symbol == null) return jsonEncode({'error': '缺少 symbol，且面板没有正在看的股票'});
+          final six = RegExp(r'\d{6}').firstMatch('$symbol')?.group(0) ?? '$symbol';
+          final errors = <String, String>{};
+          final notices = await news.notices(six, limit: 10);
+          final reports = await news.reports(six, limit: 8);
+          final fn = await news.fastNews(limit: 60);
+          final related = fn.items.where((e) {
+            final st = e['stocks'];
+            return st is List && st.any((s) => asStr(s) == six);
+          }).take(8).toList();
+          final changes = await news.changes(symbol: six, limit: 10);
+          if (notices.error != null) errors['notices'] = notices.error!;
+          if (reports.error != null) errors['reports'] = reports.error!;
+          if (fn.error != null) errors['news'] = fn.error!;
+          if (changes.error != null) errors['changes'] = changes.error!;
+          final payload = <String, dynamic>{
+            'symbol': six,
+            'notices': notices.items,
+            'reports': reports.items,
+            'news': related,
+            'changes': changes.items,
+          };
+          if (errors.isNotEmpty) payload['errors'] = errors;
+          return jsonEncode(payload);
+        } catch (e) {
+          return jsonEncode({'error': '$e'});
+        }
       },
     ),
     AppTool(

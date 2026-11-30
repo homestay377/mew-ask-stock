@@ -142,6 +142,9 @@ class RouteTable {
     '题材': ('sector', 'market_overview'),
     '龙头': ('sector', 'market_overview'),
     '热点': ('sector', 'market_overview'),
+    '快讯': ('fast_news', 'market_overview'),
+    '游资': ('billboard_seats', 'market_overview'),
+    '涨停原因': ('limit_up_reason', 'market_overview'),
   };
 
   /// 用户指向「当前图表」的说法。

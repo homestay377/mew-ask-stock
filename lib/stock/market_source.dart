@@ -195,6 +195,7 @@ class MarketSource {
             'boards': m['lbc'] is num ? (m['lbc'] as num).toInt() : null,
             'amount_yi': _yi(m['amount']),
             'turnover_pct': _d(m['hs']),
+            if (asStr(m['hybk']).isNotEmpty) 'sector': asStr(m['hybk']),
           });
         }
       }
