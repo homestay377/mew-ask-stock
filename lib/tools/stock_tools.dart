@@ -18,6 +18,9 @@ import '../stock/news_source.dart';
 import '../stock/company_profile.dart';
 import '../stock/mainline.dart';
 import '../stock/ttl_cache.dart';
+import '../stock/backtest.dart';
+import '../stock/chan_analysis.dart';
+import '../stock/chan_cache.dart';
 import '../stock/stock_bridge.dart';
 import '../stock/shape_store.dart';
 import '../stock/stock_analyzer.dart';
@@ -1252,6 +1255,62 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           return jsonEncode({'error': '$e'});
         }
       },
+    AppTool(
+      name: 'backtest',
+      displayName: '信号回测',
+      description: '''回测某个买卖点信号在这只股票历史上的真实表现。
+滚动窗口回放历史 K 线，统计该信号的胜率、期望（R 倍数）、平均盈亏比、最大回撤。
+- 只统计「当时就能识别」的信号，不用未来数据
+- 到 2R 止盈、跌破买点下方 1% 止损、最长持有 hold_bars 根
+- 样本 < 30 一律标「样本不足」，不给胜率结论
+回答「这个信号靠不靠谱 / 历史上准不准 / 值不值得按这个买」用它，用数据说话。''',
+      parameters: objectSchema({
+        'symbol': strProp('股票代码。不传则用面板当前标的'),
+        'kind': strProp(
+          '回测哪个信号',
+          enumValues: ['全部买点', '三买', '二买', '一买'],
+        ),
+        'hold_bars': intProp('最长持有几根，默认 20'),
+        'step': intProp('窗口步长（越小越精细越慢），默认 10'),
+      }),
+      promptHint:
+          '回测结果是**历史统计**，不是保证：\n'
+          '· `sufficient=false` 时不许说胜率，只说「样本不足，无法判断」。\n'
+          '· `expectancy_r <= 0` 表示这类信号在本股历史上是亏的，必须明确说出来，不能还推荐。\n'
+          '· 胜率高但期望低说明赚小亏大，要一起说。\n'
+          '· 回测基于历史 K 线，结构会重绘（BACKSET），结论是统计性质，不是精确复现。\n'
+          '· 不要用一次回测就断言「一定赚」，只能说「历史上这类信号的表现是……」。',
+      execute: (args) async {
+        try {
+          final symbol = resolveSymbol(args['symbol']);
+          if (symbol == null) return jsonEncode({'error': '缺少 symbol，且面板没有正在看的股票'});
+          final away = routeAway(symbol);
+          if (away != null) return away;
+          final kindRaw = asStr(args['kind']).trim();
+          final kind = kindRaw.isEmpty ? null : kindRaw;
+          final holdBars = (args['hold_bars'] is int ? args['hold_bars'] as int : 20).clamp(5, 60).toInt();
+          final step = (args['step'] is int ? args['step'] as int : 10).clamp(3, 30).toInt();
+          final f = await _formula();
+          final s = await source.klineCached(symbol, period: 'day', count: 800);
+          if (s.bars.length < 300) {
+            return jsonEncode({
+              'error': '历史数据不足（${s.bars.length} 根），至少需要 300 根日线才能回测',
+            });
+          }
+          final r = Backtester.run(
+            symbol: s.symbol,
+            bars: s.bars,
+            kind: kind,
+            holdBars: holdBars,
+            step: step,
+            analyze: (window) => analyzeShared(window, f, period: 'day', symbol: s.symbol, name: s.name),
+          );
+          return jsonEncode({'summary': renderBacktest(r), 'detail': r.toJson()});
+        } catch (e) {
+          return jsonEncode({'error': '$e'});
+        }
+      },
+    ),
     ),
   ];
 }
