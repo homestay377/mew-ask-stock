@@ -521,7 +521,11 @@ class BuyPlanner {
   /// 买点的结构位置：相对所属中枢的位置 + 买点类型。
   static String _chanPosition(TradePoint p, AnalyzedBox? box) {
     if (box == null) return p.kind;
-    final pos = p.price > box.zg ? '中枢上方' : p.price < box.zd ? '中枢下方' : '中枢内';
+    final pos = p.price > box.zg
+        ? '中枢上方'
+        : p.price < box.zd
+        ? '中枢下方'
+        : '中枢内';
     return '$pos的${p.kind}';
   }
 
