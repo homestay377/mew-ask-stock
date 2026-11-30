@@ -1089,6 +1089,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
           hollow: widget.state.hollow,
           shapes: _shapes,
           scheme: scheme,
+          layers: widget.state.chanLayers,
         ),
       ),
     );
@@ -1889,6 +1890,7 @@ class _KlineCanvas extends StatelessWidget {
     required this.hollow,
     required this.shapes,
     required this.scheme,
+    required this.layers,
   });
 
   final KlineSeries series;
@@ -1906,6 +1908,9 @@ class _KlineCanvas extends StatelessWidget {
   final bool hollow;
   final List<ChartShape> shapes;
   final ColorScheme scheme;
+
+  /// 缠论图层开关。
+  final Map<String, bool> layers;
 
   @override
   Widget build(BuildContext context) {
@@ -1935,7 +1940,7 @@ class _KlineCanvas extends StatelessWidget {
             grid: scheme.outlineVariant.withValues(alpha: 0.35),
             text: scheme.onSurfaceVariant,
             maColors: const [Color(0xFFE8A33D), Color(0xFF4A8FE7), Color(0xFFB065D4)],
-            layers: widget.state.chanLayers,
+            layers: layers,
           ),
         );
       },
@@ -2096,8 +2101,8 @@ class _KlinePainter extends CustomPainter {
       }
 
       // 背驰信号：在对应 K 线上打标记
-      if (_on('DIV'))
-        for (final sig in ch.signals) {
+      for (final sig in ch.signals) {
+        if (!_on('DIV')) break;
           final i = sig.idx - offset;
           if (i < 0 || i >= bars.length) continue;
           final x = padLeft + (i + 0.5) * step;
@@ -2120,8 +2125,8 @@ class _KlinePainter extends CustomPainter {
           canvas.drawPath(path, Paint()..color = c.withValues(alpha: 0.85));
         }
 
-      if (_on('BOX'))
-        for (final box in ch.boxes) {
+      for (final box in ch.boxes) {
+        if (!_on('BOX')) break;
           final s = box.s - offset;
           final e = box.e - offset;
           if (e < 0 || s >= bars.length) continue;
@@ -2143,8 +2148,8 @@ class _KlinePainter extends CustomPainter {
       //
       // 与上方背驰三角错开：买点在下方更远（-18），卖点在上方更远（+18），
       // 避免同一根 K 线上背驰与买卖点叠在一起看不清。
-      if (_on('POINT'))
-        for (final pt in ch.points) {
+      for (final pt in ch.points) {
+        if (!_on('POINT')) break;
           final i = pt.idx - offset;
           if (i < 0 || i >= bars.length) continue;
           final x = padLeft + (i + 0.5) * step;
