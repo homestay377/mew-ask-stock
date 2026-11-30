@@ -270,7 +270,7 @@ class MainlineScanner {
 
       List<MainlineStock> hits;
       if (mode == 'exact') {
-        Set<String>? members = i == 0 ? firstMembers : await _memberCodes(code);
+        final Set<String>? members = i == 0 ? firstMembers : await _memberCodes(code);
         if (members == null) {
           // 某个板块成分股拉取失败，该板块按行业口径兜底
           hits = [
