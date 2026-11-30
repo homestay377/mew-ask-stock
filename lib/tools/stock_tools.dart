@@ -321,7 +321,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
         try {
           final symbol = resolveSymbol(args['symbol']);
           if (symbol == null) return jsonEncode({'error': '缺少 symbol，且面板没有正在看的股票'});
-          final six = RegExp(r'\d{6}').firstMatch('$symbol')?.group(0) ?? '$symbol';
+          final six = RegExp(r'\d{6}').firstMatch(symbol)?.group(0) ?? symbol;
           final errors = <String, String>{};
           final notices = await news.notices(six, limit: 10);
           final reports = await news.reports(six, limit: 8);
