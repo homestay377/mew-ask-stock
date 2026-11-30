@@ -14,6 +14,7 @@ import 'dart:async';
 import '../core/net.dart';
 import '../core/util.dart';
 import 'source_health.dart';
+import 'ttl_cache.dart';
 
 /// 三块合并后的公司资料。
 class CompanyProfileData {
@@ -64,6 +65,9 @@ class CompanyProfileSource {
       Net.text('GET', url, headers: {'User-Agent': _ua, 'Referer': _ref}, timeout: const Duration(seconds: 12));
 
   Future<CompanyProfileData> full(String symbol) async {
+    final key = 'cp|$symbol';
+    final cached = TtlCache.get<CompanyProfileData>(key, const Duration(minutes: 30));
+    if (cached != null) return cached;
     final errors = <String, String>{};
     final ov = await _overview(symbol);
     if (ov.error != null) errors['overview'] = ov.error!;
@@ -71,7 +75,7 @@ class CompanyProfileSource {
     if (cc.error != null) errors['concepts'] = cc.error!;
     final sg = await _segments(symbol);
     if (sg.error != null) errors['segments'] = sg.error!;
-    return CompanyProfileData(
+    final data = CompanyProfileData(
       overview: ov.data,
       boards: cc.boards,
       themes: cc.themes,
@@ -79,6 +83,8 @@ class CompanyProfileSource {
       segmentDate: sg.date,
       errors: errors,
     );
+    if (data.errors.length < 3) TtlCache.put(key, data);
+    return data;
   }
 
   Future<({Map<String, dynamic>? data, String? error})> _overview(String symbol) async {

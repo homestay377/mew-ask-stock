@@ -17,6 +17,7 @@ import '../stock/market_source.dart';
 import '../stock/news_source.dart';
 import '../stock/company_profile.dart';
 import '../stock/mainline.dart';
+import '../stock/ttl_cache.dart';
 import '../stock/stock_bridge.dart';
 import '../stock/shape_store.dart';
 import '../stock/stock_analyzer.dart';
@@ -325,14 +326,28 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final symbol = resolveSymbol(args['symbol']);
           if (symbol == null) return jsonEncode({'error': '缺少 symbol，且面板没有正在看的股票'});
           final six = RegExp(r'\d{6}').firstMatch(symbol)?.group(0) ?? symbol;
+          final cacheKey = 'stock_news|$six';
+          final cached = TtlCache.get<Map<String, dynamic>>(cacheKey, const Duration(minutes: 5));
+          if (cached != null) return jsonEncode(cached);
           final errors = <String, String>{};
           final notices = await news.notices(six, limit: 10);
           final reports = await news.reports(six, limit: 8);
           final fn = await news.fastNews(limit: 60);
+          String? stockName;
+          try {
+            stockName = (await source.quote(six)).name;
+          } catch (_) {
+            stockName = null;
+          }
           final related = fn.items
               .where((e) {
                 final st = e['stocks'];
-                return st is List && st.any((s) => asStr(s) == six);
+                if (st is List && st.any((s) => asStr(s) == six)) return true;
+                if (stockName != null && stockName.length >= 2) {
+                  final txt = '${e['title'] ?? ''}${e['summary'] ?? ''}';
+                  if (txt.contains(stockName)) return true;
+                }
+                return false;
               })
               .take(8)
               .toList();
@@ -349,6 +364,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
             'changes': changes.items,
           };
           if (errors.isNotEmpty) payload['errors'] = errors;
+          TtlCache.put(cacheKey, payload);
           return jsonEncode(payload);
         } catch (e) {
           return jsonEncode({'error': '$e'});
@@ -362,7 +378,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '按成交量口径判断当下市场主线（四层递进）：市场整体放量 → 核心板块放量 → 板块内核心个股占成交额前50 → 这些股成交额大涨幅大，全部成立才算主线。\n'
           '返回：市场增量背景 + 板块主线排序（板块涨幅、成交额环比、占前50席位、命中个股、强度分）。\n'
           '判断「今天主线是什么 / 资金在哪个方向 / 哪个板块最强」用它。',
-      parameters: objectSchema({'top': intProp('候选板块数，默认 10，上限 15')}),
+      parameters: objectSchema({'top': intProp('候选板块数，默认 8，上限 15')}),
       promptHint:
           '主线四层逐层看：\n'
           '1) `market.expanding=false` 表示市场没放量，主线持续性存疑，不要硬说主线。\n'
@@ -373,7 +389,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '回答给结论：主线是哪几个板块、龙头是谁、市场是否放量；缺增量的不要吹成主线。',
       execute: (args) async {
         try {
-          final top = (args['top'] is int ? args['top'] as int : 10).clamp(3, 15).toInt();
+          final top = (args['top'] is int ? args['top'] as int : 8).clamp(3, 15).toInt();
           final r = await MainlineScanner.scan(topSectors: top);
           return jsonEncode({'summary': renderMainline(r), 'detail': r.toJson()});
         } catch (e) {

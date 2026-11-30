@@ -16,6 +16,7 @@ import 'dart:async';
 
 import '../core/net.dart';
 import '../core/util.dart';
+import 'ttl_cache.dart';
 
 class MainlineStock {
   MainlineStock({required this.code, required this.name, required this.changePct, required this.amountYi});
@@ -141,7 +142,7 @@ class MainlineScanner {
   static Future<List<double>> _klineAmt(String secid) async {
     final url =
         'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=$secid'
-        '&fields1=f1,f2,f3&fields2=f51,f52,f53,f56,f57&klt=101&fqt=1&lmt=4&end=20500101';
+        '&fields1=f1,f2,f3&fields2=f51,f52,f53,f56,f57&klt=101&fqt=1&lmt=2&end=20500101';
     final txt = await _tryGet(url);
     if (txt == null) return const [];
     final j = tryJsonDecode(txt);
@@ -193,7 +194,10 @@ class MainlineScanner {
   }
 
   /// 主入口。[topSectors] 候选板块数，[topStocks] 成交额榜取前几。
-  static Future<MainlineResult> scan({int topSectors = 10, int topStocks = 50}) async {
+  static Future<MainlineResult> scan({int topSectors = 8, int topStocks = 50}) async {
+    final key = 'mainline|$topSectors';
+    final cached = TtlCache.get<MainlineResult>(key, const Duration(minutes: 2));
+    if (cached != null) return cached;
     // ---- L1 市场增量（两市 = 沪 + 深）----
     final sh = await _klineAmt('1.000001');
     final sz = await _klineAmt('0.399001');
@@ -211,6 +215,7 @@ class MainlineScanner {
       'change_pct': mktChg == null ? null : (mktChg * 10).round() / 10,
       'expanding': expanding,
       'basis': '两市(沪+深)成交额环比；盘中当日未收盘会偏低',
+      'intraday_note': '盘中当日成交额未收盘，环比偏低；收盘后才准',
     };
 
     // ---- 个股成交额前 N ----
@@ -325,7 +330,9 @@ class MainlineScanner {
       note = '板块成分股接口不可用，已降级为东财行业(f100)口径匹配（match_mode=industry）';
     }
 
-    return MainlineResult(market: market, sectors: sectors, note: note);
+    final result = MainlineResult(market: market, sectors: sectors, note: note);
+    TtlCache.put(key, result);
+    return result;
   }
 }
 
