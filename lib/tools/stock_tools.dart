@@ -15,6 +15,7 @@ import '../stock/chart_shapes.dart';
 import '../stock/data_quality.dart';
 import '../stock/market_source.dart';
 import '../stock/news_source.dart';
+import '../stock/company_profile.dart';
 import '../stock/stock_bridge.dart';
 import '../stock/shape_store.dart';
 import '../stock/stock_analyzer.dart';
@@ -174,6 +175,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
 
   final market = MarketSource();
   final news = NewsSource();
+  final companyProfile = CompanyProfileSource();
 
   return [
     AppTool(
@@ -912,11 +914,12 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '取一只股票的估值、财报、龙虎榜。\n'
           '  · 估值：PE(TTM)、PB、总市值、流通市值、换手率\n'
           '  · 财报：最近 4 期，营收/净利及同比、毛利率、ROE、EPS\n'
+          '  · 公司概况/主营构成/行业地位：公司简介、行业分类、员工/注册资本、主营构成(按产品/行业/地区，营收占比毛利率)、所属板块排名、核心题材\n'
           '  · 龙虎榜：最近 5 次上榜，买卖额、上榜原因、机构动向、上榜后 5/10 日表现\n'
           '要判断「贵不贵」「业绩好不好」「有没有资金关注」就用它。\n'
           '⚠ 同比都是「去年同期」的报告期口径，不要说成环比。',
       parameters: objectSchema({'symbol': strProp('股票代码。不传则取面板当前标的')}),
-      promptHint: '报表数字要带单位和报告期。ROE、毛利率这类比率要和同业比才有意义，不要孤立地说好坏。',
+      promptHint: '报表数字要带单位和报告期。ROE、毛利率这类比率要和同业比才有意义，不要孤立地说好坏。判断市场地位看所属板块排名与主营占比；产品类型看主营构成，不要臆造。',
       execute: (args) async {
         try {
           final symbol = resolveSymbol(args['symbol']);
@@ -926,8 +929,10 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           // 用户要求：问个股第一件事就是把面板切到这只。
           await focusPanel(symbol, period: args['period']);
           final f = await source.fundamental(symbol);
+          final cp = await companyProfile.full(symbol);
+          final f10Text = renderCompanyProfile(cp);
           return jsonEncode({
-            'summary': renderFundamental(f),
+            'summary': f10Text.isEmpty ? renderFundamental(f) : '$f10Text\n\n${renderFundamental(f)}',
             'detail': {
               'symbol': f.symbol,
               'name': f.name,
@@ -966,6 +971,11 @@ List<AppTool> buildStockTools({bool enabled = true}) {
                     'explain': b.explain,
                   },
               ],
+              'company': cp.overview,
+              'f10_boards': cp.boards,
+              'f10_themes': cp.themes,
+              'f10_segments': cp.segments,
+              if (cp.errors.isNotEmpty) 'f10_errors': cp.errors,
               if (f.note != null) 'note': f.note,
             },
           });
