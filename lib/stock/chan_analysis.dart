@@ -29,6 +29,7 @@
 library;
 
 import 'chanlun.dart';
+import 'chan_fractal.dart';
 
 /// 中枢的三种演化类型。
 enum BoxEvolution {
@@ -302,7 +303,9 @@ class ChanAnalyzer {
     final divergences = _findDivergences(chan.bi, hist, boxes);
 
     // ---------- 3. 三类买卖点（标准定义） ----------
-    final points = _findPoints(chan.bi, chan.pens, boxes, divergences);
+    final mergedBars = ChanFractal.merge(bars);
+    final fractals = ChanFractal.find(mergedBars);
+    final points = _findPoints(chan.bi, chan.pens, boxes, divergences, bars, fractals);
 
     // ---------- 4. 走势类型 ----------
     final structureType = _structureType(boxes, chan.bi);
@@ -457,6 +460,8 @@ class ChanAnalyzer {
     List<PenPoint> pens,
     List<AnalyzedBox> boxes,
     List<Divergence> divs,
+    List<Bar> bars,
+    List<Fractal> fractals,
   ) {
     final out = <TradePoint>[];
 
@@ -505,9 +510,35 @@ class ChanAnalyzer {
       }
     }
 
-    // ---------- 二买：一买后的第一次回调，回调笔已结束且不破前低 ----------
+    // ---------- 二买（C 档：强势底分型优先）----------
+    //
+    // 口径（用户定）：不再等回调笔走完，而是「一买后出现不破新低、且此后未被跌破的
+    // 强势底分型」即标二买；后续跌破分型低点则取消（这里直接不标）。
+    // 若一买后没有强势底分型，回退到原来的「回调笔结束」口径。
     for (final p1 in out.where((p) => p.kind == '一买').toList()) {
-      // 找一买之后的第一笔下跌
+      Fractal? pick;
+      for (final f in fractals) {
+        if (f.type != FractalType.bottom || !f.isStrong) continue;
+        if (f.midIdx <= p1.idx) continue;
+        if (f.low <= p1.price) continue;
+        if (_brokenBelow(bars, f)) continue;
+        pick = f;
+        break;
+      }
+      if (pick != null) {
+        out.add(
+          TradePoint(
+            idx: pick.midIdx,
+            kind: '二买',
+            price: pick.low,
+            box: boxAt(pick.midIdx)?.box ?? p1.box,
+            refPoint: p1,
+            note: '强势底分型 ${pick.time} 低点 ${pick.low.toStringAsFixed(2)} 不破一买 ${p1.price.toStringAsFixed(2)}（分型二买）',
+          ),
+        );
+        continue;
+      }
+      // 回退：回调笔结束且不破前低
       Bi? pullback;
       for (final seg in bi) {
         if (seg.from < p1.idx) continue;
@@ -517,14 +548,9 @@ class ChanAnalyzer {
         }
       }
       if (pullback == null) continue;
-
-      // ★ 回调必须已结束：后面必须有一笔向上的笔
       final hasNext = bi.any((s) => s.from >= pullback!.to && s.dir == 'up');
       if (!hasNext) continue;
-
-      // 低点不破一买低点
       if (pullback.toPrice <= p1.price) continue;
-
       out.add(
         TradePoint(
           idx: pullback.to,
@@ -584,6 +610,29 @@ class ChanAnalyzer {
       // 终点必须真的出了中枢
       if (leave.toPrice <= box.zg) continue;
 
+      // C 档：强势底分型确认回抽结束（分型优先）
+      Fractal? pick;
+      for (final f in fractals) {
+        if (f.type != FractalType.bottom || !f.isStrong) continue;
+        if (f.midIdx <= leave.to) continue;
+        if (f.low <= box.zg) continue;
+        if (_brokenBelow(bars, f)) continue;
+        pick = f;
+        break;
+      }
+      if (pick != null) {
+        out.add(
+          TradePoint(
+            idx: pick.midIdx,
+            kind: '三买',
+            price: pick.low,
+            box: box.box,
+            note: '强势底分型 ${pick.time} 回抽 ${pick.low.toStringAsFixed(2)} 不破 ZG=${box.zg.toStringAsFixed(2)}（分型三买）',
+          ),
+        );
+        continue;
+      }
+
       // 下一笔必须是回调，且低点不跌回 ZG
       final pullback = bi[i + 1];
       if (pullback.dir != 'down') continue;
@@ -634,6 +683,14 @@ class ChanAnalyzer {
     // 去重 + 按时间排序
     final seen = <String>{};
     return out.where((p) => seen.add('${p.idx}|${p.kind}')).toList()..sort((a, b) => a.idx - b.idx);
+  }
+
+  /// 分型低点之后是否被跌破（用于「二买/三买破掉就取消」）。
+  static bool _brokenBelow(List<Bar> bars, Fractal f) {
+    for (var k = f.rightIdx + 1; k < bars.length; k++) {
+      if (bars[k].l < f.low) return true;
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- 走势类型
