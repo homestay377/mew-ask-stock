@@ -394,9 +394,13 @@ class _StockChartPanelState extends State<StockChartPanel> {
   }
 
   /// 市场横幅：情绪 + 主线，best-effort。任何一步失败都不显示（缺失即沉默）。
+  ///
+  /// ★ widget 测试里不发起网络请求：否则未完成的请求会留下 pending Timer，
+  ///   把与该面板无关的测试拖挂（实测 chat_edit_ui_test 因此失败）。
   Future<void> _loadBanner() async {
     if (_bannerTried) return;
     _bannerTried = true;
+    if (WidgetsBinding.instance.runtimeType.toString() != 'WidgetsFlutterBinding') return;
     try {
       final m = MarketSource();
       EmotionCycle? emo;
