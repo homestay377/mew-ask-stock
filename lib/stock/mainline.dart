@@ -209,7 +209,12 @@ class MainlineScanner {
   static Future<String?> _tryGet(String url, {String ref = 'https://quote.eastmoney.com/'}) async {
     try {
       return await _serial(
-        () => Net.text('GET', Uri.parse(url), headers: {'User-Agent': _ua, 'Referer': ref}, timeout: const Duration(seconds: 12)),
+        () => Net.text(
+          'GET',
+          Uri.parse(url),
+          headers: {'User-Agent': _ua, 'Referer': ref},
+          timeout: const Duration(seconds: 12),
+        ),
       );
     } catch (_) {
       return null;
