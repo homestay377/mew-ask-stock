@@ -18,6 +18,7 @@ library;
 
 import 'buy_opportunity.dart';
 import 'candle_patterns.dart';
+import 'weak_to_strong.dart';
 import 'chan_fractal.dart';
 import 'chan_analysis.dart';
 import 'chanlun.dart';
@@ -39,6 +40,7 @@ String renderChanSummary(
   List<ChartPattern> patterns = const [],
   List<Fractal> fractals = const [],
   int maxFractals = 4,
+  WeakToStrong? weakToStrong,
 }) {
   if (s.bars.isEmpty) return '【${s.name} ${s.symbol}】本次没有取到 K 线。';
 
@@ -147,12 +149,27 @@ String renderChanSummary(
     }
   }
 
+  // ---------- 弱转强（介入时机证据）----------
+  if (weakToStrong != null) {
+    final w = weakToStrong;
+    b.writeln('弱转强：${w.ok ? w.grade : '不成立'}（${w.score} 分）· ${w.position}');
+    if (w.ok) {
+      b.writeln('  必要条件：${w.gatePassed.join('；')}');
+      b.writeln('  触发 ${fmtNum(w.entry)} 止损 ${fmtNum(w.stop)} 目标 ${fmtNum(w.target)}');
+    } else {
+      b.writeln('  未过：${w.gateFailed.join('；')}');
+    }
+    if (w.evidence.isNotEmpty) {
+      b.writeln('  证据：${w.evidence.take(3).join('；')}');
+    }
+  }
+
   // ---------- 买入机会（最终结论）----------
   if (plan != null) {
     b.writeln('买入机会：${plan.summary}');
     for (final o in plan.opportunities) {
       b.writeln(
-        '  【${o.grade.label}】${o.title}（${o.score} 分）'
+        '  【${o.grade.label}】${o.title}（${o.score} 分 · ${o.position}）'
         ' 触发 ${fmtNum(o.trigger)} 止损 ${fmtNum(o.stop)} 目标 ${fmtNum(o.target)}'
         '${o.chase ? ' ⚠已高于触发价，追高' : ''}',
       );

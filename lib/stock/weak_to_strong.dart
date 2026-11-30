@@ -245,7 +245,7 @@ class WeakToStrongScanner {
     final entry = b.h > p.h ? b.h : (p.h > b.c ? p.h : b.c);
     final stop = prevLow;
     final target = _recentHigh(bars, i);
-    final position = _positionOf(b, boxes);
+    final position = _positionOf(i, b, boxes);
 
     final grade = !ok
         ? '不成立'
@@ -272,9 +272,21 @@ class WeakToStrongScanner {
   }
 
   /// 触发日收盘相对最近中枢的位置。无中枢返回「无中枢」。
-  static String _positionOf(Bar b, List<ChanBox>? boxes) {
+  static String _positionOf(int i, Bar b, List<ChanBox>? boxes) {
     if (boxes == null || boxes.isEmpty) return '无中枢';
-    final box = boxes.last;
+    ChanBox? box;
+    for (final x in boxes) {
+      if (x.s <= i && i <= x.e) {
+        box = x;
+        break;
+      }
+    }
+    if (box == null) {
+      for (final x in boxes) {
+        if (x.e <= i) box = x;
+      }
+    }
+    box ??= boxes.first;
     if (b.c > box.zg) return '中枢上方';
     if (b.c < box.zd) return '中枢下方';
     return '中枢内';

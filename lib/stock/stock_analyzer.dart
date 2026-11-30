@@ -247,6 +247,7 @@ class StockAnalyzer {
         candles: candles,
         patterns: patterns,
         fractals: fractals,
+        weakToStrong: w2s,
       ),
       elapsedMs: sw.elapsedMilliseconds,
       fractals: fractals,
