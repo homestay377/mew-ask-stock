@@ -2103,46 +2103,46 @@ class _KlinePainter extends CustomPainter {
       // 背驰信号：在对应 K 线上打标记
       for (final sig in ch.signals) {
         if (!_on('DIV')) break;
-          final i = sig.idx - offset;
-          if (i < 0 || i >= bars.length) continue;
-          final x = padLeft + (i + 0.5) * step;
-          final y = yOf(sig.price);
-          final isBuy = sig.type == 'buy';
-          final c = isBuy ? up : down;
-          // 买点画在下方朝上的三角，卖点画在上方朝下的三角
-          final dy = isBuy ? 9.0 : -9.0;
-          final path = Path();
-          if (isBuy) {
-            path.moveTo(x, y - dy);
-            path.lineTo(x - 3.5, y - dy + 6);
-            path.lineTo(x + 3.5, y - dy + 6);
-          } else {
-            path.moveTo(x, y - dy);
-            path.lineTo(x - 3.5, y - dy - 6);
-            path.lineTo(x + 3.5, y - dy - 6);
-          }
-          path.close();
-          canvas.drawPath(path, Paint()..color = c.withValues(alpha: 0.85));
+        final i = sig.idx - offset;
+        if (i < 0 || i >= bars.length) continue;
+        final x = padLeft + (i + 0.5) * step;
+        final y = yOf(sig.price);
+        final isBuy = sig.type == 'buy';
+        final c = isBuy ? up : down;
+        // 买点画在下方朝上的三角，卖点画在上方朝下的三角
+        final dy = isBuy ? 9.0 : -9.0;
+        final path = Path();
+        if (isBuy) {
+          path.moveTo(x, y - dy);
+          path.lineTo(x - 3.5, y - dy + 6);
+          path.lineTo(x + 3.5, y - dy + 6);
+        } else {
+          path.moveTo(x, y - dy);
+          path.lineTo(x - 3.5, y - dy - 6);
+          path.lineTo(x + 3.5, y - dy - 6);
         }
+        path.close();
+        canvas.drawPath(path, Paint()..color = c.withValues(alpha: 0.85));
+      }
 
       for (final box in ch.boxes) {
         if (!_on('BOX')) break;
-          final s = box.s - offset;
-          final e = box.e - offset;
-          if (e < 0 || s >= bars.length) continue;
-          final x1 = padLeft + math.max(0, s) * step;
-          final x2 = padLeft + math.min(bars.length - 1, e) * step + step;
-          final rect = Rect.fromLTRB(x1, yOf(box.zg), x2, yOf(box.zd));
-          final color = box.tag == '红' ? up : down;
-          canvas.drawRect(rect, Paint()..color = color.withValues(alpha: 0.09));
-          canvas.drawRect(
-            rect,
-            Paint()
-              ..color = color.withValues(alpha: 0.5)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1,
-          );
-        }
+        final s = box.s - offset;
+        final e = box.e - offset;
+        if (e < 0 || s >= bars.length) continue;
+        final x1 = padLeft + math.max(0, s) * step;
+        final x2 = padLeft + math.min(bars.length - 1, e) * step + step;
+        final rect = Rect.fromLTRB(x1, yOf(box.zg), x2, yOf(box.zd));
+        final color = box.tag == '红' ? up : down;
+        canvas.drawRect(rect, Paint()..color = color.withValues(alpha: 0.09));
+        canvas.drawRect(
+          rect,
+          Paint()
+            ..color = color.withValues(alpha: 0.5)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1,
+        );
+      }
 
       // ---- 一二三买卖点：实心三角 + 文字标签 ----
       //
@@ -2150,36 +2150,36 @@ class _KlinePainter extends CustomPainter {
       // 避免同一根 K 线上背驰与买卖点叠在一起看不清。
       for (final pt in ch.points) {
         if (!_on('POINT')) break;
-          final i = pt.idx - offset;
-          if (i < 0 || i >= bars.length) continue;
-          final x = padLeft + (i + 0.5) * step;
-          final y = yOf(pt.price);
-          final isBuy = pt.type == 'buy';
-          final cc = isBuy ? up : down;
-          final dy = isBuy ? 16.0 : -16.0;
-          final path = Path();
-          if (isBuy) {
-            path.moveTo(x, y + dy);
-            path.lineTo(x - 4.5, y + dy + 8);
-            path.lineTo(x + 4.5, y + dy + 8);
-          } else {
-            path.moveTo(x, y + dy);
-            path.lineTo(x - 4.5, y + dy - 8);
-            path.lineTo(x + 4.5, y + dy - 8);
-          }
-          path.close();
-          canvas.drawPath(path, Paint()..color = cc);
-          // 文字标签：买点标签在三角下方，卖点在上方
-          final tp = TextPainter(
-            text: TextSpan(
-              text: pt.label,
-              style: TextStyle(color: cc, fontSize: 8, fontWeight: FontWeight.w600),
-            ),
-            textDirection: TextDirection.ltr,
-          )..layout();
-          final labelY = isBuy ? y + dy + 9 : y + dy - 9 - tp.height;
-          tp.paint(canvas, Offset(x - tp.width / 2, labelY));
+        final i = pt.idx - offset;
+        if (i < 0 || i >= bars.length) continue;
+        final x = padLeft + (i + 0.5) * step;
+        final y = yOf(pt.price);
+        final isBuy = pt.type == 'buy';
+        final cc = isBuy ? up : down;
+        final dy = isBuy ? 16.0 : -16.0;
+        final path = Path();
+        if (isBuy) {
+          path.moveTo(x, y + dy);
+          path.lineTo(x - 4.5, y + dy + 8);
+          path.lineTo(x + 4.5, y + dy + 8);
+        } else {
+          path.moveTo(x, y + dy);
+          path.lineTo(x - 4.5, y + dy - 8);
+          path.lineTo(x + 4.5, y + dy - 8);
         }
+        path.close();
+        canvas.drawPath(path, Paint()..color = cc);
+        // 文字标签：买点标签在三角下方，卖点在上方
+        final tp = TextPainter(
+          text: TextSpan(
+            text: pt.label,
+            style: TextStyle(color: cc, fontSize: 8, fontWeight: FontWeight.w600),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final labelY = isBuy ? y + dy + 9 : y + dy - 9 - tp.height;
+        tp.paint(canvas, Offset(x - tp.width / 2, labelY));
+      }
     }
 
     // ---- 布林带 ----
