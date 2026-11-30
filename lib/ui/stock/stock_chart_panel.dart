@@ -29,6 +29,9 @@ import '../../stock/minute.dart';
 import '../../stock/stock_bridge.dart';
 import '../../stock/stock_source.dart';
 import '../../stock/watchlist_store.dart';
+import '../../stock/emotion_cycle.dart';
+import '../../stock/mainline.dart';
+import '../../stock/market_source.dart';
 
 import 'chart_gesture.dart';
 import 'stock_search_sheet.dart';
@@ -89,6 +92,24 @@ class StockPanelState extends ChangeNotifier {
 
   /// 主图指标开关。MA 默认开。
   final Map<String, bool> mainOn = {'MA': true, 'BOLL': false, 'CHAN': true, 'HOLLOW': false};
+
+  /// 缠论图层细分开关（笔/中枢/背驰/买卖点/分型）。
+  /// 总开关是 mainOn['CHAN']，这里只在其打开时生效。
+  final Map<String, bool> chanLayers = {
+    'PEN': true,
+    'BOX': true,
+    'DIV': true,
+    'POINT': true,
+    'FRACTAL': false,
+  };
+
+  bool isLayerOn(String k) => chanLayers[k] ?? false;
+
+  void toggleLayer(String k) {
+    chanLayers[k] = !(chanLayers[k] ?? false);
+    notifyListeners();
+    unawaited(_persist());
+  }
 
   /// 副图指标：可多选，空集表示只显示主图。
   final Set<String> _subOn = {'VOL'};
@@ -166,6 +187,7 @@ class StockPanelState extends ChangeNotifier {
           'period': _period,
           if (_name != null) 'name': _name,
           if (_height != null) 'height': _height,
+          'layers': chanLayers,
         }),
         flush: true,
       );
@@ -219,6 +241,14 @@ class StockPanelState extends ChangeNotifier {
       if (h is num && h.isFinite) {
         final v = h.toDouble();
         if (v >= 160 && v <= 2000) _height = v;
+      }
+      // 图层开关：只认已知 key 的布尔值，其它忽略
+      final ly = j['layers'];
+      if (ly is Map) {
+        for (final k in chanLayers.keys.toList()) {
+          final v = ly[k];
+          if (v is bool) chanLayers[k] = v;
+        }
       }
       notifyListeners();
     } catch (_) {
@@ -327,6 +357,11 @@ class _StockChartPanelState extends State<StockChartPanel> {
   /// 当前指针指向的 K 线索引（用于「问这根」和顶部数值条）。
   int _focus = -1;
 
+  /// 市场横幅：情绪阶段 + 主线。两者都拿不到就不显示（缺失即沉默）。
+  EmotionCycle? _emotion;
+  MainlineResult? _mainline;
+  bool _bannerTried = false;
+
   /// 自选抽屉是否展开。
   bool _drawerOpen = false;
 
@@ -348,6 +383,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
     // AI 画完线会触发这个回调，重新读一次
     setShapesRefreshHook(_reloadShapesSilently);
     if (widget.state.expanded) _load();
+    unawaited(_loadBanner());
   }
 
   @override
@@ -361,6 +397,43 @@ class _StockChartPanelState extends State<StockChartPanel> {
     widget.state.removeListener(_onStateChanged);
     // 共享数据源不关：其他面板/工具还在用同一条连接与缓存。
     super.dispose();
+  }
+
+  /// 市场横幅：情绪 + 主线，best-effort。任何一步失败都不显示（缺失即沉默）。
+  Future<void> _loadBanner() async {
+    if (_bannerTried) return;
+    _bannerTried = true;
+    try {
+      final m = MarketSource();
+      EmotionCycle? emo;
+      try {
+        final br = await m.breadth();
+        final lad = await m.boardLadder();
+        if (br.advance != null || br.limitUp != null) {
+          emo = EmotionCycle.judge(
+            EmotionInput(
+              limitUp: br.limitUp ?? lad.limitUp,
+              limitDown: br.limitDown,
+              maxBoards: lad.maxBoards,
+              boardCount2Plus: lad.boards2Plus,
+              advance: br.advance,
+              decline: br.decline,
+            ),
+          );
+        }
+      } catch (_) {}
+      MainlineResult? ml;
+      try {
+        ml = await MainlineScanner.scan(topSectors: 6);
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _emotion = emo;
+        _mainline = ml;
+      });
+    } catch (_) {
+      // 整条横幅取不到就不显示
+    }
   }
 
   void _onStateChanged() {
@@ -515,6 +588,8 @@ class _StockChartPanelState extends State<StockChartPanel> {
               ),
               if (_quote != null || _focusBar != null)
                 _QuoteBar(quote: _quote, focusBar: _focusBar, focusDate: _focusDate),
+              if (_emotion != null || _mainline != null)
+                _MarketBanner(emotion: _emotion, mainline: _mainline),
               if (_dataNoticeText() != null) _dataNotice(scheme),
               _IndBar(state: widget.state, onChange: _syncChan, onAskIndicator: _askAboutIndicator),
               Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.35)),
@@ -1371,6 +1446,63 @@ class _IndBar extends StatelessWidget {
                 ],
               ),
             ),
+            if (state.mainOn['CHAN'] ?? false) ...[
+              Container(
+                width: 1,
+                height: 16,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                color: scheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+              // 图层：笔/中枢/背驰/买卖点 细分开关
+              PopupMenuButton<String>(
+                tooltip: '缠论图层',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 120),
+                onSelected: (k) {
+                  state.toggleLayer(k);
+                  onChange();
+                },
+                itemBuilder: (ctx) => [
+                  for (final e in const {
+                    'PEN': '笔',
+                    'BOX': '中枢',
+                    'DIV': '背驰',
+                    'POINT': '买卖点',
+                    'FRACTAL': '分型',
+                  }.entries)
+                    PopupMenuItem(
+                      value: e.key,
+                      height: 34,
+                      child: Row(
+                        children: [
+                          Icon(
+                            state.isLayerOn(e.key) ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                            size: 15,
+                            color: state.isLayerOn(e.key) ? scheme.primary : scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(e.value, style: const TextStyle(fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.layers_outlined, size: 12, color: scheme.onSecondaryContainer),
+                      const SizedBox(width: 2),
+                      Text('层', style: TextStyle(fontSize: 11, color: scheme.onSecondaryContainer)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1384,6 +1516,67 @@ class _IndBar extends StatelessWidget {
 }
 
 /// 行情条：现价/涨跌，或选中那根 K 线的开高低收。
+/// 市场横幅：一行显示情绪阶段 + 主线板块。
+///
+/// 只显示结论，不显示明细——用户要的是「今天什么环境、资金在哪」。
+/// 数据缺失时上层不渲染本组件，所以这里不处理 null 之外的兜底。
+class _MarketBanner extends StatelessWidget {
+  const _MarketBanner({required this.emotion, required this.mainline});
+
+  final EmotionCycle? emotion;
+  final MainlineResult? mainline;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final parts = <({String text, Color color})>[];
+
+    final e = emotion;
+    if (e != null) {
+      final c = switch (e.phase) {
+        EmotionPhase.ferment => const Color(0xFFE5484D),
+        EmotionPhase.repair => const Color(0xFFE8A33D),
+        EmotionPhase.climax => const Color(0xFFB065D4),
+        EmotionPhase.diverge => const Color(0xFF4A8FE7),
+        _ => const Color(0xFF30A46C),
+      };
+      parts.add((text: '情绪 ${e.phase.label} ${e.phase.positionHint}', color: c));
+    }
+
+    final m = mainline;
+    if (m != null) {
+      final top = m.sectors.where((s) => s.established).take(2).toList();
+      if (top.isNotEmpty) {
+        final names = top.map((s) => '${s.name}${s.changePct == null ? '' : ' ${s.changePct!.toStringAsFixed(1)}%'}').join(' · ');
+        parts.add((text: '主线 $names', color: const Color(0xFFE5484D)));
+      } else if (m.sectors.isNotEmpty) {
+        // 没有确认主线时不硬报，只提示市场未放量
+        if (m.market['expanding'] != true) {
+          parts.add((text: '市场未放量', color: scheme.onSurfaceVariant));
+        }
+      }
+    }
+
+    if (parts.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 3,
+        children: [
+          for (final p in parts)
+            Text(
+              p.text,
+              style: TextStyle(fontSize: 10.5, color: p.color, fontWeight: FontWeight.w500),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _QuoteBar extends StatelessWidget {
   const _QuoteBar({required this.quote, required this.focusBar, required this.focusDate});
 
@@ -1753,6 +1946,7 @@ class _KlineCanvas extends StatelessWidget {
             grid: scheme.outlineVariant.withValues(alpha: 0.35),
             text: scheme.onSurfaceVariant,
             maColors: const [Color(0xFFE8A33D), Color(0xFF4A8FE7), Color(0xFFB065D4)],
+            layers: widget.state.chanLayers,
           ),
         );
       },
@@ -1778,6 +1972,7 @@ class _KlinePainter extends CustomPainter {
     required this.grid,
     required this.text,
     required this.maColors,
+    required this.layers,
   });
 
   final List<Bar> bars;
@@ -1798,6 +1993,11 @@ class _KlinePainter extends CustomPainter {
   final Color grid;
   final Color text;
   final List<Color> maColors;
+
+  /// 缠论图层开关（PEN/BOX/DIV/POINT/FRACTAL）。
+  final Map<String, bool> layers;
+
+  bool _on(String k) => layers[k] ?? false;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1868,7 +2068,7 @@ class _KlinePainter extends CustomPainter {
     if (ch != null) {
       // 笔：把转折点连成折线（Eta 的 pen 线）。
       // 先画，避免盖住蜡烛；颜色用醒目的金黄，和中枢框区分。
-      if (ch.pens.length >= 2) {
+      if (_on('PEN') && ch.pens.length >= 2) {
         final penPath = Path();
         var started = false;
         for (final p in ch.pens) {
@@ -1907,7 +2107,8 @@ class _KlinePainter extends CustomPainter {
       }
 
       // 背驰信号：在对应 K 线上打标记
-      for (final sig in ch.signals) {
+      if (_on('DIV'))
+        for (final sig in ch.signals) {
         final i = sig.idx - offset;
         if (i < 0 || i >= bars.length) continue;
         final x = padLeft + (i + 0.5) * step;
@@ -1930,7 +2131,8 @@ class _KlinePainter extends CustomPainter {
         canvas.drawPath(path, Paint()..color = c.withValues(alpha: 0.85));
       }
 
-      for (final box in ch.boxes) {
+      if (_on('BOX'))
+        for (final box in ch.boxes) {
         final s = box.s - offset;
         final e = box.e - offset;
         if (e < 0 || s >= bars.length) continue;
@@ -1952,7 +2154,8 @@ class _KlinePainter extends CustomPainter {
       //
       // 与上方背驰三角错开：买点在下方更远（-18），卖点在上方更远（+18），
       // 避免同一根 K 线上背驰与买卖点叠在一起看不清。
-      for (final pt in ch.points) {
+      if (_on('POINT'))
+        for (final pt in ch.points) {
         final i = pt.idx - offset;
         if (i < 0 || i >= bars.length) continue;
         final x = padLeft + (i + 0.5) * step;
