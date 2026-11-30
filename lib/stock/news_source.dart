@@ -37,12 +37,8 @@ class NewsSource {
     return body();
   }
 
-  Future<String> _get(Uri url, {Map<String, String>? headers, Duration? timeout}) => Net.text(
-        'GET',
-        url,
-        headers: {'User-Agent': _ua, ...?headers},
-        timeout: timeout ?? const Duration(seconds: 12),
-      );
+  Future<String> _get(Uri url, {Map<String, String>? headers, Duration? timeout}) =>
+      Net.text('GET', url, headers: {'User-Agent': _ua, ...?headers}, timeout: timeout ?? const Duration(seconds: 12));
 
   /// 统一执行 + 熔断 + 错误兜底。body 自己负责把「业务为空」转成 error。
   Future<({List<Map<String, dynamic>> items, String? error})> _run(
@@ -71,40 +67,39 @@ class NewsSource {
 
   // ---------------------------------------------------------------- 7×24 快讯
   /// 东财 7×24 快讯。返回标题、摘要、时间、关联股。
-  Future<({List<Map<String, dynamic>> items, String? error})> fastNews({int limit = 10}) =>
-      _run('fast_news', () async {
-        final url = Uri.parse(
-          'https://np-listapi.eastmoney.com/comm/web/getFastNewsList'
-          '?client=web&biz=web_724&fastColumn=102&sortEnd=&pageSize=$limit&req_trace=1',
-        );
-        final j = tryJsonDecode(await _get(url));
-        final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
-        final list = data?['fastNewsList'] ?? data?['list'];
-        if (list is! List || list.isEmpty) {
-          return (items: <Map<String, dynamic>>[], error: '返回为空');
+  Future<({List<Map<String, dynamic>> items, String? error})> fastNews({int limit = 10}) => _run('fast_news', () async {
+    final url = Uri.parse(
+      'https://np-listapi.eastmoney.com/comm/web/getFastNewsList'
+      '?client=web&biz=web_724&fastColumn=102&sortEnd=&pageSize=$limit&req_trace=1',
+    );
+    final j = tryJsonDecode(await _get(url));
+    final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
+    final list = data?['fastNewsList'] ?? data?['list'];
+    if (list is! List || list.isEmpty) {
+      return (items: <Map<String, dynamic>>[], error: '返回为空');
+    }
+    final out = <Map<String, dynamic>>[];
+    for (final e in list.take(limit)) {
+      if (e is! Map) continue;
+      final m = asMap(e);
+      final summary = asStr(m['summary']);
+      final stocks = <String>[];
+      final sl = m['stockList'];
+      if (sl is List) {
+        for (final s in sl) {
+          final c = _stripStockCode(asStr(s));
+          if (c.isNotEmpty) stocks.add(c);
         }
-        final out = <Map<String, dynamic>>[];
-        for (final e in list.take(limit)) {
-          if (e is! Map) continue;
-          final m = asMap(e);
-          final summary = asStr(m['summary']);
-          final stocks = <String>[];
-          final sl = m['stockList'];
-          if (sl is List) {
-            for (final s in sl) {
-              final c = _stripStockCode(asStr(s));
-              if (c.isNotEmpty) stocks.add(c);
-            }
-          }
-          out.add({
-            'title': asStr(m['title']),
-            if (summary.isNotEmpty) 'summary': summary.length <= 200 ? summary : '${summary.substring(0, 200)}…',
-            'time': asStr(m['showTime']),
-            if (stocks.isNotEmpty) 'stocks': stocks,
-          });
-        }
-        return (items: out, error: null);
+      }
+      out.add({
+        'title': asStr(m['title']),
+        if (summary.isNotEmpty) 'summary': summary.length <= 200 ? summary : '${summary.substring(0, 200)}…',
+        'time': asStr(m['showTime']),
+        if (stocks.isNotEmpty) 'stocks': stocks,
       });
+    }
+    return (items: out, error: null);
+  });
 
   // ---------------------------------------------------------------- 公司公告
   /// 个股公告（按股）。
@@ -185,12 +180,7 @@ class NewsSource {
           final m = asMap(e);
           final code = asStr(m['c']);
           if (six != null && code != six) continue;
-          out.add({
-            'time': _hhmmss(m['tm']),
-            'code': code,
-            'name': asStr(m['n']),
-            'type': _changeTypeOf(m['t']),
-          });
+          out.add({'time': _hhmmss(m['tm']), 'code': code, 'name': asStr(m['n']), 'type': _changeTypeOf(m['t'])});
           if (out.length >= limit) break;
         }
         if (out.isEmpty) {

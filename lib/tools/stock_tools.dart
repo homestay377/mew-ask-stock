@@ -326,10 +326,13 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final notices = await news.notices(six, limit: 10);
           final reports = await news.reports(six, limit: 8);
           final fn = await news.fastNews(limit: 60);
-          final related = fn.items.where((e) {
-            final st = e['stocks'];
-            return st is List && st.any((s) => asStr(s) == six);
-          }).take(8).toList();
+          final related = fn.items
+              .where((e) {
+                final st = e['stocks'];
+                return st is List && st.any((s) => asStr(s) == six);
+              })
+              .take(8)
+              .toList();
           final changes = await news.changes(symbol: six, limit: 10);
           if (notices.error != null) errors['notices'] = notices.error!;
           if (reports.error != null) errors['reports'] = reports.error!;
