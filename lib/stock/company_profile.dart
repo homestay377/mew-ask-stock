@@ -218,9 +218,12 @@ class CompanyProfileSource {
         }
         final groups = <Map<String, dynamic>>[];
         for (final ent in byType.entries) {
-          final label = ent.key == '1' ? '按行业' : ent.key == '2' ? '按产品' : '按地区';
-          final items = ent.value
-            ..sort((a, b) => ((a['rank'] as num?) ?? 99).compareTo((b['rank'] as num?) ?? 99));
+          final label = ent.key == '1'
+              ? '按行业'
+              : ent.key == '2'
+              ? '按产品'
+              : '按地区';
+          final items = ent.value..sort((a, b) => ((a['rank'] as num?) ?? 99).compareTo((b['rank'] as num?) ?? 99));
           groups.add({'type': label, 'items': items});
         }
         groups.sort((a, b) {
