@@ -1947,6 +1947,42 @@ class _KlinePainter extends CustomPainter {
             ..strokeWidth = 1,
         );
       }
+
+      // ---- 一二三买卖点：实心三角 + 文字标签 ----
+      //
+      // 与上方背驰三角错开：买点在下方更远（-18），卖点在上方更远（+18），
+      // 避免同一根 K 线上背驰与买卖点叠在一起看不清。
+      for (final pt in ch.points) {
+        final i = pt.idx - offset;
+        if (i < 0 || i >= bars.length) continue;
+        final x = padLeft + (i + 0.5) * step;
+        final y = yOf(pt.price);
+        final isBuy = pt.type == 'buy';
+        final cc = isBuy ? up : down;
+        final dy = isBuy ? 16.0 : -16.0;
+        final path = Path();
+        if (isBuy) {
+          path.moveTo(x, y + dy);
+          path.lineTo(x - 4.5, y + dy + 8);
+          path.lineTo(x + 4.5, y + dy + 8);
+        } else {
+          path.moveTo(x, y + dy);
+          path.lineTo(x - 4.5, y + dy - 8);
+          path.lineTo(x + 4.5, y + dy - 8);
+        }
+        path.close();
+        canvas.drawPath(path, Paint()..color = cc);
+        // 文字标签：买点标签在三角下方，卖点在上方
+        final tp = TextPainter(
+          text: TextSpan(
+            text: pt.label,
+            style: TextStyle(color: cc, fontSize: 8, fontWeight: FontWeight.w600),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final labelY = isBuy ? y + dy + 9 : y + dy - 9 - tp.height;
+        tp.paint(canvas, Offset(x - tp.width / 2, labelY));
+      }
     }
 
     // ---- 布林带 ----
