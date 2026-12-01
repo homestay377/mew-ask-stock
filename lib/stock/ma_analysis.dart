@@ -15,12 +15,7 @@ import 'chanlun.dart';
 
 /// 一条均线的当前状态。
 class MaPoint {
-  MaPoint({
-    required this.period,
-    required this.value,
-    required this.priceVsPct,
-    required this.slopePct,
-  });
+  MaPoint({required this.period, required this.value, required this.priceVsPct, required this.slopePct});
 
   /// 周期，如 5 / 10 / 20 / 60 / 120 / 250。
   final int period;
@@ -132,12 +127,7 @@ class MaAnalyzer {
         slope = (v - prev5) / prev5 * 100;
       }
       points.add(
-        MaPoint(
-          period: p,
-          value: v,
-          priceVsPct: (v != null && v != 0) ? (last - v) / v * 100 : null,
-          slopePct: slope,
-        ),
+        MaPoint(period: p, value: v, priceVsPct: (v != null && v != 0) ? (last - v) / v * 100 : null, slopePct: slope),
       );
     }
 
@@ -218,7 +208,9 @@ String renderMa(MaAnalysis a) {
   final parts = <String>[];
   for (final p in a.points) {
     if (p.value == null) continue;
-    final vs = p.priceVsPct == null ? '' : '（现价${p.priceVsPct! >= 0 ? '上' : '下'}方${p.priceVsPct!.abs().toStringAsFixed(1)}%）';
+    final vs = p.priceVsPct == null
+        ? ''
+        : '（现价${p.priceVsPct! >= 0 ? '上' : '下'}方${p.priceVsPct!.abs().toStringAsFixed(1)}%）';
     parts.add('MA${p.period} ${p.value!.toStringAsFixed(2)}$vs');
   }
   if (parts.isNotEmpty) b.writeln(parts.join(' · '));
