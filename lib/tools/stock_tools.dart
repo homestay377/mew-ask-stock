@@ -20,6 +20,8 @@ import '../stock/mainline.dart';
 import '../stock/ttl_cache.dart';
 import '../stock/backtest.dart';
 import '../stock/ma_analysis.dart';
+import '../stock/news_signal.dart';
+import '../stock/theme_tags.dart';
 import '../stock/chan_cache.dart';
 import '../stock/stock_bridge.dart';
 import '../stock/shape_store.dart';
@@ -262,20 +264,32 @@ List<AppTool> buildStockTools({bool enabled = true}) {
     AppTool(
       name: 'stock_news',
       displayName: '个股消息面',
-      description: '''看一只股票的消息面：公司公告、券商研报、相关快讯、盘口异动。
-- notices：最近公司公告（东财）
+      description: '''看一只股票的消息面，包含「钱投票」与「发酵」判定：
+- notices：最近公司公告
 - reports：券商研报（机构/研究员/评级/目标价/预测EPS）
-- news：与该股相关的财经快讯（按关联股匹配，可能很少甚至没有）
+- news：与该股相关的财经快讯
 - changes：该股盘口异动
-各块独立取数，某块失败不影响其他块（errors 里注明）。消息面只做证据，不替代缠论买点。''',
+- **news_signal：把每条消息和它之后的价量反应对上**——消息后首日涨跌、量比、
+  资金认不认（涨>2% 且放量=认），以及同一题材方向上语料是否在累积（发酵判定）。
+  消息按影响量级分四档：1改变世界 / 2改变国家 / 3改变行业 / 4改变个股。
+各块独立取数，失败只影响该块（errors 里注明）。消息面只做证据，不替代缠论买点。''',
       parameters: objectSchema({'symbol': strProp('股票代码。不传则用面板当前标的')}),
       promptHint:
-          '消息面是**证据**，不替代买卖点，也不单独构成买入理由：\n'
-          '· 公告看有没有实质事件（回购/减持/中标/业绩预告/问询函）；只说事实，不臆测利好利空。\n'
-          '· 研报看机构评级与目标价的时间（要新），目标价是机构观点不是现价承诺。\n'
-          '· 相关快讯按关联股匹配，可能很少甚至没有——没有就说没有，不要拿宏观快讯硬蹭个股。\n'
-          '· 盘口异动是分钟级信号，只说明资金动作，不判断方向。\n'
-          '· errors 里出现的块就是取不到，如实说，不要用其他块反推。',
+          '消息面是**证据**，不替代买卖点：\n'
+          '\n'
+          '★ 用户对「支持上涨的消息」的定义是：**市场已经用钱投票认作利好**的消息，\n'
+          '  并且后续在这个方向上还有继续发酵的语料。不是「我认为是利好」。\n'
+          '  所以判断一条消息好不好，看 `news_signal.reactions` 里的 `voted_bull`：\n'
+          '  · `voted_bull=true` = 消息后首日涨超 2% 且放量，资金认了\n'
+          '  · `voted_bull=false` = 资金不认，哪怕消息本身看起来很正面\n'
+          '  · 没有这个字段 = 消息之后还没交易日，无法判断，**不要猜**\n'
+          '\n'
+          '· `news_signal.fermentation.verdict`：`在发酵` = 同方向多条语料跨多日且资金认；\n'
+          '  `一次性事件` = 只有一条，涨完就完；`证据不足` = 别下结论。\n'
+          '· 档位 1~4 是按「改变世界 > 改变国家 > 改变行业 > 改变个股」分的，\n'
+          '  1 档语料比 10 条 4 档公告更重要。`未分类` 是词库没覆盖，不要强行归类。\n'
+          '· 研报看时间要新；目标价是机构观点不是承诺。\n'
+          '· errors 里的块取不到，如实说，不要用其他块反推。',
       execute: (args) async {
         try {
           final symbol = resolveSymbol(args['symbol']);
@@ -318,6 +332,34 @@ List<AppTool> buildStockTools({bool enabled = true}) {
             'news': related,
             'changes': changes.items,
           };
+          // ---- 钱投票 + 发酵：把消息和之后的价量反应对上 ----
+          try {
+            final k = await source.klineCached(six, period: 'day', count: 120);
+            final allNews = <({String title, String date})>[
+              for (final n in notices.items)
+                if (asStr(n['title']).isNotEmpty)
+                  (title: asStr(n['title']), date: asStr(n['date'])),
+              for (final r in reports.items)
+                if (asStr(r['title']).isNotEmpty)
+                  (title: asStr(r['title']), date: asStr(r['date'])),
+              for (final n in related)
+                if (asStr(n['title']).isNotEmpty)
+                  (title: asStr(n['title']), date: _dateOf(asStr(n['time']))),
+            ];
+            final reactions = [
+              for (final n in allNews)
+                NewsSignalAnalyzer.react(title: n.title, msgDate: n.date, bars: k.bars),
+            ];
+            final ferm = NewsSignalAnalyzer.judge(reactions);
+            payload['news_signal'] = {
+              'text': renderNewsSignal(reactions: reactions, fermentation: ferm),
+              'fermentation': ferm.toJson(),
+              'reactions': [for (final r in reactions.take(12)) r.toJson()],
+            };
+          } catch (e) {
+            errors['news_signal'] = '$e';
+          }
+
           if (errors.isNotEmpty) payload['errors'] = errors;
           TtlCache.put(cacheKey, payload);
           return jsonEncode(payload);
@@ -1428,6 +1470,9 @@ List<AppTool> buildStockTools({bool enabled = true}) {
     ),
   ];
 }
+
+/// 从 `2026-11-30 08:37:11` 这类时间串里取日期部分。
+String _dateOf(String t) => t.length >= 10 ? t.substring(0, 10) : t;
 
 /// 腾讯快照时间戳 `20261120161454` → `2026-11-20 16:14:54`。格式不符原样返回。
 String? _fmtStamp14(String? t) {
