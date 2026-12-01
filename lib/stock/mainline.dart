@@ -113,8 +113,9 @@ class MainlineSector {
     'hit_amount_yi': double.parse(hitAmountYi.toStringAsFixed(2)),
     'hits': [for (final h in hits) h.toJson()],
     'match_mode': matchMode,
-    'score': score,
-    'established': established,
+    // 机械参考值：程序按固定权重算的分，仅供对照，不构成结论
+    'reference_score': score,
+    'reference_established': established,
   };
 
   static MainlineSector? fromJson(Object? j) {
@@ -145,8 +146,8 @@ class MainlineSector {
       stage: m['stage']?.toString(),
       hits: hits,
       matchMode: '${m['match_mode'] ?? 'industry'}',
-      score: i(m['score']) ?? 0,
-      established: m['established'] == true,
+      score: i(m['reference_score']) ?? 0,
+      established: m['reference_established'] == true,
     );
   }
 }
@@ -484,7 +485,7 @@ class MainlineScanner {
 /// 渲染成给模型读的中文块。
 String renderMainline(MainlineResult r) {
   final b = StringBuffer();
-  b.writeln('【市场主线 · 资金合力 + 生命周期】');
+  b.writeln('【市场主线 · 原始数据】（结论由你判断）');
   final m = r.market;
   final chg = m['change_pct'];
   final expanding = m['expanding'] == true;
@@ -498,17 +499,15 @@ String renderMainline(MainlineResult r) {
     b.writeln('没有取到板块数据。');
     return b.toString().trimRight();
   }
-  b.writeln('主线候选（按强度排序）：');
+  b.writeln('板块数据（按成交额从大到小）：');
   for (final s in r.sectors) {
-    final flag = s.established ? '主线' : '观察';
     final c = s.changePct == null ? '—' : s.changePct!.toStringAsFixed(1);
     final a = s.amountYi == null ? '—' : s.amountYi!.toStringAsFixed(1);
     final ac = s.amountChangePct == null ? '—' : s.amountChangePct!.toStringAsFixed(1);
     final sh = s.amountSharePct == null ? '—' : s.amountSharePct!.toStringAsFixed(1);
     final lu = s.limitUpCount == null ? '—' : '${s.limitUpCount}';
-    final st = s.stage ?? '观察';
     b.writeln(
-      '  [$flag] ${s.name}（${s.score} 分 · $st）· 涨 $c% · 额 $a亿（占全市场 $sh%）· 环比 $ac% · 涨停 $lu 家 · 占前50 ${s.hits.length} 席',
+      '  ${s.name} · 涨 $c% · 额 $a亿（占全市场 $sh%）· 环比 $ac% · 涨停 $lu 家 · 占前50 ${s.hits.length} 席',
     );
     if (s.leaderName != null) {
       final lc = s.leaderChangePct == null ? '—' : s.leaderChangePct!.toStringAsFixed(1);
