@@ -56,7 +56,6 @@ void main() {
     expect(o.risk, isNotEmpty);
   });
 
-
   test('追高识别：现价高于触发价 3% 以上标 chase', () {
     final b = box(zg: 10, zd: 9);
     final p = TradePoint(idx: 30, kind: '三买', price: 10.4, box: b);

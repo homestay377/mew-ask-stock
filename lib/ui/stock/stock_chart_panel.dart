@@ -1542,8 +1542,7 @@ class _MarketBanner extends StatelessWidget {
     if (m != null && m.sectors.isNotEmpty) {
       // 只显示「成交额最大的两个板块」这个事实，不替用户判是不是主线。
       // 判定权在 AI / 用户；横幅只做数据提示。
-      final top = [...m.sectors]
-        ..sort((a, b) => (b.amountSharePct ?? 0).compareTo(a.amountSharePct ?? 0));
+      final top = [...m.sectors]..sort((a, b) => (b.amountSharePct ?? 0).compareTo(a.amountSharePct ?? 0));
       final heads = top
           .take(2)
           .map((s) {

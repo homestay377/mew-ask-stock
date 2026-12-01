@@ -9,37 +9,27 @@ import 'package:mewhub/stock/emotion_cycle.dart';
 void main() {
   group('派生值计算', () {
     test('涨跌停比：涨停 70 / 跌停 5 = 14.0', () {
-      final f = EmotionFacts.from(
-        const EmotionInput(limitUp: 70, limitDown: 5),
-      );
+      final f = EmotionFacts.from(const EmotionInput(limitUp: 70, limitDown: 5));
       expect(f.limitRatio, closeTo(14.0, 1e-9));
     });
 
     test('跌停为 0 时涨跌停比返回 null，不产生 ∞', () {
-      final f = EmotionFacts.from(
-        const EmotionInput(limitUp: 80, limitDown: 0),
-      );
+      final f = EmotionFacts.from(const EmotionInput(limitUp: 80, limitDown: 0));
       expect(f.limitRatio, isNull);
     });
 
     test('上涨占比：3300 / (3300 + 1600)', () {
-      final f = EmotionFacts.from(
-        const EmotionInput(advance: 3300, decline: 1600),
-      );
+      final f = EmotionFacts.from(const EmotionInput(advance: 3300, decline: 1600));
       expect(f.advancePct, closeTo(3300 / 4900 * 100, 1e-6));
     });
 
     test('成交额环比：(21000 - 18500) / 18500', () {
-      final f = EmotionFacts.from(
-        const EmotionInput(amountYi: 21000, prevAmountYi: 18500),
-      );
+      final f = EmotionFacts.from(const EmotionInput(amountYi: 21000, prevAmountYi: 18500));
       expect(f.amountChangePct, closeTo((21000 - 18500) / 18500 * 100, 1e-6));
     });
 
     test('昨日成交额为 0 时不除零', () {
-      final f = EmotionFacts.from(
-        const EmotionInput(amountYi: 21000, prevAmountYi: 0),
-      );
+      final f = EmotionFacts.from(const EmotionInput(amountYi: 21000, prevAmountYi: 0));
       expect(f.amountChangePct, isNull);
     });
 
