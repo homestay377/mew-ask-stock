@@ -1,33 +1,20 @@
-/// 情绪周期判定。
+/// 市场情绪：**只提供事实，不做阶段判断**。
 ///
-/// ## 为什么要单独一层
+/// ## 为什么改
 ///
-/// 缠论管「结构」，不管「今天这个市场能不能做」。
-/// 同一只票的三买，在冰点期是陷阱，在发酵期是加速点。
-/// 这一层只回答一个问题：**当下处在情绪周期的哪个阶段，仓位该给多少**。
+/// 以前这里用六维加权算出一个「冰点/修复/发酵/高潮/分歧/退潮」的阶段标签，
+/// 下游（买点）直接拿它做否决。问题是：
+///  - 阶段是**判断**，不是事实。权重和阈值都是人为设定，换个参数结论就变。
+///  - 一旦代码判错，下游全线跟着错，而且没人能质疑——因为它是「系统给的」。
 ///
-/// ## 六阶段（按 A 股短线通行口径）
+/// 现在只输出原始事实与机械可算的派生值（比值、占比、环比），
+/// 由 AI 结合当时的个股、主线、消息面自己判断处在什么阶段。
 ///
-/// ```
-/// 冰点 → 修复 → 发酵 → 高潮 → 分歧 → 退潮 → 冰点
-/// ```
-///
-/// | 阶段 | 特征 | 仓位 |
-/// |---|---|---|
-/// | 冰点 | 涨停少、跌停多、连板断、缩量 | 0-1 成，只做超跌反抽 |
-/// | 修复 | 跌停收敛、首板增多、高度回升 | 2-3 成，试错首板/二板 |
-/// | 发酵 | 涨停扩散、高度抬升、成交额放大 | 5-7 成，做主升与接力 |
-/// | 高潮 | 涨停极多、高度见顶、一致性过强 | 减到 3 成，只做兑现不做追高 |
-/// | 分歧 | 高位股炸板、封板率下降、量能顶背离 | 1-2 成，只做低吸不接力 |
-/// | 退潮 | 跌停增多、连板断板、赚钱效应消失 | 空仓或 1 成以下 |
-///
-/// ## 打分的边界
-///
-/// 每个维度给 -2..+2，加权求和后映射阶段。**分数不对外**，
-/// 只输出阶段、仓位区间和逐条依据——分数会让下游误以为能跨日比较。
+/// ## 保留的边界
+/// 取不到的字段一律 null，不做任何默认值填充——缺失就是缺失。
 library;
 
-/// 市场宽度快照。取不到的字段传 null，该维度直接跳过（不按 0 计）。
+/// 市场宽度快照（纯事实）。
 class EmotionInput {
   const EmotionInput({
     this.limitUp,
@@ -36,6 +23,7 @@ class EmotionInput {
     this.boardCount2Plus,
     this.advance,
     this.decline,
+    this.flat,
     this.amountYi,
     this.prevAmountYi,
     this.amountMa5Yi,
@@ -49,7 +37,7 @@ class EmotionInput {
   /// 跌停家数。
   final int? limitDown;
 
-  /// 最高连板数（几连板）。
+  /// 最高连板数。
   final int? maxBoards;
 
   /// 二板及以上家数（连板梯队厚度）。
@@ -61,6 +49,9 @@ class EmotionInput {
   /// 下跌家数。
   final int? decline;
 
+  /// 平盘家数。
+  final int? flat;
+
   /// 两市成交额（亿）。
   final double? amountYi;
 
@@ -70,250 +61,149 @@ class EmotionInput {
   /// 近 5 日平均成交额（亿）。
   final double? amountMa5Yi;
 
-  /// 主要指数涨跌幅（取创业板或深成指，代表小盘弹性）。
+  /// 主要指数涨跌幅（%）。
   final double? indexChangePct;
 
   final String? asOf;
 }
 
-/// 情绪周期阶段。
-enum EmotionPhase {
-  ice('冰点', 0, 1),
-  repair('修复', 2, 3),
-  ferment('发酵', 5, 7),
-  climax('高潮', 3, 3),
-  diverge('分歧', 1, 2),
-  ebb('退潮', 0, 1);
-
-  const EmotionPhase(this.label, this.minPosition, this.maxPosition);
-  final String label;
-
-  /// 建议仓位下限（成）。
-  final int minPosition;
-
-  /// 建议仓位上限（成）。
-  final int maxPosition;
-
-  String get positionHint => minPosition == maxPosition ? '$minPosition 成' : '$minPosition-$maxPosition 成';
-}
-
-/// 判定结果。
-class EmotionCycle {
-  EmotionCycle({
-    required this.phase,
-    required this.reasons,
-    required this.warnings,
-    required this.dimensions,
+/// 情绪事实快照。**不含阶段判断**。
+class EmotionFacts {
+  const EmotionFacts({
+    this.limitUp,
+    this.limitDown,
+    this.limitRatio,
+    this.maxBoards,
+    this.boardCount2Plus,
+    this.advance,
+    this.decline,
+    this.flat,
+    this.advancePct,
+    this.amountYi,
+    this.prevAmountYi,
+    this.amountChangePct,
+    this.amountMa5Yi,
+    this.indexChangePct,
     this.asOf,
   });
 
-  final EmotionPhase phase;
+  final int? limitUp;
+  final int? limitDown;
 
-  /// 支撑这个阶段的依据，每条带数字。
-  final List<String> reasons;
+  /// 涨跌停比（涨停/跌停）。跌停为 0 时为 null（避免除零给出 ∞ 的假象）。
+  final double? limitRatio;
 
-  /// 反向信号（与主结论冲突的项）。不隐藏——冲突本身就是信息。
-  final List<String> warnings;
+  final int? maxBoards;
+  final int? boardCount2Plus;
+  final int? advance;
+  final int? decline;
+  final int? flat;
 
-  /// 逐维度明细，便于复核。
-  final Map<String, String> dimensions;
+  /// 上涨占比（%）= 上涨 / (上涨 + 下跌)。
+  final double? advancePct;
 
+  final double? amountYi;
+  final double? prevAmountYi;
+
+  /// 成交额环比（%）。
+  final double? amountChangePct;
+  final double? amountMa5Yi;
+  final double? indexChangePct;
   final String? asOf;
 
-  /// 是否适合开新仓。
-  bool get canOpenNew => phase == EmotionPhase.repair || phase == EmotionPhase.ferment;
-
-  /// 是否只减不加。
-  ///
-  /// 冰点也算：冰点期没有赚钱效应，新开仓等于接刀，只能等修复信号。
-  bool get reduceOnly =>
-      phase == EmotionPhase.climax ||
-      phase == EmotionPhase.diverge ||
-      phase == EmotionPhase.ebb ||
-      phase == EmotionPhase.ice;
+  /// 一条事实都没有。
+  bool get isEmpty =>
+      limitUp == null && advance == null && maxBoards == null && amountYi == null;
 
   Map<String, dynamic> toJson() => {
-    'phase': phase.name,
-    'phase_label': phase.label,
-    'position': phase.positionHint,
-    'can_open_new': canOpenNew,
-    'reduce_only': reduceOnly,
-    'reasons': reasons,
-    'warnings': warnings,
-    'dimensions': dimensions,
     'as_of': asOf,
+    'limit_up': limitUp,
+    'limit_down': limitDown,
+    if (limitRatio != null) 'limit_ratio': double.parse(limitRatio!.toStringAsFixed(2)),
+    'max_boards': maxBoards,
+    'boards_2plus': boardCount2Plus,
+    'advance': advance,
+    'decline': decline,
+    'flat': flat,
+    if (advancePct != null) 'advance_pct': double.parse(advancePct!.toStringAsFixed(1)),
+    'amount_yi': amountYi,
+    'prev_amount_yi': prevAmountYi,
+    if (amountChangePct != null) 'amount_change_pct': double.parse(amountChangePct!.toStringAsFixed(1)),
+    'amount_ma5_yi': amountMa5Yi,
+    'index_change_pct': indexChangePct,
+    'note': '以上均为原始事实与机械派生值，不含阶段判断；阶段由你结合个股/主线/消息面自行判断',
   };
 
-  /// 主入口。
-  static EmotionCycle judge(EmotionInput i) {
-    final reasons = <String>[];
-    final warns = <String>[];
-    final dims = <String, String>{};
-    var score = 0;
-    var weight = 0;
-
-    void add(String key, int s, String note, {int w = 1}) {
-      score += s * w;
-      weight += w;
-      dims[key] = note;
-    }
-
-    // ---------- 1. 涨跌停对比（权重最高）----------
+  /// 由原始快照计算派生值。纯算术，不含任何判断。
+  static EmotionFacts from(EmotionInput i) {
+    double? ratio;
     final lu = i.limitUp;
     final ld = i.limitDown;
-    if (lu != null && ld != null) {
-      final ratio = ld == 0 ? 99.0 : lu / ld;
-      final s = lu >= 80 && ratio >= 4
-          ? 2
-          : lu >= 50 && ratio >= 2.5
-          ? 1
-          : lu >= 30 && ratio >= 1.5
-          ? 0
-          : lu < 25 || ratio < 0.8
-          ? -2
-          : -1;
-      add('涨跌停', s, '涨停 $lu / 跌停 $ld，比值 ${ratio >= 99 ? '∞' : ratio.toStringAsFixed(1)}', w: 2);
-      if (s >= 1) {
-        reasons.add('涨停 $lu 家、跌停 $ld 家，赚钱效应占优');
-      } else if (s <= -1) {
-        reasons.add('涨停 $lu 家、跌停 $ld 家，亏钱效应主导');
-      }
-      if (lu >= 70 && ld >= 15) {
-        warns.add('涨停 $lu 家但同时跌停 $ld 家，分化严重，不是全面做多环境');
-      }
+    if (lu != null && ld != null && ld > 0) {
+      ratio = lu / ld;
     }
 
-    // ---------- 2. 连板高度 ----------
-    final mb = i.maxBoards;
-    if (mb != null) {
-      final s = mb >= 6
-          ? 2
-          : mb >= 4
-          ? 1
-          : mb >= 3
-          ? 0
-          : -1;
-      add('连板高度', s, '最高 $mb 连板', w: 2);
-      reasons.add('连板高度 $mb 板');
-      if (mb >= 6) warns.add('高度已达 $mb 板，接力风险大，只做首板不做高位');
-    }
-
-    // ---------- 3. 连板梯队厚度 ----------
-    final b2 = i.boardCount2Plus;
-    if (b2 != null) {
-      final s = b2 >= 25
-          ? 2
-          : b2 >= 12
-          ? 1
-          : b2 >= 6
-          ? 0
-          : -1;
-      add('连板梯队', s, '二板及以上 $b2 家', w: 1);
-    }
-
-    // ---------- 4. 涨跌家数 ----------
+    double? advPct;
     final adv = i.advance;
     final dec = i.decline;
-    if (adv != null && dec != null && adv + dec > 0) {
-      final pct = adv / (adv + dec);
-      final s = pct >= 0.65
-          ? 2
-          : pct >= 0.55
-          ? 1
-          : pct >= 0.45
-          ? 0
-          : pct >= 0.35
-          ? -1
-          : -2;
-      add('涨跌家数', s, '涨 $adv / 跌 $dec，上涨占比 ${(pct * 100).toStringAsFixed(1)}%', w: 2);
-      reasons.add('上涨家数占比 ${(pct * 100).toStringAsFixed(1)}%');
+    if (adv != null && dec != null && (adv + dec) > 0) {
+      advPct = adv / (adv + dec) * 100;
     }
 
-    // ---------- 5. 成交额 ----------
+    double? amtChg;
     final amt = i.amountYi;
     final prev = i.prevAmountYi;
-    final ma5 = i.amountMa5Yi;
-    if (amt != null) {
-      if (prev != null && prev > 0) {
-        final chg = (amt - prev) / prev;
-        final s = chg >= 0.1
-            ? 2
-            : chg >= 0.03
-            ? 1
-            : chg > -0.03
-            ? 0
-            : chg > -0.1
-            ? -1
-            : -2;
-        add('成交额环比', s, '${amt.toStringAsFixed(0)} 亿，较上日 ${(chg * 100).toStringAsFixed(1)}%', w: 2);
-        reasons.add('成交额 ${amt.toStringAsFixed(0)} 亿，环比 ${(chg * 100).toStringAsFixed(1)}%');
-      } else if (ma5 != null && ma5 > 0) {
-        final chg = (amt - ma5) / ma5;
-        final s = chg >= 0.08
-            ? 1
-            : chg > -0.08
-            ? 0
-            : -1;
-        add('成交额', s, '${amt.toStringAsFixed(0)} 亿，5 日均 ${ma5.toStringAsFixed(0)} 亿', w: 1);
-      }
+    if (amt != null && prev != null && prev > 0) {
+      amtChg = (amt - prev) / prev * 100;
     }
 
-    // ---------- 6. 指数 ----------
-    final ic = i.indexChangePct;
-    if (ic != null) {
-      final s = ic >= 1.5
-          ? 2
-          : ic >= 0.5
-          ? 1
-          : ic > -0.5
-          ? 0
-          : ic > -1.5
-          ? -1
-          : -2;
-      add('指数', s, '${ic >= 0 ? '+' : ''}${ic.toStringAsFixed(2)}%', w: 1);
-    }
-
-    if (weight == 0) {
-      return EmotionCycle(
-        phase: EmotionPhase.ferment,
-        reasons: const ['没有取到任何市场宽度数据，无法判定情绪周期'],
-        warnings: const [],
-        dimensions: const {},
-        asOf: i.asOf,
-      );
-    }
-
-    // 归一化到 -2..+2 再映射
-    final avg = score / weight;
-    final phase = _map(avg, i);
-    if (warns.isEmpty) {
-      // 无冲突时补一条方向一致的确认
-      dims['_avg'] = '加权均值 ${avg.toStringAsFixed(2)}';
-    } else {
-      dims['_avg'] = '加权均值 ${avg.toStringAsFixed(2)}（存在冲突信号）';
-    }
-
-    return EmotionCycle(phase: phase, reasons: reasons, warnings: warns, dimensions: dims, asOf: i.asOf);
+    return EmotionFacts(
+      limitUp: lu,
+      limitDown: ld,
+      limitRatio: ratio,
+      maxBoards: i.maxBoards,
+      boardCount2Plus: i.boardCount2Plus,
+      advance: adv,
+      decline: dec,
+      flat: i.flat,
+      advancePct: advPct,
+      amountYi: amt,
+      prevAmountYi: prev,
+      amountChangePct: amtChg,
+      amountMa5Yi: i.amountMa5Yi,
+      indexChangePct: i.indexChangePct,
+      asOf: i.asOf,
+    );
   }
+}
 
-  /// 均值 → 阶段。
-  ///
-  /// 阈值不对称是有意的：**高潮和退潮的外形很像**（都是极端），
-  /// 区分靠的是连板高度与成交额是否还在放大。
-  static EmotionPhase _map(double avg, EmotionInput i) {
-    if (avg >= 1.4) {
-      // 极强：高度是否还在升、量是否还在放，决定是发酵还是高潮
-      final mb = i.maxBoards ?? 0;
-      final amt = i.amountYi;
-      final prev = i.prevAmountYi;
-      final shrinking = (amt != null && prev != null && prev > 0) ? (amt - prev) / prev < 0.02 : false;
-      if (mb >= 6 || shrinking) return EmotionPhase.climax;
-      return EmotionPhase.ferment;
-    }
-    if (avg >= 0.6) return EmotionPhase.ferment;
-    if (avg >= 0.05) return EmotionPhase.repair;
-    if (avg > -0.6) return EmotionPhase.diverge;
-    if (avg > -1.2) return EmotionPhase.ebb;
-    return EmotionPhase.ice;
-  }
+/// 渲染成给模型读的中文块。只列数字，不给结论。
+String renderEmotionFacts(EmotionFacts f) {
+  if (f.isEmpty) return '';
+  final b = StringBuffer();
+  b.writeln('【市场情绪（原始数据）】');
+  final parts = <String>[];
+  if (f.limitUp != null) parts.add('涨停 ${f.limitUp}');
+  if (f.limitDown != null) parts.add('跌停 ${f.limitDown}');
+  if (f.limitRatio != null) parts.add('涨跌停比 ${f.limitRatio!.toStringAsFixed(1)}');
+  if (f.maxBoards != null) parts.add('最高 ${f.maxBoards} 连板');
+  if (f.boardCount2Plus != null) parts.add('二板及以上 ${f.boardCount2Plus} 家');
+  if (parts.isNotEmpty) b.writeln(parts.join(' · '));
+
+  final parts2 = <String>[];
+  if (f.advance != null) parts2.add('涨 ${f.advance}');
+  if (f.decline != null) parts2.add('跌 ${f.decline}');
+  if (f.flat != null) parts2.add('平 ${f.flat}');
+  if (f.advancePct != null) parts2.add('上涨占比 ${f.advancePct!.toStringAsFixed(1)}%');
+  if (parts2.isNotEmpty) b.writeln(parts2.join(' · '));
+
+  final parts3 = <String>[];
+  if (f.amountYi != null) parts3.add('两市成交额 ${f.amountYi!.toStringAsFixed(0)} 亿');
+  if (f.amountChangePct != null) parts3.add('环比 ${f.amountChangePct!.toStringAsFixed(1)}%');
+  if (f.amountMa5Yi != null) parts3.add('5 日均 ${f.amountMa5Yi!.toStringAsFixed(0)} 亿');
+  if (f.indexChangePct != null) parts3.add('指数 ${f.indexChangePct!.toStringAsFixed(2)}%');
+  if (parts3.isNotEmpty) b.writeln(parts3.join(' · '));
+
+  if (f.asOf != null) b.writeln('数据日期：${f.asOf}');
+  return b.toString().trimRight();
 }

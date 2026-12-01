@@ -24,7 +24,6 @@ import 'chan_analysis.dart';
 import 'chan_fractal.dart';
 import 'chanlun.dart';
 import 'chart_patterns.dart';
-import 'emotion_cycle.dart';
 import 'weak_to_strong.dart';
 
 /// 结论档位。
@@ -50,7 +49,6 @@ class BuyOpportunity {
     required this.risk,
     required this.position,
     this.chase = false,
-    this.phaseBlocked = false,
   });
 
   final BuyGrade grade;
@@ -79,9 +77,6 @@ class BuyOpportunity {
   /// 现价已高于触发价 3% 以上。
   final bool chase;
 
-  /// 被情绪周期否决（降级）。
-  final bool phaseBlocked;
-
   /// 结构位置：这个买点在缠论结构上的方位（如「中枢上方的三买」）。
   final String position;
 
@@ -96,7 +91,6 @@ class BuyOpportunity {
     'rr': _rr(),
     'position': position,
     'chase': chase,
-    'phase_blocked': phaseBlocked,
     'evidence': evidence,
     'risk': risk,
   };
@@ -113,18 +107,15 @@ class BuyOpportunity {
 
 /// 合成结果。
 class BuyPlan {
-  BuyPlan({required this.opportunities, required this.summary, this.phase});
+  BuyPlan({required this.opportunities, required this.summary});
 
   final List<BuyOpportunity> opportunities;
 
   /// 一句话总结：现在该不该动手。
   final String summary;
 
-  final EmotionCycle? phase;
-
   Map<String, dynamic> toJson() => {
     'summary': summary,
-    if (phase != null) 'emotion': phase!.toJson(),
     'opportunities': [for (final o in opportunities) o.toJson()],
   };
 }
@@ -143,7 +134,6 @@ class BuyPlanner {
     required List<ChartPattern> patterns,
     required List<CandlePattern> candles,
     WeakToStrong? w2s,
-    EmotionCycle? emotion,
   }) {
     if (bars.isEmpty) {
       return BuyPlan(opportunities: const [], summary: '没有 K 线数据，无法给出买入机会');
@@ -162,7 +152,7 @@ class BuyPlanner {
     // 1) 缠论买点
     for (final p in analysis.points.where((p) => p.isBuy).toList().reversed) {
       if (n - 1 - p.idx > 30) continue;
-      final op = _fromChanPoint(p, analysis, price, freshPatterns, freshCandles, freshFractals, w2s, emotion);
+      final op = _fromChanPoint(p, analysis, price, freshPatterns, freshCandles, freshFractals, w2s);
       if (op != null) out.add(op);
       if (out.length >= 3) break;
     }
@@ -171,7 +161,7 @@ class BuyPlanner {
     if (out.isEmpty) {
       for (final pat in freshPatterns.reversed) {
         if (pat.bias != PatternBias.bull) continue;
-        final op = _fromPattern(pat, price, freshCandles, freshFractals, w2s, emotion);
+        final op = _fromPattern(pat, price, freshCandles, freshFractals, w2s);
         if (op != null) out.add(op);
         if (out.length >= 2) break;
       }
@@ -179,7 +169,7 @@ class BuyPlanner {
 
     // 3) 还没有，就看弱转强
     if (out.isEmpty && w2s != null && w2s.ok && w2s.grade != '弱') {
-      final op = _fromW2s(w2s, price, freshCandles, emotion);
+      final op = _fromW2s(w2s, price, freshCandles);
       if (op != null) out.add(op);
     }
 
@@ -187,7 +177,7 @@ class BuyPlanner {
     if (out.isEmpty) {
       for (final f in freshFractals.reversed) {
         if (f.type != FractalType.bottom || !f.isStrong) continue;
-        final op = _fromFractal(f, price, freshCandles, emotion);
+        final op = _fromFractal(f, price, freshCandles);
         if (op != null) out.add(op);
         break;
       }
@@ -197,7 +187,7 @@ class BuyPlanner {
     final seen = <String>{};
     final uniq = out.where((o) => seen.add(o.title)).toList()..sort((a, b) => b.score - a.score);
 
-    return BuyPlan(opportunities: uniq, summary: _summary(uniq, emotion, price), phase: emotion);
+    return BuyPlan(opportunities: uniq, summary: _summary(uniq, price));
   }
 
   // ------------------------------------------------------------ 缠论买点
@@ -210,7 +200,6 @@ class BuyPlanner {
     List<CandlePattern> candles,
     List<Fractal> fractals,
     WeakToStrong? w2s,
-    EmotionCycle? emotion,
   ) {
     final ev = <String>[];
     final tags = <String>[p.kind];
@@ -307,28 +296,9 @@ class BuyPlanner {
     }
     if (target <= trigger) target = trigger * 1.05;
 
-    // 情绪周期否决
-    var blocked = false;
-    if (emotion != null) {
-      if (emotion.phase == EmotionPhase.ebb) {
-        score -= 25;
-        blocked = true;
-        ev.add('情绪周期：${emotion.phase.label}，${emotion.phase.positionHint} 仓位');
-      } else if (emotion.phase == EmotionPhase.ice) {
-        score -= 15;
-        blocked = true;
-        ev.add('情绪周期：${emotion.phase.label}，只做超跌反抽');
-      } else if (emotion.canOpenNew) {
-        score += 8;
-        ev.add('情绪周期：${emotion.phase.label}（${emotion.phase.positionHint} 仓位），允许开新仓');
-      }
-    }
-
     score = score.clamp(0, 100);
     final position = _chanPosition(p, box);
-    final grade = blocked
-        ? BuyGrade.confirm
-        : score >= 65
+    final grade = score >= 65
         ? BuyGrade.buy
         : score >= 45
         ? BuyGrade.watch
@@ -345,7 +315,6 @@ class BuyPlanner {
       risk: _risk(p, price, stop),
       position: position,
       chase: price > trigger * (1 + chaseTol),
-      phaseBlocked: blocked,
     );
   }
 
@@ -357,7 +326,6 @@ class BuyPlanner {
     List<CandlePattern> candles,
     List<Fractal> fractals,
     WeakToStrong? w2s,
-    EmotionCycle? emotion,
   ) {
     final ev = <String>[];
     final tags = <String>[pat.name];
@@ -386,24 +354,8 @@ class BuyPlanner {
       tags.add('弱转强');
     }
 
-    var blocked = false;
-    if (emotion != null) {
-      if (emotion.phase == EmotionPhase.ebb) {
-        score -= 25;
-        blocked = true;
-      } else if (emotion.phase == EmotionPhase.ice) {
-        score -= 15;
-        blocked = true;
-      } else if (emotion.canOpenNew) {
-        score += 8;
-      }
-      ev.add('情绪周期：${emotion.phase.label}（${emotion.phase.positionHint} 仓位）');
-    }
-
     score = score.clamp(0, 100);
-    final grade = blocked
-        ? BuyGrade.confirm
-        : score >= 60
+    final grade = score >= 60
         ? BuyGrade.buy
         : score >= 42
         ? BuyGrade.watch
@@ -429,7 +381,7 @@ class BuyPlanner {
 
   // ------------------------------------------------------------ 弱转强
 
-  static BuyOpportunity? _fromW2s(WeakToStrong w2s, double price, List<CandlePattern> candles, EmotionCycle? emotion) {
+  static BuyOpportunity? _fromW2s(WeakToStrong w2s, double price, List<CandlePattern> candles) {
     final ev = <String>['弱转强 ${w2s.grade}（${w2s.score} 分）', ...w2s.evidence, '必要条件：${w2s.gatePassed.join('；')}'];
     var score = w2s.score;
     final cd = _lastOrNull(candles.where((x) => x.bias == CandleBias.bull));
@@ -438,19 +390,8 @@ class BuyPlanner {
       ev.add('${cd.name}（${cd.strength}）');
     }
 
-    var blocked = false;
-    if (emotion != null) {
-      if (emotion.phase == EmotionPhase.ebb || emotion.phase == EmotionPhase.ice) {
-        score -= 25;
-        blocked = true;
-      }
-      ev.add('情绪周期：${emotion.phase.label}');
-    }
-
     score = score.clamp(0, 100);
-    final grade = blocked
-        ? BuyGrade.confirm
-        : score >= 60
+    final grade = score >= 60
         ? BuyGrade.buy
         : score >= 40
         ? BuyGrade.watch
@@ -472,7 +413,7 @@ class BuyPlanner {
 
   // ------------------------------------------------------------ 强势分型
 
-  static BuyOpportunity? _fromFractal(Fractal f, double price, List<CandlePattern> candles, EmotionCycle? emotion) {
+  static BuyOpportunity? _fromFractal(Fractal f, double price, List<CandlePattern> candles) {
     final ev = <String>['强势底分型 ${f.time}（${f.strengthBasis}）', '分型低点 ${_p(f.low)}，右K收盘 ${_p(f.rightClose)}'];
     var score = 40;
     final cd = _lastOrNull(candles.where((x) => x.bias == CandleBias.bull));
@@ -484,19 +425,8 @@ class BuyPlanner {
       score += 5;
     }
 
-    var blocked = false;
-    if (emotion != null) {
-      if (emotion.phase == EmotionPhase.ebb || emotion.phase == EmotionPhase.ice) {
-        score -= 25;
-        blocked = true;
-      }
-      ev.add('情绪周期：${emotion.phase.label}');
-    }
-
     score = score.clamp(0, 100);
-    final grade = blocked
-        ? BuyGrade.confirm
-        : score >= 60
+    final grade = score >= 60
         ? BuyGrade.buy
         : score >= 45
         ? BuyGrade.watch
@@ -545,18 +475,17 @@ class BuyPlanner {
     return parts.join('；');
   }
 
-  static String _summary(List<BuyOpportunity> ops, EmotionCycle? emotion, double price) {
+  static String _summary(List<BuyOpportunity> ops, double price) {
     if (ops.isEmpty) {
       return '当前没有可执行的买入机会（现价 ${_p(price)}）：结构、形态、蜡烛、弱转强均未同时成立';
     }
     final top = ops.first;
-    final pos = emotion == null ? '' : '，情绪周期 ${emotion.phase.label}（${emotion.phase.positionHint} 仓位）';
     final action = switch (top.grade) {
       BuyGrade.buy => '可执行',
       BuyGrade.watch => '可小仓试错',
       BuyGrade.confirm => '只观察，等触发',
     };
-    return '$action：${top.title}（${top.score} 分，${top.position}），触发 ${_p(top.trigger)}，止损 ${_p(top.stop)}，目标 ${_p(top.target)}$pos';
+    return '$action：${top.title}（${top.score} 分，${top.position}），触发 ${_p(top.trigger)}，止损 ${_p(top.stop)}，目标 ${_p(top.target)}';
   }
 
   static String _p(double v) => v.toStringAsFixed(2);

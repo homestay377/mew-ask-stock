@@ -121,7 +121,7 @@ Future<void> focusPanel(String symbol, {Object? period}) async {
 ///
 /// 情绪层是「加分/减分项」，不是必要条件。接口限流时返回 null，
 /// 让分析照常出结论，而不是因为拿不到涨停数就整次失败。
-Future<EmotionCycle?> _emotionBestEffort(MarketSource market) async {
+Future<EmotionFacts?> _emotionBestEffort(MarketSource market) async {
   try {
     final br = await market.breadth();
     final lad = await market.boardLadder();
@@ -146,7 +146,7 @@ Future<EmotionCycle?> _emotionBestEffort(MarketSource market) async {
       }
     }
 
-    return EmotionCycle.judge(
+    return EmotionFacts.from(
       EmotionInput(
         limitUp: br.limitUp ?? lad.limitUp,
         limitDown: br.limitDown,
@@ -154,6 +154,7 @@ Future<EmotionCycle?> _emotionBestEffort(MarketSource market) async {
         boardCount2Plus: lad.boards2Plus,
         advance: br.advance,
         decline: br.decline,
+        flat: br.flat,
         amountYi: amountYi,
         prevAmountYi: prevAmountYi,
         amountMa5Yi: ma5,
@@ -401,21 +402,19 @@ List<AppTool> buildStockTools({bool enabled = true}) {
     ),
     AppTool(
       name: 'market_emotion',
-      displayName: '情绪周期',
-      description: '''判定当下市场处在情绪周期的哪个阶段，给出建议仓位。
-六个阶段：冰点 → 修复 → 发酵 → 高潮 → 分歧 → 退潮。
+      displayName: '市场情绪',
+      description: '''给出当下市场情绪的**原始数据**（不做阶段判断）：
+涨停/跌停家数、涨跌停比、最高连板、二板及以上家数、涨跌家数、上涨占比、两市成交额及环比、指数涨跌幅。
 
-同时返回：涨停/跌停家数、最高连板、二板及以上家数、涨跌家数、成交额环比、指数涨跌幅。
-回答「今天能不能做」「该重仓还是空仓」「市场情绪怎么样」这类问题时用这个。''',
+阶段（冰点/修复/发酵/高潮/分歧/退潮）**由你自己判断**，工具只给数字。
+回答「今天能不能做」「该重仓还是空仓」「市场情绪怎么样」时用它拿数据。''',
       parameters: objectSchema({}),
       promptHint:
-          '读法：先看 `phase_label`，再看 `position`（仓位建议），最后看 `reasons` 与 `warnings`。\n'
-          '· `can_open_new=false` 时，任何个股买点都只能小仓试错，不能重仓。\n'
-          '· `reduce_only=true` 时，只谈兑现与减仓，不谈买入。\n'
-          '· `warnings` 不为空说明信号冲突，必须原样说出来（例如涨停多但跌停也多）。\n'
-          '· 阶段判断基于涨停/跌停/连板/涨跌家数/量能，**不要用指数涨跌代替情绪判断**——'
-          '指数涨 2% 但只有 20 家涨停，那是权重拉抬，不是情绪好。\n'
-          '· 每个数字都要带出来，不要只说「情绪不错」。',
+          '这是原始数据，没有给你阶段结论——**阶段由你判断，并且必须引用上面的数字作为依据**。\n'
+          '· 判断时把几组数一起看：涨跌停比、连板高度、上涨占比、成交额环比。\n'
+          '· 不要只看指数涨跌：指数涨 2% 但只有 20 家涨停，那是权重拉抬，不是情绪好。\n'
+          '· 引用数字要准确，工具给多少就说多少，不要凑整、不要估。\n'
+          '· 数不出结论就说「数据不支持判断」，不要硬给阶段。',
       execute: (args) async {
         try {
           final errors = <String, String>{};
@@ -470,10 +469,10 @@ List<AppTool> buildStockTools({bool enabled = true}) {
             indexChangePct: indexPct,
             asOf: tradeDate,
           );
-          final cycle = EmotionCycle.judge(input);
+          final facts = EmotionFacts.from(input);
 
           final payload = <String, dynamic>{
-            ...cycle.toJson(),
+            ...facts.toJson(),
             'raw': {
               'limit_up': br.limitUp,
               'limit_down': br.limitDown,
@@ -735,9 +734,8 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final period = pr.value!;
           final az = await analyzer();
           // 情绪周期：best-effort，取不到就不做否决（不能让情绪层把整次分析搞挂）。
-          final emotion = await _emotionBestEffort(market);
           // 走缓存：面板刚分析过同一只就直接命中，两边算的是同一份结果。
-          final r = await az.analyze(symbol, period: period, useCache: true, emotion: emotion);
+          final r = await az.analyze(symbol, period: period, useCache: true);
           final payload = <String, dynamic>{'summary': r.summary, 'detail': r.toJson()};
 
           // 一次调用拿全套：可选附基本面 / 消息面，省去模型再调两个工具。

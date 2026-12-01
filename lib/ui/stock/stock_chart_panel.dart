@@ -352,7 +352,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
   int _focus = -1;
 
   /// 市场横幅：情绪阶段 + 主线。两者都拿不到就不显示（缺失即沉默）。
-  EmotionCycle? _emotion;
+  EmotionFacts? _emotion;
   MainlineResult? _mainline;
   bool _bannerTried = false;
 
@@ -403,12 +403,12 @@ class _StockChartPanelState extends State<StockChartPanel> {
     if (WidgetsBinding.instance.runtimeType.toString() != 'WidgetsFlutterBinding') return;
     try {
       final m = MarketSource();
-      EmotionCycle? emo;
+      EmotionFacts? emo;
       try {
         final br = await m.breadth();
         final lad = await m.boardLadder();
         if (br.advance != null || br.limitUp != null) {
-          emo = EmotionCycle.judge(
+          emo = EmotionFacts.from(
             EmotionInput(
               limitUp: br.limitUp ?? lad.limitUp,
               limitDown: br.limitDown,
@@ -1515,7 +1515,7 @@ class _IndBar extends StatelessWidget {
 class _MarketBanner extends StatelessWidget {
   const _MarketBanner({required this.emotion, required this.mainline});
 
-  final EmotionCycle? emotion;
+  final EmotionFacts? emotion;
   final MainlineResult? mainline;
 
   @override
@@ -1524,15 +1524,15 @@ class _MarketBanner extends StatelessWidget {
     final parts = <({String text, Color color})>[];
 
     final e = emotion;
-    if (e != null) {
-      final c = switch (e.phase) {
-        EmotionPhase.ferment => const Color(0xFFE5484D),
-        EmotionPhase.repair => const Color(0xFFE8A33D),
-        EmotionPhase.climax => const Color(0xFFB065D4),
-        EmotionPhase.diverge => const Color(0xFF4A8FE7),
-        _ => const Color(0xFF30A46C),
-      };
-      parts.add((text: '情绪 ${e.phase.label} ${e.phase.positionHint}', color: c));
+    if (e != null && !e.isEmpty) {
+      // 只显示事实，不判定阶段（阶段交给 AI / 用户判断）
+      final bits = <String>[];
+      if (e.limitUp != null && e.limitDown != null) bits.add('涨停 ${e.limitUp} / 跌停 ${e.limitDown}');
+      if (e.maxBoards != null) bits.add('最高 ${e.maxBoards} 板');
+      if (e.amountChangePct != null) bits.add('量 ${e.amountChangePct! >= 0 ? '+' : ''}${e.amountChangePct!.toStringAsFixed(1)}%');
+      if (bits.isNotEmpty) {
+        parts.add((text: bits.join(' · '), color: scheme.onSurfaceVariant));
+      }
     }
 
     final m = mainline;

@@ -13,7 +13,6 @@ import 'chan_summary.dart';
 import 'chanlun.dart';
 import 'chart_patterns.dart';
 import 'data_quality.dart';
-import 'emotion_cycle.dart';
 import 'numbers.dart';
 import 'stock_source.dart';
 import 'weak_to_strong.dart';
@@ -193,14 +192,12 @@ class StockAnalyzer {
   /// 直接命中，不再重打三级降级。默认 false 保持原行为（一次性分析要最新数据），
   /// 由 AI 工具显式打开——它本来就是和面板看同一张图。
   ///
-  /// [emotion] 传入时，买入机会会按情绪周期做否决与仓位提示。
   Future<StockAnalysis> analyze(
     String symbol, {
     String period = 'day',
     int count = chanBarCount,
     int viewStart = 0,
     bool useCache = false,
-    EmotionCycle? emotion,
   }) async {
     final sw = Stopwatch()..start();
     final series = useCache
@@ -231,7 +228,6 @@ class StockAnalyzer {
       patterns: patterns,
       candles: candles,
       w2s: w2s,
-      emotion: emotion,
     );
 
     sw.stop();
