@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/paths.dart';
 import '../../stock/chan_cache.dart';
+import '../../stock/chan_fractal.dart';
 import '../../stock/chanlun.dart';
 import '../../stock/chart_context.dart';
 import '../../stock/data_quality.dart';
@@ -1925,6 +1926,10 @@ class _KlineCanvas extends StatelessWidget {
     final end = (start + viewport.visible).clamp(start, bars.length);
     final show = bars.sublist(start, end);
 
+    // 分型只在图层打开时才算（包含处理有成本）。纯计算，无 IO。
+    final wantFractal = layers['FRACTAL'] ?? false;
+    final fractals = wantFractal ? ChanFractal.find(ChanFractal.merge(bars)) : const <Fractal>[];
+
     return LayoutBuilder(
       builder: (context, c) {
         return CustomPaint(
@@ -1945,8 +1950,16 @@ class _KlineCanvas extends StatelessWidget {
             down: const Color(0xFF30A46C),
             grid: scheme.outlineVariant.withValues(alpha: 0.35),
             text: scheme.onSurfaceVariant,
-            maColors: const [Color(0xFFE8A33D), Color(0xFF4A8FE7), Color(0xFFB065D4)],
+            maColors: const [
+              Color(0xFFE8A33D),
+              Color(0xFF4A8FE7),
+              Color(0xFFB065D4),
+              Color(0xFF7A8FA6),
+              Color(0xFF9AA6B2),
+              Color(0xFFC0C6CE),
+            ],
             layers: layers,
+            fractals: fractals,
           ),
         );
       },
@@ -1973,6 +1986,7 @@ class _KlinePainter extends CustomPainter {
     required this.text,
     required this.maColors,
     required this.layers,
+    required this.fractals,
   });
 
   final List<Bar> bars;
@@ -1996,6 +2010,9 @@ class _KlinePainter extends CustomPainter {
 
   /// 缠论图层开关（PEN/BOX/DIV/POINT/FRACTAL）。
   final Map<String, bool> layers;
+
+  /// 包含处理后的分型，供 FRACTAL 图层绘制。
+  final List<Fractal> fractals;
 
   bool _on(String k) => layers[k] ?? false;
 
@@ -2186,6 +2203,29 @@ class _KlinePainter extends CustomPainter {
         final labelY = isBuy ? y + dy + 9 : y + dy - 9 - tp.height;
         tp.paint(canvas, Offset(x - tp.width / 2, labelY));
       }
+
+      // ---- 分型：底分型在低点下方画小三角，顶分型在高点上方画小三角 ----
+      // 强势分型用实心，普通分型用空心——和「强势分型」口径对齐。
+      if (_on('FRACTAL')) {
+        for (final f in fractals) {
+          final i = f.midIdx - offset;
+          if (i < 0 || i >= bars.length) continue;
+          final x = padLeft + (i + 0.5) * step;
+          final isBottom = f.type == FractalType.bottom;
+          final y = yOf(isBottom ? f.low : f.high);
+          final dy = isBottom ? 26.0 : -26.0;
+          final path = Path()
+            ..moveTo(x, y + dy)
+            ..lineTo(x - 3, y + dy + (isBottom ? 5 : -5))
+            ..lineTo(x + 3, y + dy + (isBottom ? 5 : -5))
+            ..close();
+          final paint = Paint()
+            ..color = (isBottom ? up : down).withValues(alpha: f.isStrong ? 0.95 : 0.45)
+            ..style = f.isStrong ? PaintingStyle.fill : PaintingStyle.stroke
+            ..strokeWidth = 1;
+          canvas.drawPath(path, paint);
+        }
+      }
     }
 
     // ---- 布林带 ----
@@ -2249,10 +2289,10 @@ class _KlinePainter extends CustomPainter {
       }
     }
 
-    // ---- MA ----
+    // ---- MA（与分析层 ma_analysis 同一套周期，图与文字必须一致）----
     if (showMA) {
-      final ma = maSeries(allBars, [5, 10, 20]);
-      final keys = ['MA5', 'MA10', 'MA20'];
+      final ma = maSeries(allBars, [5, 10, 20, 60, 120, 250]);
+      final keys = ['MA5', 'MA10', 'MA20', 'MA60', 'MA120', 'MA250'];
       for (var k = 0; k < keys.length; k++) {
         final vals = ma[keys[k]]!;
         final p = Path();
@@ -2272,7 +2312,7 @@ class _KlinePainter extends CustomPainter {
           canvas.drawPath(
             p,
             Paint()
-              ..color = maColors[k].withValues(alpha: 0.9)
+              ..color = (k < maColors.length ? maColors[k] : text).withValues(alpha: 0.9)
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1,
           );

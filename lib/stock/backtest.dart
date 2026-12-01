@@ -89,6 +89,7 @@ class BtResult {
     'symbol': symbol,
     'kind': kind,
     'hold_bars': holdBars,
+    'confirm_bars': Backtester.confirmBars,
     'samples': sampleCount,
     'sufficient': sufficient,
     if (sufficient) 'win_rate_pct': double.parse((winRate * 100).toStringAsFixed(1)),
@@ -124,6 +125,14 @@ class Backtester {
 
   /// 目标 R 倍数：达到就记止盈（默认 2R，对应盈亏比 1:2）。
   static const targetR = 2.0;
+
+  /// 信号确认期（根）。
+  ///
+  /// ★ 这是防未来函数的关键。BACKSET 让中枢右端随新 K 线后延，
+  ///   一笔/一个中枢在形成后还要若干根才能被确认。如果允许「窗口右端刚出现
+  ///   的买点」立刻入场，等于用「事后才知道的信号」回测「当时该不该买」，
+  ///   胜率必然虚高。所以要求买点距今至少 [confirmBars] 根，才算当时可识别。
+  static const confirmBars = 3;
 
   /// 回测一只股票。[kind] 为 null 表示「全部买点」。
   static BtResult run({
@@ -169,6 +178,8 @@ class Backtester {
       fresh.sort((a, b) => a.idx.compareTo(b.idx));
       final p = fresh.first;
       if (p.idx <= lastCoveredUntil) continue;
+      // ★ 右侧边界：买点必须已经「确认」，不能是窗口最后一根才冒出来的
+      if (t - p.idx < confirmBars) continue;
       if (kind != null && kind != '全部买点' && p.kind != kind) continue;
 
       final entryIdx = t; // 窗口右端即「当下」，以其收盘价入场
