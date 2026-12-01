@@ -117,55 +117,6 @@ Future<void> focusPanel(String symbol, {Object? period}) async {
   }
 }
 
-/// 取情绪周期，任何一步失败都返回 null（不否决买点）。
-///
-/// 情绪层是「加分/减分项」，不是必要条件。接口限流时返回 null，
-/// 让分析照常出结论，而不是因为拿不到涨停数就整次失败。
-Future<EmotionFacts?> _emotionBestEffort(MarketSource market) async {
-  try {
-    final br = await market.breadth();
-    final lad = await market.boardLadder();
-    final amt = await market.indexAmount(days: 6);
-    if (br.advance == null && br.limitUp == null && lad.maxBoards == null) return null;
-
-    double? amountYi;
-    double? prevAmountYi;
-    double? ma5;
-    String? date;
-    if (amt.items.isNotEmpty) {
-      final lastRow = amt.items.last;
-      amountYi = (lastRow['amount_yi'] as num?)?.toDouble();
-      date = lastRow['date'] as String?;
-      if (amt.items.length >= 2) {
-        prevAmountYi = (amt.items[amt.items.length - 2]['amount_yi'] as num?)?.toDouble();
-      }
-      if (amt.items.length >= 5) {
-        final seg = amt.items.sublist(amt.items.length - 5);
-        final sum = seg.fold<double>(0, (a, e) => a + ((e['amount_yi'] as num?)?.toDouble() ?? 0));
-        ma5 = sum / seg.length;
-      }
-    }
-
-    return EmotionFacts.from(
-      EmotionInput(
-        limitUp: br.limitUp ?? lad.limitUp,
-        limitDown: br.limitDown,
-        maxBoards: lad.maxBoards,
-        boardCount2Plus: lad.boards2Plus,
-        advance: br.advance,
-        decline: br.decline,
-        flat: br.flat,
-        amountYi: amountYi,
-        prevAmountYi: prevAmountYi,
-        amountMa5Yi: ma5,
-        asOf: date,
-      ),
-    );
-  } catch (_) {
-    return null;
-  }
-}
-
 /// 构造股票工具集。
 ///
 /// [enabled] 为 false 时返回空列表，方便在设置里一键关掉。

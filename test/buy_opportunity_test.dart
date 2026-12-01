@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mewhub/stock/buy_opportunity.dart';
 import 'package:mewhub/stock/chan_analysis.dart';
 import 'package:mewhub/stock/chanlun.dart';
-import 'package:mewhub/stock/emotion_cycle.dart';
 
 /// 买入机会合成回归测试。
 ///
@@ -57,26 +56,6 @@ void main() {
     expect(o.risk, isNotEmpty);
   });
 
-  test('情绪退潮：即使三买也降级为等确认，并标记 phase_blocked', () {
-    final b = box();
-    final p = TradePoint(idx: 30, kind: '三买', price: 10.4, box: b);
-    final ebb = EmotionCycle.judge(
-      const EmotionInput(limitUp: 30, limitDown: 25, maxBoards: 3, advance: 2000, decline: 3000),
-    );
-    final plan = BuyPlanner.plan(
-      bars: bars(10.6),
-      analysis: analysisWith(p),
-      fractals: const [],
-      patterns: const [],
-      candles: const [],
-      emotion: ebb,
-    );
-    expect(plan.opportunities, isNotEmpty);
-    final o = plan.opportunities.first;
-    expect(o.grade, BuyGrade.confirm);
-    expect(o.phaseBlocked, isTrue);
-    expect(plan.phase, isNotNull);
-  });
 
   test('追高识别：现价高于触发价 3% 以上标 chase', () {
     final b = box(zg: 10, zd: 9);

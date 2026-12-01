@@ -1529,27 +1529,29 @@ class _MarketBanner extends StatelessWidget {
       final bits = <String>[];
       if (e.limitUp != null && e.limitDown != null) bits.add('涨停 ${e.limitUp} / 跌停 ${e.limitDown}');
       if (e.maxBoards != null) bits.add('最高 ${e.maxBoards} 板');
-      if (e.amountChangePct != null)
-        bits.add('量 ${e.amountChangePct! >= 0 ? '+' : ''}${e.amountChangePct!.toStringAsFixed(1)}%');
+      if (e.amountChangePct != null) {
+        final sign = e.amountChangePct! >= 0 ? '+' : '';
+        bits.add('量 $sign${e.amountChangePct!.toStringAsFixed(1)}%');
+      }
       if (bits.isNotEmpty) {
         parts.add((text: bits.join(' · '), color: scheme.onSurfaceVariant));
       }
     }
 
     final m = mainline;
-    if (m != null) {
-      final top = m.sectors.where((s) => s.established).take(2).toList();
-      if (top.isNotEmpty) {
-        final names = top
-            .map((s) => '${s.name}${s.changePct == null ? '' : ' ${s.changePct!.toStringAsFixed(1)}%'}')
-            .join(' · ');
-        parts.add((text: '主线 $names', color: const Color(0xFFE5484D)));
-      } else if (m.sectors.isNotEmpty) {
-        // 没有确认主线时不硬报，只提示市场未放量
-        if (m.market['expanding'] != true) {
-          parts.add((text: '市场未放量', color: scheme.onSurfaceVariant));
-        }
-      }
+    if (m != null && m.sectors.isNotEmpty) {
+      // 只显示「成交额最大的两个板块」这个事实，不替用户判是不是主线。
+      // 判定权在 AI / 用户；横幅只做数据提示。
+      final top = [...m.sectors]
+        ..sort((a, b) => (b.amountSharePct ?? 0).compareTo(a.amountSharePct ?? 0));
+      final heads = top
+          .take(2)
+          .map((s) {
+            final sh = s.amountSharePct == null ? '—' : s.amountSharePct!.toStringAsFixed(1);
+            return '${s.name} $sh%';
+          })
+          .join(' · ');
+      parts.add((text: '成交额占比 $heads', color: const Color(0xFFE5484D)));
     }
 
     if (parts.isEmpty) return const SizedBox.shrink();
