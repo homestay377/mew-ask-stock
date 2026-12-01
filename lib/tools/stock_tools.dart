@@ -19,6 +19,7 @@ import '../stock/company_profile.dart';
 import '../stock/mainline.dart';
 import '../stock/ttl_cache.dart';
 import '../stock/backtest.dart';
+import '../stock/ma_analysis.dart';
 import '../stock/chan_cache.dart';
 import '../stock/stock_bridge.dart';
 import '../stock/shape_store.dart';
@@ -699,7 +700,12 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           // 情绪周期：best-effort，取不到就不做否决（不能让情绪层把整次分析搞挂）。
           // 走缓存：面板刚分析过同一只就直接命中，两边算的是同一份结果。
           final r = await az.analyze(symbol, period: period, useCache: true);
-          final payload = <String, dynamic>{'summary': r.summary, 'detail': r.toJson()};
+          final ma = MaAnalyzer.analyze(r.series.bars);
+          final maText = renderMa(ma);
+          final payload = <String, dynamic>{
+            'summary': maText.isEmpty ? r.summary : '${r.summary}\n\n$maText',
+            'detail': {...r.toJson(), 'ma': ma.toJson()},
+          };
 
           // 一次调用拿全套：可选附基本面 / 消息面，省去模型再调两个工具。
           // best-effort：任一块失败只影响该块，结构分析照常返回。
@@ -1303,6 +1309,126 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           return jsonEncode({'error': '$e'});
         }
       },
+    AppTool(
+      name: 'stock_brief',
+      displayName: '个股全景',
+      description: '''一只股票的全景快照，**一次返回六层**，不用反复调工具：
+0. 市场环境：两市成交额环比、成交额占比最大的几个板块
+1. 行业归属：该股属于哪个东财行业/板块，该板块当前成交额占比、涨停家数、中军
+2. 缠论结构：走势类型、中枢、买卖点、背驰、强势分型
+3. 均线形态：MA5/10/20/60/120/250、多头空头排列、金叉死叉、粘合、年线位置、乖离率
+4. 基本面：估值、最近财报、公司概况/主营构成/行业地位
+5. 消息面：近期公告、研报、相关快讯
+
+每层独立取数，任一层失败只影响该层（errors 里注明），其余照常返回。
+这是了解一只股票最快的方式；需要深入某一层时再调对应工具。''',
+      parameters: objectSchema({
+        'symbol': strProp('股票代码。不传则用面板当前标的'),
+        'period': strProp(
+          '缠论分析周期，默认 day',
+          enumValues: ['day', 'week', 'month', 'm60', 'm30', 'm15'],
+        ),
+        'with_fundamental': boolProp('是否包含基本面（较慢，默认 true）'),
+        'with_news': boolProp('是否包含消息面（较慢，默认 true）'),
+      }),
+      promptHint:
+          '六层是**并列的证据**，没有哪一层可以一票否决——用户明确说过不存在「不满足就放弃」的项。\n'
+          '所以回答时：\n'
+          '· 把六层各自的结论摆出来，明确说哪几层指向一致、哪几层互相打架。\n'
+          '· 不要给「能做/不能做」的单一结论，要给「结构如何、环境如何、还缺什么」。\n'
+          '· 每层的数字必须来自工具返回，不要补充工具没给的东西。\n'
+          '· 哪层取不到就说哪层取不到，不要用别的层反推。\n'
+          '· 均线层没有买卖结论，只有形态（排列/穿越/粘合/乖离），不要自行推断出金叉就买。',
+      execute: (args) async {
+        try {
+          final symbol = resolveSymbol(args['symbol']);
+          if (symbol == null) return jsonEncode({'error': '缺少 symbol，且面板没有正在看的股票'});
+          final away = routeAway(symbol);
+          if (away != null) return away;
+          await focusPanel(symbol, period: args['period']);
+          final pr = resolvePeriod(
+            explicit: args['period'],
+            panel: panelPeriod(),
+            allowed: kAnalysisPeriods,
+            toolLabel: 'stock_brief',
+          );
+          if (!pr.isOk) return jsonEncode({'error': pr.error});
+          final period = pr.value!;
+          final six = RegExp(r'\d{6}').firstMatch(symbol)?.group(0) ?? symbol;
+          final errors = <String, String>{};
+          final out = <String, dynamic>{'symbol': six, 'period': period};
+
+          // ---- 0/1 市场与板块 ----
+          try {
+            final ml = await MainlineScanner.scan(topSectors: 8);
+            out['market'] = ml.market;
+            out['sectors_top'] = [for (final s in ml.sectors.take(5)) s.toJson()];
+          } catch (e) {
+            errors['market'] = '$e';
+          }
+
+          // ---- 2/3 缠论 + 均线 ----
+          try {
+            final az = await analyzer();
+            final r = await az.analyze(symbol, period: period, useCache: true);
+            out['chan_summary'] = r.summary;
+            out['chan'] = r.toJson();
+            final ma = MaAnalyzer.analyze(r.series.bars);
+            final t = renderMa(ma);
+            if (t.isNotEmpty) out['ma_text'] = t;
+            out['ma'] = ma.toJson();
+          } catch (e) {
+            errors['chan'] = '$e';
+          }
+
+          // ---- 4 基本面 ----
+          if (args['with_fundamental'] != false) {
+            try {
+              final f = await source.fundamental(symbol);
+              final cp = await companyProfile.full(symbol);
+              final f10 = renderCompanyProfile(cp);
+              out['fundamental'] = f10.isEmpty ? renderFundamental(f) : '$f10\n\n${renderFundamental(f)}';
+            } catch (e) {
+              errors['fundamental'] = '$e';
+            }
+          }
+
+          // ---- 5 消息面 ----
+          if (args['with_news'] != false) {
+            try {
+              final notices = await news.notices(six, limit: 5);
+              final reports = await news.reports(six, limit: 3);
+              final fn = await news.fastNews(limit: 60);
+              String? nm;
+              try {
+                nm = (await source.quote(six)).name;
+              } catch (_) {}
+              final related = fn.items.where((e) {
+                final sl = e['stocks'];
+                if (sl is List && sl.any((s) => asStr(s) == six)) return true;
+                if (nm != null && nm.length >= 2) {
+                  final txt = '${e['title'] ?? ''}${e['summary'] ?? ''}';
+                  if (txt.contains(nm)) return true;
+                }
+                return false;
+              }).take(5).toList();
+              out['news'] = {
+                'notices': notices.items,
+                'reports': reports.items,
+                'related': related,
+              };
+            } catch (e) {
+              errors['news'] = '$e';
+            }
+          }
+
+          if (errors.isNotEmpty) out['errors'] = errors;
+          return jsonEncode(out);
+        } catch (e) {
+          return jsonEncode({'error': '$e'});
+        }
+      },
+    ),
     ),
   ];
 }
