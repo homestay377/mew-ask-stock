@@ -506,9 +506,7 @@ String renderMainline(MainlineResult r) {
     final ac = s.amountChangePct == null ? '—' : s.amountChangePct!.toStringAsFixed(1);
     final sh = s.amountSharePct == null ? '—' : s.amountSharePct!.toStringAsFixed(1);
     final lu = s.limitUpCount == null ? '—' : '${s.limitUpCount}';
-    b.writeln(
-      '  ${s.name} · 涨 $c% · 额 $a亿（占全市场 $sh%）· 环比 $ac% · 涨停 $lu 家 · 占前50 ${s.hits.length} 席',
-    );
+    b.writeln('  ${s.name} · 涨 $c% · 额 $a亿（占全市场 $sh%）· 环比 $ac% · 涨停 $lu 家 · 占前50 ${s.hits.length} 席');
     if (s.leaderName != null) {
       final lc = s.leaderChangePct == null ? '—' : s.leaderChangePct!.toStringAsFixed(1);
       final leadNote = (s.leaderChangePct ?? 0) > 0 ? '机构在进' : '中军未动，纯情绪';
