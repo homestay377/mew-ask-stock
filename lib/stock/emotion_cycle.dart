@@ -112,8 +112,7 @@ class EmotionFacts {
   final String? asOf;
 
   /// 一条事实都没有。
-  bool get isEmpty =>
-      limitUp == null && advance == null && maxBoards == null && amountYi == null;
+  bool get isEmpty => limitUp == null && advance == null && maxBoards == null && amountYi == null;
 
   Map<String, dynamic> toJson() => {
     'as_of': asOf,

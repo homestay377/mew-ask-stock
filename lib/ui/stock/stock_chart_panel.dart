@@ -1529,7 +1529,8 @@ class _MarketBanner extends StatelessWidget {
       final bits = <String>[];
       if (e.limitUp != null && e.limitDown != null) bits.add('涨停 ${e.limitUp} / 跌停 ${e.limitDown}');
       if (e.maxBoards != null) bits.add('最高 ${e.maxBoards} 板');
-      if (e.amountChangePct != null) bits.add('量 ${e.amountChangePct! >= 0 ? '+' : ''}${e.amountChangePct!.toStringAsFixed(1)}%');
+      if (e.amountChangePct != null)
+        bits.add('量 ${e.amountChangePct! >= 0 ? '+' : ''}${e.amountChangePct!.toStringAsFixed(1)}%');
       if (bits.isNotEmpty) {
         parts.add((text: bits.join(' · '), color: scheme.onSurfaceVariant));
       }
