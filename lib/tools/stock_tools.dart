@@ -337,18 +337,14 @@ List<AppTool> buildStockTools({bool enabled = true}) {
             final k = await source.klineCached(six, period: 'day', count: 120);
             final allNews = <({String title, String date})>[
               for (final n in notices.items)
-                if (asStr(n['title']).isNotEmpty)
-                  (title: asStr(n['title']), date: asStr(n['date'])),
+                if (asStr(n['title']).isNotEmpty) (title: asStr(n['title']), date: asStr(n['date'])),
               for (final r in reports.items)
-                if (asStr(r['title']).isNotEmpty)
-                  (title: asStr(r['title']), date: asStr(r['date'])),
+                if (asStr(r['title']).isNotEmpty) (title: asStr(r['title']), date: asStr(r['date'])),
               for (final n in related)
-                if (asStr(n['title']).isNotEmpty)
-                  (title: asStr(n['title']), date: _dateOf(asStr(n['time']))),
+                if (asStr(n['title']).isNotEmpty) (title: asStr(n['title']), date: _dateOf(asStr(n['time']))),
             ];
             final reactions = [
-              for (final n in allNews)
-                NewsSignalAnalyzer.react(title: n.title, msgDate: n.date, bars: k.bars),
+              for (final n in allNews) NewsSignalAnalyzer.react(title: n.title, msgDate: n.date, bars: k.bars),
             ];
             final ferm = NewsSignalAnalyzer.judge(reactions);
             payload['news_signal'] = {

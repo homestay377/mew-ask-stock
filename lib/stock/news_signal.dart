@@ -112,11 +112,7 @@ class NewsSignalAnalyzer {
   /// 判断某条消息之后的市场反应。
   ///
   /// [bars] 是该股日线（时间升序），[msgDate] 是 `yyyy-MM-dd`。
-  static NewsReaction react({
-    required String title,
-    required String msgDate,
-    required List<Bar> bars,
-  }) {
+  static NewsReaction react({required String title, required String msgDate, required List<Bar> bars}) {
     final hit = ThemeTagger.tag(title);
 
     // 找到消息日期之后的第一个交易日
@@ -241,10 +237,7 @@ class NewsSignalAnalyzer {
 }
 
 /// 渲染成给模型读的中文块。
-String renderNewsSignal({
-  required List<NewsReaction> reactions,
-  required FermentationResult fermentation,
-}) {
+String renderNewsSignal({required List<NewsReaction> reactions, required FermentationResult fermentation}) {
   final b = StringBuffer();
   b.writeln('【消息面 · 钱投票与发酵】');
 
@@ -253,8 +246,10 @@ String renderNewsSignal({
     return b.toString().trimRight();
   }
 
-  b.writeln('发酵判断：${fermentation.verdict}'
-      '${fermentation.direction != null ? '（方向 ${fermentation.direction}）' : ''}');
+  b.writeln(
+    '发酵判断：${fermentation.verdict}'
+    '${fermentation.direction != null ? '（方向 ${fermentation.direction}）' : ''}',
+  );
   for (final e in fermentation.evidence) {
     b.writeln('  · $e');
   }
