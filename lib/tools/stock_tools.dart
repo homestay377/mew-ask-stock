@@ -20,6 +20,7 @@ import '../stock/mainline.dart';
 import '../stock/ttl_cache.dart';
 import '../stock/backtest.dart';
 import '../stock/ma_analysis.dart';
+import '../stock/key_level_rejection.dart';
 import '../stock/news_signal.dart';
 import '../stock/theme_tags.dart';
 import '../stock/chan_cache.dart';
@@ -713,6 +714,8 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '  · `grade=等确认` 时不要写成「可以买」，要写「等站上 trigger」。\n'
           '  · 没有 `stop` 的机会不存在——所有机会都必须报止损价。\n'
           '  · 引用机会时带上 `position`（结构位置，如「中枢上方的三买」），让用户知道买点在结构上的方位。\n'
+          '  · `key_rejection` 是「关键位长上影」：上影线打在某条关键均线/中枢上沿/前高上。'
+          '这是下跌前兆的概率提示，不是断言——要说清打在哪个位、上影多长，不要说成「一定会跌」。\n'
           '6) `candles` / `patterns` / `weak_to_strong`：证据层。引用时带具体名字与依据，'
           '不要只说「出现了看涨形态」。`weak_to_strong.ok=false` 时把 `gate_failed` 说出来。\n'
           '7) `emotion`（在 buy_plan 里）：情绪周期阶段与仓位建议。'
@@ -740,9 +743,20 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final r = await az.analyze(symbol, period: period, useCache: true);
           final ma = MaAnalyzer.analyze(r.series.bars);
           final maText = renderMa(ma);
+          final rej = KeyLevelRejection.scan(r.series.bars, boxes: r.chan.boxes);
+          final rejText = renderKeyRejection(rej);
+          final blocks = <String>[
+            r.summary,
+            if (maText.isNotEmpty) maText,
+            if (rejText.isNotEmpty) rejText,
+          ];
           final payload = <String, dynamic>{
-            'summary': maText.isEmpty ? r.summary : '${r.summary}\n\n$maText',
-            'detail': {...r.toJson(), 'ma': ma.toJson()},
+            'summary': blocks.join('\n\n'),
+            'detail': {
+              ...r.toJson(),
+              'ma': ma.toJson(),
+              'key_rejection': [for (final x in rej) x.toJson()],
+            },
           };
 
           // 一次调用拿全套：可选附基本面 / 消息面，省去模型再调两个工具。
@@ -1413,6 +1427,10 @@ List<AppTool> buildStockTools({bool enabled = true}) {
             final t = renderMa(ma);
             if (t.isNotEmpty) out['ma_text'] = t;
             out['ma'] = ma.toJson();
+            final rej = KeyLevelRejection.scan(r.series.bars, boxes: r.chan.boxes);
+            final rt = renderKeyRejection(rej);
+            if (rt.isNotEmpty) out['key_rejection_text'] = rt;
+            out['key_rejection'] = [for (final x in rej) x.toJson()];
           } catch (e) {
             errors['chan'] = '$e';
           }
