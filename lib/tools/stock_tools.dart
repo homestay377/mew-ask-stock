@@ -745,11 +745,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final maText = renderMa(ma);
           final rej = KeyLevelRejection.scan(r.series.bars, boxes: r.chan.boxes);
           final rejText = renderKeyRejection(rej);
-          final blocks = <String>[
-            r.summary,
-            if (maText.isNotEmpty) maText,
-            if (rejText.isNotEmpty) rejText,
-          ];
+          final blocks = <String>[r.summary, if (maText.isNotEmpty) maText, if (rejText.isNotEmpty) rejText];
           final payload = <String, dynamic>{
             'summary': blocks.join('\n\n'),
             'detail': {

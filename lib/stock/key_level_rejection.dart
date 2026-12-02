@@ -74,10 +74,7 @@ class KeyLevelRejection {
   static const levelTolerance = 0.25;
 
   /// [boxes] 传公式算出的中枢（ChanBox），用于 ZG 压力判定。
-  static List<KeyRejection> scan(
-    List<Bar> bars, {
-    List<ChanBox> boxes = const [],
-  }) {
+  static List<KeyRejection> scan(List<Bar> bars, {List<ChanBox> boxes = const []}) {
     if (bars.length < 20) return const [];
 
     final ma = MaAnalyzer.analyze(bars);
