@@ -149,6 +149,13 @@ class Net {
     String? providerId,
     Duration? timeout,
   }) async {
+    // 东方财富有风控：连续请求会返回空数据（不是报错，是静默给空）。
+    // 之前各数据源各自实现闸门，但 stock_source / news_source 的直连绕开了，
+    // 结果六层同时取数时东财那几层就悄悄空了——用户看到的是「没消息」，
+    // 实际是被限流。这里在网络层统一兜底：所有 *.eastmoney.com 请求串行 + 最小间隔。
+    // AI 的 provider 请求（走外网 API）不受影响。
+    await EastmoneyGate.waitIfNeeded(req.url);
+
     final limit = timeout ?? NetConfig.responseTimeout;
     // 显式传了 timeout 的调用方（比如行情接口的 12 秒）两个阶段都用它；
     // 没传的走各自的默认：等响应头 120 秒，流式静默可到 10 分钟。
@@ -558,4 +565,47 @@ String extractErrorMessage(String body, String? fallback) {
   final trimmed = body.trim();
   if (trimmed.isEmpty) return fallback ?? 'Request failed';
   return trimmed.length > 500 ? '${trimmed.substring(0, 500)}...' : trimmed;
+}
+
+
+/// 东方财富请求的全局串行闸门。
+///
+/// 只拦 `*.eastmoney.com`；腾讯/新浪/AI provider 一律不拦。
+/// 实现用「排队Future」而不是简单时间戳：并发请求必须真正串行，
+/// 光比较 _last 会让同时到达的 6 个请求一起通过。
+class EastmoneyGate {
+  EastmoneyGate._();
+
+  /// 两次请求之间的最小间隔。
+  static const minGap = Duration(milliseconds: 360);
+
+  static DateTime? _last;
+  static Future<void> _tail = Future.value();
+
+  static bool _isEastmoney(Uri url) {
+    final h = url.host.toLowerCase();
+    return h == 'eastmoney.com' || h.endsWith('.eastmoney.com');
+  }
+
+  /// 排队等待到可以发请求。非东财域名立即返回。
+  static Future<void> waitIfNeeded(Uri url) {
+    if (!_isEastmoney(url)) return Future.value();
+    final turn = _tail.then((_) async {
+      final last = _last;
+      if (last != null) {
+        final gap = DateTime.now().difference(last);
+        if (gap < minGap) await Future<void>.delayed(minGap - gap);
+      }
+      _last = DateTime.now();
+    });
+    // 无论这次成功失败，队列都要继续往下走。
+    _tail = turn.catchError((_) {});
+    return turn;
+  }
+
+  /// 测试用：重置闸门状态。
+  static void reset() {
+    _last = null;
+    _tail = Future.value();
+  }
 }

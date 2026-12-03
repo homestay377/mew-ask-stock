@@ -16,6 +16,7 @@ import 'ui/pages/sub_agents_page.dart';
 import 'ui/pages/virtual_display_page.dart';
 import 'ui/widgets/virtual_display_overlay.dart';
 import 'ui/pages/tools_pages.dart';
+import 'ui/pages/theme_tiers_page.dart';
 import 'ui/settings/providers_page.dart';
 import 'ui/settings/settings_page.dart';
 import 'ui/theme.dart';
@@ -73,6 +74,7 @@ class _MewHubAppState extends State<MewHubApp> with WidgetsBindingObserver {
     '/settings/backup': (_) => const BackupPage(),
     '/settings/stats': (_) => const StatsPage(),
     '/settings/about': (_) => const AboutPage(),
+    '/settings/theme-tiers': (_) => const ThemeTiersPage(),
     '/translator': (_) => const TranslatorPage(),
     '/imagegen': (_) => const ImageGenPage(),
     '/favorites': (_) => const FavoritesPage(),

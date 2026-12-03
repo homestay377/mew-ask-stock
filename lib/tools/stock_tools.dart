@@ -1132,22 +1132,28 @@ List<AppTool> buildStockTools({bool enabled = true}) {
     AppTool(
       name: 'scan_stocks',
       displayName: '批量扫描',
-      description:
-          '批量扫描多只股票的当前状态，只返回摘要（现价、涨跌、缠论结构、买卖点），'
-          '不返回 K 线明细——用来快速筛出值得深入看的那几只。\n'
-          '需要详细分析时，再对筛出来的股票单独调 analyze_chan。',
-      parameters: objectSchema(
-        {
-          'symbols': strProp('股票代码，多只用逗号分隔，如 300274,600519,000001，最多 20 只'),
-          'period': strProp('分析周期，默认 day（批量扫描统一用一个周期，不跟随面板）', enumValues: ['day', 'week', 'm60', 'm30', 'm15']),
-        },
-        required: ['symbols'],
-      ),
+      description: '''批量扫描多只股票，只返回摘要（现价、涨跌、缠论结构、最近买卖点、距失效价），
+不返回 K 线明细——用来快速筛出值得深入看的那几只。
+
+symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 = 扫指定的几只。
+用途是「我该看哪几只」而不是「我该买哪只」——筛出来的再单独调 analyze_chan 深入。''',
+      parameters: objectSchema({
+        'symbols': strProp('股票代码，多只用逗号分隔，如 300274,600519。留空则扫描自选股'),
+        'period': strProp('分析周期，默认 day', enumValues: ['day', 'week', 'm60', 'm30', 'm15']),
+      }),
       promptHint: '扫描结果是筛选用的，不要逐只罗列。挑出符合条件的那几只说明理由，其余一句话带过。',
       execute: (args) async {
         try {
-          final raw = '${args['symbols'] ?? ''}'.trim();
-          if (raw.isEmpty) return jsonEncode({'error': '缺少 symbols'});
+          var raw = '${args['symbols'] ?? ''}'.trim();
+          var fromWatchlist = false;
+          if (raw.isEmpty) {
+            // 留空 = 巡检自选股（原来是独立的 watchlist_patrol 工具）
+            final wl = WatchlistStore.instance;
+            await wl.load();
+            raw = [for (final it in wl.items) it.code].join(',');
+            fromWatchlist = true;
+            if (raw.isEmpty) return jsonEncode({'error': '自选股是空的，先在面板里加几只，或传 symbols'});
+          }
           final symbols = raw
               .split(RegExp(r'[,，\s]+'))
               .map((e) => e.trim())
@@ -1195,80 +1201,11 @@ List<AppTool> buildStockTools({bool enabled = true}) {
                 }),
           );
 
-          return jsonEncode({'period': StockAnalyzer.periodName(period), 'count': rows.length, 'results': rows});
-        } catch (e) {
-          return jsonEncode({'error': '$e'});
-        }
-      },
-    ),
-
-    AppTool(
-      name: 'watchlist_patrol',
-      displayName: '自选股巡检',
-      description: '''盘前/盘后扫一遍自选股，一只一行，只出**结构状态与失效条件**，不出买卖建议：
-现价与涨跌、走势类型与相对中枢位置、最近买卖点及价位、最近强势分型、
-均线排列、以及「今天有没有新的关键位长上影 / 均线反压」。
-
-用途是「我该看哪几只」而不是「我该买哪只」——筛出需要动手看的，其余一句话带过。
-不需要传代码，自动读自选股列表。''',
-      parameters: objectSchema({
-        'period': strProp('分析周期，默认 day', enumValues: ['day', 'week', 'm60', 'm30', 'm15']),
-        'limit': intProp('最多扫几只，默认 20，上限 40'),
-      }),
-      promptHint:
-          '这是巡检，不是推荐：\n'
-          '· 先给一张表：代码/名称、现价、涨跌、结构位置、最近买卖点、需要留意的那一条。\n'
-          '· 只对「结构刚出现变化」的几只多说两句（新买卖点、跌回中枢、长上影、均线反压）。\n'
-          '· 其余一句话带过，不要逐只复述数字。\n'
-          '· 没有把握的不要排「最值得买」这样的名次——排序不是巡检该做的事。',
-      execute: (args) async {
-        try {
-          final store = WatchlistStore.instance;
-          await store.load();
-          var codes = [for (final it in store.items) it.code];
-          if (codes.isEmpty) return jsonEncode({'error': '自选股是空的，先在面板里加几只'});
-          final period = '${args['period'] ?? 'day'}';
-          final cap = (args['limit'] is int ? args['limit'] as int : 20).clamp(1, 40).toInt();
-          if (codes.length > cap) codes = codes.take(cap).toList();
-          // 混进外汇/黄金会让整批报「取数失败」，先剔除
-          codes = codes.where((c) => RouteTable.plan(null, c).route != DataRoute.app).toList();
-          if (codes.isEmpty) return jsonEncode({'error': '自选股里没有 A 股标的'});
-
-          final az = await analyzer();
-          final rows = await mapLimit(codes, 4, (String sym) async {
-            try {
-              final r = await az.analyze(sym, period: period, count: 400, useCache: true);
-              final last = r.series.last;
-              final box = r.analysis.lastBox;
-              final rej = KeyLevelRejection.scan(r.series.bars, boxes: r.chan.boxes);
-              final maRej = MaRejectionScanner.scan(r.series.bars);
-              final ma = MaAnalyzer.analyze(r.series.bars);
-              final freshRej = rej.isNotEmpty && (r.series.bars.length - 1 - rej.last.idx) <= 3;
-              final freshMaRej = maRej.isNotEmpty && (r.series.bars.length - 1 - maRej.last.idx) <= 3;
-              return <String, dynamic>{
-                'symbol': r.series.symbol,
-                'name': r.series.name,
-                'close': r2(last.c),
-                'date': barDateOf(last.t) ?? last.t,
-                'structure': '${r.analysis.structureType} · ${r.analysis.position}',
-                if (box != null) 'box': '${fmtNum(box.zd)}~${fmtNum(box.zg)}',
-                if (r.analysis.points.isNotEmpty)
-                  'last_point':
-                      '${r.analysis.points.last.kind} ${fmtNum(r.analysis.points.last.price)}'
-                      '${r.analysis.points.last.confirmed ? '' : '（未确认）'}',
-                'ma_alignment': ma.alignment,
-                if (freshRej) 'alert': '关键位长上影 ${rej.last.date}（${rej.last.levels.join('、')}）',
-                if (freshMaRej) 'alert_ma': '均线反压 ${maRej.last.date}（MA${maRej.last.maPeriod} 下方）',
-              };
-            } catch (e) {
-              return <String, dynamic>{'symbol': sym, 'error': '取数失败'};
-            }
-          });
           return jsonEncode({
             'period': StockAnalyzer.periodName(period),
+            'source': fromWatchlist ? 'watchlist' : 'symbols',
             'count': rows.length,
-            'rows': rows,
-            'note': '巡检只列结构状态与失效条件，不给买卖建议；需要深入某只再调 analyze_chan',
+            'results': rows,
           });
         } catch (e) {
           return jsonEncode({'error': '$e'});

@@ -12,6 +12,8 @@ import 'state/app_state.dart';
 import 'state/settings_store.dart';
 import 'state/tts.dart';
 import 'stock/life_line.dart';
+import 'stock/theme_tier_store.dart';
+import 'stock/theme_tags.dart';
 import 'stock/stock_source.dart';
 import 'ui/stock/stock_chart_panel.dart';
 import 'ui/theme.dart';
@@ -30,6 +32,9 @@ Future<void> main() async {
   installStockPanelBridge();
 
   await AppPaths.init();
+
+  // 题材词库：读用户改过的版本；文件不存在或坏了就用内置预填词库。
+  ThemeTagger.use(await ThemeTierStore.load());
   // 启用 K 线磁盘缓存：冷启动先显示上次的图，再后台刷新。
   StockSource.diskRoot = AppPaths.support;
   // ★ 恢复上次看的标的必须放在 AppPaths.init() 之后：

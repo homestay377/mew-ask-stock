@@ -14,6 +14,7 @@ import 'dart:typed_data';
 
 import 'package:gbk_codec/gbk_codec.dart';
 
+import '../core/net.dart';
 import 'chanlun.dart';
 import 'clean_bars.dart';
 import 'source_health.dart';
@@ -309,6 +310,9 @@ class StockSource {
 
   Future<Uint8List> _bytes(String url, {String? referer}) async {
     try {
+      // 这一层用的是 dart:io HttpClient，绕开了 Net.sendRequest，
+      // 所以东财请求要在这里单独过一次同一个全局闸门。腾讯/新浪不受影响。
+      await EastmoneyGate.waitIfNeeded(Uri.parse(url));
       final resp = await _client
           .getUrl(Uri.parse(url))
           .then((req) {

@@ -42,6 +42,21 @@ class ThemeHit {
 class ThemeTagger {
   ThemeTagger._();
 
+  /// 当前生效的词库。启动时由 [ThemeTierStore.load] 注入；
+  /// 没注入时就是内置预填词库，行为与改造前完全一致。
+  static List<ThemeTier> _active = tiers;
+
+  /// 注入用户词库（从 support/stock/theme_tiers.json 读出来的）。
+  static void use(List<ThemeTier> custom) {
+    if (custom.isNotEmpty) _active = custom;
+  }
+
+  /// 恢复内置预填词库。
+  static void reset() => _active = tiers;
+
+  /// 当前生效档位。设置页也用它来显示。
+  static List<ThemeTier> get active => _active;
+
   /// 预填词库。用户可以随时改——这是起点不是定稿。
   static const tiers = <ThemeTier>[
     ThemeTier(1, '改变世界', [
@@ -143,7 +158,7 @@ class ThemeTagger {
   static ThemeHit tag(String text) {
     if (text.isEmpty) return const ThemeHit(tier: 0, matched: '未分类', keyword: null);
     ThemeHit? best;
-    for (final t in tiers) {
+    for (final t in _active) {
       for (final k in t.keywords) {
         if (text.contains(k)) {
           if (best == null || t.level < best.tier) {
