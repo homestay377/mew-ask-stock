@@ -11,6 +11,7 @@ import 'data/database.dart';
 import 'state/app_state.dart';
 import 'state/settings_store.dart';
 import 'state/tts.dart';
+import 'stock/life_line.dart';
 import 'stock/stock_source.dart';
 import 'ui/stock/stock_chart_panel.dart';
 import 'ui/theme.dart';
@@ -41,6 +42,22 @@ Future<void> main() async {
   await db.recordAppLaunch();
   final app = AppState(store: store, db: db);
   await app.init();
+
+  // 主线生命线：打开 App 时检查最近一个已收盘交易日有没有归档。
+  //
+  // 刻意不 await：这是一次要串行打十几个接口的后台任务，
+  // 让启动卡在这里是不可接受的。也刻意不引入 workmanager——
+  // 代价是「那天没打开 App 就没有那天的记录」，这是明确接受的取舍。
+  // 延迟 8 秒再跑，把启动和首屏的带宽先让出去。
+  unawaited(
+    Future<void>.delayed(const Duration(seconds: 8), () async {
+      try {
+        await LifeLine.ensureRecent();
+      } catch (_) {
+        // 归档失败不影响任何功能：最多是明天少一行可比较的历史。
+      }
+    }),
+  );
 
   runApp(
     MultiProvider(

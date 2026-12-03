@@ -25,6 +25,7 @@ import '../stock/news_signal.dart';
 import '../stock/layers_matrix.dart';
 import '../stock/signal_review.dart';
 import '../stock/watchlist_store.dart';
+import '../stock/life_line.dart';
 import '../stock/chan_cache.dart';
 import '../stock/stock_bridge.dart';
 import '../stock/shape_store.dart';
@@ -399,6 +400,10 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '\n'
           '注意：\n'
           '· 工具返回的 reference_score / reference_established / stage 只是**程序的机械参考**，你可以不采信，但如果你不同意它，要说出你依据的原始数字。\n'
+          '· `summary` 里可能有「主线生命线」一块：那是**逐日归档的真实序列**，'
+          '形如「在榜第 4 天 · 连续 3 日放量 · 涨停 2→5→9→12 · 中军 +7.2%→+4.1%」。\n'
+          '  这块是回答「走到第几天、还能不能上」的唯一依据——有它就引用，没有就明说'
+          '「历史还没积累够」，**绝不允许靠猜来编造天数、编造涨停家数的变化**。\n'
           '· `reference_score` 不要写进回答——它不可复算，引用了用户无法核对。\n'
           '· 引用数字必须准确，工具给多少说多少。\n'
           '· 数据不支持判断就直说「数据不足」，不要硬给主线。\n'
@@ -407,7 +412,14 @@ List<AppTool> buildStockTools({bool enabled = true}) {
         try {
           final top = (args['top'] is int ? args['top'] as int : 8).clamp(3, 15).toInt();
           final r = await MainlineScanner.scan(topSectors: top);
-          return jsonEncode({'summary': renderMainline(r), 'detail': r.toJson()});
+          // 生命线：逐日归档的事实序列。没有历史就整块不出（缺失即沉默）。
+          final life = await LifeLine.recent(n: 20);
+          final lifeText = LifeLine.render(life);
+          return jsonEncode({
+            'summary': [renderMainline(r), if (lifeText.isNotEmpty) lifeText].join('\n\n'),
+            'detail': r.toJson(),
+            if (life.isNotEmpty) 'lifeline': [for (final x in life) x.toJson()],
+          });
         } catch (e) {
           return jsonEncode({'error': '$e'});
         }
