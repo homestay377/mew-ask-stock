@@ -1238,7 +1238,8 @@ List<AppTool> buildStockTools({bool enabled = true}) {
                 'structure': '${r.analysis.structureType} · ${r.analysis.position}',
                 if (box != null) 'box': '${fmtNum(box.zd)}~${fmtNum(box.zg)}',
                 if (r.analysis.points.isNotEmpty)
-                  'last_point': '${r.analysis.points.last.kind} ${fmtNum(r.analysis.points.last.price)}'
+                  'last_point':
+                      '${r.analysis.points.last.kind} ${fmtNum(r.analysis.points.last.price)}'
                       '${r.analysis.points.last.confirmed ? '' : '（未确认）'}',
                 'ma_alignment': ma.alignment,
                 if (freshRej) 'alert': '关键位长上影 ${rej.last.date}（${rej.last.levels.join('、')}）',
@@ -1709,8 +1710,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
                     if (asStr(n['title']).isNotEmpty) (title: asStr(n['title']), date: _dateOf(asStr(n['time']))),
                 ];
                 final reactions = [
-                  for (final n in allNews)
-                    NewsSignalAnalyzer.react(title: n.title, msgDate: n.date, bars: dayBars!),
+                  for (final n in allNews) NewsSignalAnalyzer.react(title: n.title, msgDate: n.date, bars: dayBars!),
                 ];
                 final ferm = NewsSignalAnalyzer.judge(reactions);
                 final triage = NewsTriage.from(reactions).withFermentation(ferm);

@@ -499,9 +499,7 @@ class BuyPlanner {
         return '收盘跌破 ${_p(p.price)} 则底背驰失效';
       case '二买':
         final ref = p.refPoint;
-        return ref == null
-            ? '收盘跌破 ${_p(p.price)} 则二买失效'
-            : '收盘跌破一买低点 ${_p(ref.price)} 则二买不成立';
+        return ref == null ? '收盘跌破 ${_p(p.price)} 则二买失效' : '收盘跌破一买低点 ${_p(ref.price)} 则二买不成立';
       case '三买':
         return '收盘跌回 ZG=${_p(p.box.zg)} 以下则三买失效';
       default:

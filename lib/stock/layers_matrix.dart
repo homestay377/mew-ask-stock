@@ -36,12 +36,7 @@ class LayerFacts {
 
   bool get isEmpty => facts.isEmpty;
 
-  Map<String, dynamic> toJson() => {
-    'layer': key,
-    'label': label,
-    'facts': facts,
-    if (asOf != null) 'as_of': asOf,
-  };
+  Map<String, dynamic> toJson() => {'layer': key, 'label': label, 'facts': facts, if (asOf != null) 'as_of': asOf};
 }
 
 /// 消息面三栏：按「钱投票」的客观结果分流，不靠模型猜利好利空。
@@ -88,9 +83,7 @@ class NewsTriage {
     final pend = <String>[];
     for (final r in reactions) {
       if (r.tier <= 0) continue;
-      final day = r.nextDayPct == null
-          ? '无数据'
-          : '${r.nextDayPct! >= 0 ? '+' : ''}${r.nextDayPct!.toStringAsFixed(1)}%';
+      final day = r.nextDayPct == null ? '无数据' : '${r.nextDayPct! >= 0 ? '+' : ''}${r.nextDayPct!.toStringAsFixed(1)}%';
       final vol = r.volumeRatio == null ? '' : '，量比 ${r.volumeRatio!.toStringAsFixed(1)}';
       final line = '${r.date} ${r.title}（次日 $day$vol）';
       final voted = r.votedBull;
@@ -103,31 +96,18 @@ class NewsTriage {
         if (pend.length < limit) pend.add(line);
       }
     }
-    return NewsTriage(
-      support: sup,
-      against: ag,
-      pending: pend,
-      verdict: '证据不足',
-      direction: null,
-    );
+    return NewsTriage(support: sup, against: ag, pending: pend, verdict: '证据不足', direction: null);
   }
 
-  NewsTriage withFermentation(FermentationResult f) => NewsTriage(
-    support: support,
-    against: against,
-    pending: pending,
-    verdict: f.verdict,
-    direction: f.direction,
-  );
+  NewsTriage withFermentation(FermentationResult f) =>
+      NewsTriage(support: support, against: against, pending: pending, verdict: f.verdict, direction: f.direction);
 
   /// 渲染成给模型读的块。三栏永远按「支持 → 反对 → 待验」顺序出现，
   /// 缺的那栏直接不出现（缺失即沉默）。
   String render() {
     final b = StringBuffer();
     b.writeln('【消息面 · 三栏】');
-    b.writeln(
-      '发酵：$verdict${direction == null ? '' : '（方向 $direction）'}',
-    );
+    b.writeln('发酵：$verdict${direction == null ? '' : '（方向 $direction）'}');
     if (support.isNotEmpty) {
       b.writeln('支持（资金已投票认作利好）：');
       for (final e in support) {
@@ -184,7 +164,5 @@ class SixLayerMatrix {
     return b.toString().trimRight();
   }
 
-  static List<Map<String, dynamic>> toJson(List<LayerFacts> layers) => [
-    for (final l in ordered(layers)) l.toJson(),
-  ];
+  static List<Map<String, dynamic>> toJson(List<LayerFacts> layers) => [for (final l in ordered(layers)) l.toJson()];
 }

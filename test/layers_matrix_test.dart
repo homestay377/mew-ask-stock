@@ -58,15 +58,11 @@ void main() {
 
     test('渲染时缺的栏不出现，不写「暂无」', () {
       final t = NewsTriage.from([r('只有多头', voted: true, day: 3.0)]);
-      final text = t.withFermentation(
-        FermentationResult(
-          direction: null,
-          bars: 1,
-          tierBreakdown: const {},
-          verdict: '一次性事件',
-          evidence: const [],
-        ),
-      ).render();
+      final text = t
+          .withFermentation(
+            FermentationResult(direction: null, bars: 1, tierBreakdown: const {}, verdict: '一次性事件', evidence: const []),
+          )
+          .render();
       expect(text, contains('支持'));
       expect(text, isNot(contains('反对')));
       expect(text, isNot(contains('暂无')));
