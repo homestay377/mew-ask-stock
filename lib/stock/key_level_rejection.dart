@@ -171,3 +171,148 @@ String renderKeyRejection(List<KeyRejection> list) {
   b.writeln('  说明：关键位长上影是下跌前兆的概率提示，不是断言；要结合结构与量能判断。');
   return b.toString().trimRight();
 }
+
+/// 均线反压：一段上涨之后 MA5/MA10 拐头向下，价格反抽打到均线过不去。
+///
+/// ## 用户口径
+///
+/// 「一段上涨之后均线开始向下，然后出现一个反抽上影线，且上影线打到均线时
+///   过不去，出现了被反压的状态。一般是 5 日和 10 日。」
+///
+/// 与 KeyLevelRejection 的区别：
+///  - 那个是「碰到压力位」，可以是上涨途中
+///  - 这个是「下跌趋势里的反抽失败」，更凶，因为它是趋势转折后的确认
+///
+/// ## 四条判据（全部满足）
+///  1. 均线本身向下：MA5 或 MA10 的 5 根斜率 < 0
+///  2. 价格在均线下方：收盘 < 该均线
+///  3. 上影线打到均线：均线值落在「实体顶 ~ 最高价」区间内（含容差）
+///  4. 收盘仍在该均线下方 —— 冲了、没过去、被压回来
+class MaRejection {
+  MaRejection({
+    required this.idx,
+    required this.date,
+    required this.high,
+    required this.close,
+    required this.maPeriod,
+    required this.maValue,
+    required this.maSlopePct,
+    required this.gapPct,
+  });
+
+  final int idx;
+  final String date;
+  final double high;
+  final double close;
+
+  /// 被反压的是哪条均线（5 或 10）。
+  final int maPeriod;
+  final double maValue;
+
+  /// 该均线 5 根斜率（%，负值 = 向下）。
+  final double maSlopePct;
+
+  /// 收盘价距该均线的百分比（负值 = 在均线下方）。
+  final double gapPct;
+
+  Map<String, dynamic> toJson() => {
+    'idx': idx,
+    'date': date,
+    'high': double.parse(high.toStringAsFixed(2)),
+    'close': double.parse(close.toStringAsFixed(2)),
+    'ma': maPeriod,
+    'ma_value': double.parse(maValue.toStringAsFixed(2)),
+    'ma_slope_5bar_pct': double.parse(maSlopePct.toStringAsFixed(2)),
+    'close_vs_ma_pct': double.parse(gapPct.toStringAsFixed(2)),
+    'note': '均线反压 = 下跌趋势里反抽失败，是下跌前兆的概率提示，不是断言',
+  };
+}
+
+class MaRejectionScanner {
+  MaRejectionScanner._();
+
+  /// 只看最近多少根。
+  static const lookback = 10;
+
+  /// 上影至少占振幅多少，才算「有上影」。
+  static const minShadowRatio = 0.3;
+
+  /// 均线值必须落在上影带的这个容差内（按振幅比例）。
+  static const levelTolerance = 0.3;
+
+  static List<MaRejection> scan(List<Bar> bars) {
+    if (bars.length < 30) return const [];
+
+    double? maAt(int period, int endExclusive) {
+      if (endExclusive < period) return null;
+      var sum = 0.0;
+      for (var i = endExclusive - period; i < endExclusive; i++) {
+        sum += bars[i].c;
+      }
+      return sum / period;
+    }
+
+    final n = bars.length;
+    final from = n - lookback < 12 ? 12 : n - lookback;
+    final out = <MaRejection>[];
+
+    for (var i = from; i < n; i++) {
+      final b = bars[i];
+      final range = b.h - b.l;
+      if (range <= 0) continue;
+
+      final bodyTop = b.o > b.c ? b.o : b.c;
+      final upper = b.h - bodyTop;
+      if (upper <= 0) continue;
+      if (upper / range < minShadowRatio) continue;
+
+      for (final period in const [5, 10]) {
+        final now = maAt(period, i + 1);
+        final prev5 = maAt(period, i - 4);
+        if (now == null || prev5 == null || prev5 == 0) continue;
+
+        // 1) 均线向下
+        final slope = (now - prev5) / prev5 * 100;
+        if (slope >= 0) continue;
+
+        // 2) 收盘在均线下方
+        if (b.c >= now) continue;
+
+        // 3) 上影打到均线（均线值落在实体顶~最高价之间，含容差）
+        final tol = range * levelTolerance;
+        if (now < bodyTop - tol || now > b.h + tol) continue;
+
+        out.add(
+          MaRejection(
+            idx: i,
+            date: b.t,
+            high: b.h,
+            close: b.c,
+            maPeriod: period,
+            maValue: now,
+            maSlopePct: slope,
+            gapPct: (b.c - now) / now * 100,
+          ),
+        );
+        break; // 同一根只记一次（MA5 优先）
+      }
+    }
+    return out;
+  }
+}
+
+/// 渲染均线反压。没有信号返回空串。
+String renderMaRejection(List<MaRejection> list) {
+  if (list.isEmpty) return '';
+  final b = StringBuffer();
+  b.writeln('【均线反压】');
+  for (final r in list) {
+    b.writeln(
+      '  ${r.date} 冲高 ${r.high.toStringAsFixed(2)} 收 ${r.close.toStringAsFixed(2)}'
+      ' · MA${r.maPeriod} ${r.maValue.toStringAsFixed(2)} 已向下 ${r.maSlopePct.toStringAsFixed(1)}%'
+      ' · 收盘在其下方 ${r.gapPct.abs().toStringAsFixed(1)}%',
+    );
+  }
+  b.writeln('  说明：上涨后均线拐头向下、反抽打均线不过，是下跌前兆的概率提示，不是断言。');
+  return b.toString().trimRight();
+}

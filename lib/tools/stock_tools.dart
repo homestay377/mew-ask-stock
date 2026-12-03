@@ -715,6 +715,8 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '  · 引用机会时带上 `position`（结构位置，如「中枢上方的三买」），让用户知道买点在结构上的方位。\n'
           '  · `key_rejection` 是「关键位长上影」：上影线打在某条关键均线/中枢上沿/前高上。'
           '这是下跌前兆的概率提示，不是断言——要说清打在哪个位、上影多长，不要说成「一定会跌」。\n'
+          '  · `ma_rejection` 是「均线反压」：上涨后 MA5/MA10 已拐头向下，价格反抽打到均线过不去、收在均线下方。'
+          '这比单纯碰压力位更凶（趋势转折后的反抽失败），但同样只是概率提示。\n'
           '6) `candles` / `patterns` / `weak_to_strong`：证据层。引用时带具体名字与依据，'
           '不要只说「出现了看涨形态」。`weak_to_strong.ok=false` 时把 `gate_failed` 说出来。\n'
           '7) `emotion`（在 buy_plan 里）：情绪周期阶段与仓位建议。'
@@ -744,13 +746,21 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final maText = renderMa(ma);
           final rej = KeyLevelRejection.scan(r.series.bars, boxes: r.chan.boxes);
           final rejText = renderKeyRejection(rej);
-          final blocks = <String>[r.summary, if (maText.isNotEmpty) maText, if (rejText.isNotEmpty) rejText];
+          final maRej = MaRejectionScanner.scan(r.series.bars);
+          final maRejText = renderMaRejection(maRej);
+          final blocks = <String>[
+            r.summary,
+            if (maText.isNotEmpty) maText,
+            if (rejText.isNotEmpty) rejText,
+            if (maRejText.isNotEmpty) maRejText,
+          ];
           final payload = <String, dynamic>{
             'summary': blocks.join('\n\n'),
             'detail': {
               ...r.toJson(),
               'ma': ma.toJson(),
               'key_rejection': [for (final x in rej) x.toJson()],
+              'ma_rejection': [for (final x in maRej) x.toJson()],
             },
           };
 
@@ -1426,6 +1436,10 @@ List<AppTool> buildStockTools({bool enabled = true}) {
             final rt = renderKeyRejection(rej);
             if (rt.isNotEmpty) out['key_rejection_text'] = rt;
             out['key_rejection'] = [for (final x in rej) x.toJson()];
+            final maRej = MaRejectionScanner.scan(r.series.bars);
+            final mrt = renderMaRejection(maRej);
+            if (mrt.isNotEmpty) out['ma_rejection_text'] = mrt;
+            out['ma_rejection'] = [for (final x in maRej) x.toJson()];
           } catch (e) {
             errors['chan'] = '$e';
           }
