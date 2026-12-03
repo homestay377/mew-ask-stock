@@ -81,7 +81,7 @@ class _ThemeTiersPageState extends State<ThemeTiersPage> {
       _tiers[idx] = ThemeTier(
         t.level,
         t.label,
-        [for (final k in t.keywords) if (k != word)],
+        t.keywords.where((k) => k != word).toList(),
       );
       _dirty = true;
     });
