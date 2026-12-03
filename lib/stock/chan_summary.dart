@@ -152,7 +152,7 @@ String renderChanSummary(
   // ---------- 弱转强（介入时机证据）----------
   if (weakToStrong != null) {
     final w = weakToStrong;
-    b.writeln('弱转强：${w.ok ? w.grade : '不成立'}（${w.score} 分）· ${w.position}');
+    b.writeln('弱转强：${w.ok ? w.grade : '不成立'} · ${w.position}');
     if (w.ok) {
       b.writeln('  必要条件：${w.gatePassed.join('；')}');
       b.writeln('  触发 ${fmtNum(w.entry)} 止损 ${fmtNum(w.stop)} 目标 ${fmtNum(w.target)}');
@@ -165,14 +165,19 @@ String renderChanSummary(
   }
 
   // ---------- 买入机会（最终结论）----------
+  //
+  // 2026-12-03：不再输出「xx 分」。分数不可复算，放在最显眼处会让用户拿它当依据，
+  // 又无法核对。取而代之的是**级别 + 失效条件**：止损位离开级别没有意义，
+  // 所以每条机会必须写清「失效的是哪一级别的什么结构」。
   if (plan != null) {
     b.writeln('买入机会：${plan.summary}');
     for (final o in plan.opportunities) {
       b.writeln(
-        '  【${o.grade.label}】${o.title}（${o.score} 分 · ${o.position}）'
-        ' 触发 ${fmtNum(o.trigger)} 止损 ${fmtNum(o.stop)} 目标 ${fmtNum(o.target)}'
+        '  【${o.grade.label}】${o.title}（${o.position} · 级别 ${o.level}）'
+        ' 触发 ${fmtNum(o.trigger)} 失效 ${fmtNum(o.stop)} 目标 ${fmtNum(o.target)}'
         '${o.chase ? ' ⚠已高于触发价，追高' : ''}',
       );
+      b.writeln('    失效条件：${o.invalidation}');
       for (final e in o.evidence) {
         b.writeln('    · $e');
       }

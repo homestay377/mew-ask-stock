@@ -76,7 +76,6 @@ class WeakToStrong {
   Map<String, dynamic> toJson() => {
     'ok': ok,
     'grade': grade,
-    'score': score,
     'date': date,
     'gate_passed': gatePassed,
     'gate_failed': gateFailed,

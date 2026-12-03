@@ -54,6 +54,40 @@ void main() {
     expect(o.grade, anyOf(BuyGrade.buy, BuyGrade.watch, BuyGrade.confirm));
     expect(o.evidence, isNotEmpty);
     expect(o.risk, isNotEmpty);
+    // 2026-12-03：止损必须带级别
+    expect(o.level, isNotEmpty);
+    expect(o.invalidation, isNotEmpty);
+    expect(o.invalidation, contains('ZG'));
+  });
+
+  test('止损带级别：三买失效条件说的是 ZG，级别来自中枢', () {
+    final b = box(zg: 10, zd: 9);
+    final p = TradePoint(idx: 30, kind: '三买', price: 10.4, box: b);
+    final o = BuyPlanner.plan(
+      bars: bars(10.6),
+      analysis: analysisWith(p),
+      fractals: const [],
+      patterns: const [],
+      candles: const [],
+    ).opportunities.first;
+    expect(o.invalidation, contains('10.00'));
+    expect(o.level, contains('中枢'));
+  });
+
+  test('JSON 里不再出现 score（不可复算的数字不进输出）', () {
+    final b = box(zg: 10, zd: 9);
+    final p = TradePoint(idx: 30, kind: '三买', price: 10.4, box: b);
+    final j = BuyPlanner.plan(
+      bars: bars(10.6),
+      analysis: analysisWith(p),
+      fractals: const [],
+      patterns: const [],
+      candles: const [],
+    ).toJson();
+    final first = (j['opportunities'] as List).first as Map<String, dynamic>;
+    expect(first.containsKey('score'), isFalse);
+    expect(first['level'], isNotNull);
+    expect(first['invalidation'], isNotNull);
   });
 
   test('追高识别：现价高于触发价 3% 以上标 chase', () {

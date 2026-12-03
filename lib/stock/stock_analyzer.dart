@@ -64,15 +64,20 @@ class StockAnalysis {
     'name': series.name,
     'period': series.period,
     'bars': series.length,
-    // 数据来历：只给「源 + 复权 + 可信度」三样。
+    // 数据来历：只给「源 + 复权 + 数据截至日」三样。
     //
-    // 不再输出 quality 的逐项计数（重复几根、跳空几处、OHLC 不自洽几根）：
-    // 这些数字模型读到后一定会转述成「数据有问题，结论打折」，
-    // 而脏数据在取数层已经净化掉了。用户要的是结论，不是质检报告。
+    // 2026-12-03：不再输出 confidence（高/中/低）。可信度是模型自己给自己打的分，
+    // 不可复算，却占着报告最显眼的位置。取而代之的是**可核对的引用**：
+    // 哪个接口、哪一天、哪根 K 线。同一只股票，把 as_of 报出来，
+    // 用户自己就能判断这条结论新不新。
+    //
+    // 也不输出 quality 的逐项计数（重复几根、跳空几处）：脏数据在取数层已净化，
+    // 这些数字只会被转述成「数据有问题，结论打折」。
     'data': {
       'source': series.source,
       'adjust': series.adjust,
-      'confidence': StockAnalyzer._confidenceOf(series, series.quality),
+      'as_of': series.bars.isEmpty ? null : (barDateOf(series.bars.last.t) ?? series.bars.last.t),
+      'last_bar_closed': series.clock.closed,
     },
     'last': {
       'date': series.last.t,
@@ -252,56 +257,6 @@ class StockAnalyzer {
       weakToStrong: w2s,
       plan: plan,
     );
-  }
-
-  /// 可信度评级。规则保守：宁可说「中」，不要说「高」。
-  static String _confidenceOf(KlineSeries s, KlineQuality q) {
-    // ★ 空数据要返回「未知」，不是「低」。
-    //
-    //   旧逻辑走到最后 clamp 会给出「低」，模型看到「低」会理解成
-    //   「这股票数据很差」，而实际情况是「没取到，不知道」。
-    //   这两件事对用户的意义完全不同。
-    if (s.bars.isEmpty) return '未知';
-
-    var score = 1.0;
-    if (s.isFallback) score -= 0.2;
-    if (q.badOhlc > 0) score -= 0.25;
-    if (q.duplicateDates > 0) score -= 0.1;
-    if (q.outOfOrder > 0) score -= 0.1;
-    if (q.gaps > 0) score -= 0.05;
-    if (s.bars.length < 400) score -= 0.1;
-    if (s.bars.length < 100) score -= 0.2;
-
-    final lastT = parseBarTime(s.bars.last.t);
-    if (lastT != null) {
-      final stale = DateTime.now().difference(lastT).inDays;
-      if (stale >= 365) {
-        score -= 0.7;
-      } else if (stale >= 90) {
-        score -= 0.5;
-      } else if (stale >= 30) {
-        score -= 0.3;
-      } else if (stale >= 7) {
-        score -= 0.1;
-      }
-    }
-
-    final age = s.cacheAge;
-    if (age != null) {
-      if (age.inMinutes > 1440) {
-        score -= 0.25;
-      } else if (age.inMinutes > 60) {
-        score -= 0.15;
-      }
-    }
-
-    score = score.clamp(0.0, 1.0);
-    if (score >= 0.85) return '高';
-    if (score >= 0.6) return '中';
-    if (score >= 0.25) return '低';
-    // 扣到 0.25 以下基本都是「数据严重不足」而不是「标的有问题」，
-    // 这种情况说「未知」比说「低」更准确。
-    return '未知';
   }
 
   /// 取第 [i] 根 K 线的日期；越界返回「?」。

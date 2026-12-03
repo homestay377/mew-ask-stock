@@ -17,6 +17,14 @@
 ///  - 每条机会必须有 `trigger`（触发价）、`stop`（失效价）、`target`（第一目标）
 ///  - 没有 stop 的机会不输出——没有止损位的「机会」是害人的
 ///  - 现价已经在 trigger 之上超过 3% 的，标 `chase=true`（追高提醒）
+///
+/// ## 2026-12-03 起的两条输出纪律
+///
+///  - **分数不进正文**：`score` 只用于同一标的内部排序，不再出现在任何渲染文本里。
+///    用户验收红线是「AI 说的话和图上数据对不上」，一个不可复算的数字放在报告最显眼处
+///    就是负资产。JSON 里也不再输出 `score`。
+///  - **止损必须带级别**：缠论里离开级别的止损位没有意义。每条机会都带 `invalidation`
+///    （跌破什么价、失效什么结构）和 `level`（该结构属于哪一级别）。
 library;
 
 import 'candle_patterns.dart';
@@ -48,12 +56,14 @@ class BuyOpportunity {
     required this.evidence,
     required this.risk,
     required this.position,
+    required this.level,
+    required this.invalidation,
     this.chase = false,
   });
 
   final BuyGrade grade;
 
-  /// 共振分（0-100）。只用于同一标的内部排序。
+  /// 共振分（0-100）。只用于同一标的内部排序，不出现在任何渲染文本与 JSON 里。
   final int score;
 
   /// 一句话标题，例如「三买 + 强势底分型 + 双底突破」。
@@ -80,16 +90,25 @@ class BuyOpportunity {
   /// 结构位置：这个买点在缠论结构上的方位（如「中枢上方的三买」）。
   final String position;
 
+  /// 该机会所依据的结构级别（如「本级别」「线段级别」「形态」「笔级别」）。
+  ///
+  /// 止损位离开级别没有意义：跌破 12.34 是作废日线笔还是 60 分笔，差别很大。
+  final String level;
+
+  /// 失效条件原文：跌破哪个价、失效什么结构。直接给，不让模型自己推。
+  final String invalidation;
+
   Map<String, dynamic> toJson() => {
     'grade': grade.name,
     'grade_label': grade.label,
-    'score': score,
     'title': title,
     'trigger': _r(trigger),
     'stop': _r(stop),
     'target': _r(target),
     'rr': _rr(),
     'position': position,
+    'level': level,
+    'invalidation': invalidation,
     'chase': chase,
     'evidence': evidence,
     'risk': risk,
@@ -265,7 +284,7 @@ class BuyPlanner {
     // 弱转强配合
     if (w2s != null && w2s.ok) {
       score += w2s.grade == '强' ? 12 : 6;
-      ev.add('弱转强 ${w2s.grade}（${w2s.score} 分）：${w2s.evidence.take(2).join('；')}');
+      ev.add('弱转强 ${w2s.grade}：${w2s.evidence.take(2).join('；')}');
       tags.add('弱转强');
     }
 
@@ -298,6 +317,9 @@ class BuyPlanner {
 
     score = score.clamp(0, 100);
     final position = _chanPosition(p, box);
+    // 级别：优先用判定所依据中枢的级别，拿不到才退回「本级别」
+    final level = box == null ? '本级别' : '${box.level.label}中枢';
+    final invalidation = _chanInvalidation(p);
     final grade = score >= 65
         ? BuyGrade.buy
         : score >= 45
@@ -314,6 +336,8 @@ class BuyPlanner {
       evidence: ev,
       risk: _risk(p, price, stop),
       position: position,
+      level: level,
+      invalidation: invalidation,
       chase: price > trigger * (1 + chaseTol),
     );
   }
@@ -350,7 +374,7 @@ class BuyPlanner {
 
     if (w2s != null && w2s.ok) {
       score += w2s.grade == '强' ? 12 : 6;
-      ev.add('弱转强 ${w2s.grade}（${w2s.score} 分）');
+      ev.add('弱转强 ${w2s.grade}');
       tags.add('弱转强');
     }
 
@@ -375,6 +399,8 @@ class BuyPlanner {
           ? '尚未突破颈线 ${_p(trigger)}，突破前不动手；跌破 ${_p(stop)} 形态作废'
           : '已突破但需回抽不破 ${_p(trigger)} 才算站稳，跌破 ${_p(stop)} 形态作废',
       position: '形态突破',
+      level: '形态（不依赖缠论级别）',
+      invalidation: '收盘跌破形态低点 ${_p(stop)} 则形态作废',
       chase: price > trigger * (1 + chaseTol),
     );
   }
@@ -382,7 +408,7 @@ class BuyPlanner {
   // ------------------------------------------------------------ 弱转强
 
   static BuyOpportunity? _fromW2s(WeakToStrong w2s, double price, List<CandlePattern> candles) {
-    final ev = <String>['弱转强 ${w2s.grade}（${w2s.score} 分）', ...w2s.evidence, '必要条件：${w2s.gatePassed.join('；')}'];
+    final ev = <String>['弱转强 ${w2s.grade}', ...w2s.evidence, '必要条件：${w2s.gatePassed.join('；')}'];
     var score = w2s.score;
     final cd = _lastOrNull(candles.where((x) => x.bias == CandleBias.bull));
     if (cd != null) {
@@ -407,6 +433,8 @@ class BuyPlanner {
       evidence: ev,
       risk: '弱转强是短线信号，次日不涨或跌破 ${_p(w2s.stop)} 立刻走，不扛',
       position: w2s.position,
+      level: '短线（弱转强，非缠论级别）',
+      invalidation: '跌破 ${_p(w2s.stop)} 则弱转强失效',
       chase: price > w2s.entry * (1 + chaseTol),
     );
   }
@@ -442,6 +470,8 @@ class BuyPlanner {
       evidence: ev,
       risk: '分型是最小级别信号，跌破 ${_p(f.low)} 即失效；没有后续笔确认时只做小仓试错',
       position: '分型介入',
+      level: '笔级别（分型）',
+      invalidation: '跌破分型低点 ${_p(f.low)} 则分型失效',
       chase: price > f.rightClose * (1 + chaseTol),
     );
   }
@@ -457,6 +487,26 @@ class BuyPlanner {
         ? '中枢下方'
         : '中枢内';
     return '$pos的${p.kind}';
+  }
+
+  /// 缠论买点的失效条件：说清跌破哪个价、失效的是哪一类结构。
+  ///
+  /// 与 `chan_summary._invalidation` 同口径，但这里要带上「级别归属」的措辞，
+  /// 因为买入机会清单是会被单独引用的，不能只说一个数字。
+  static String _chanInvalidation(TradePoint p) {
+    switch (p.kind) {
+      case '一买':
+        return '收盘跌破 ${_p(p.price)} 则底背驰失效';
+      case '二买':
+        final ref = p.refPoint;
+        return ref == null
+            ? '收盘跌破 ${_p(p.price)} 则二买失效'
+            : '收盘跌破一买低点 ${_p(ref.price)} 则二买不成立';
+      case '三买':
+        return '收盘跌回 ZG=${_p(p.box.zg)} 以下则三买失效';
+      default:
+        return '收盘跌破 ${_p(p.price)} 则结构失效';
+    }
   }
 
   static String _risk(TradePoint p, double price, double stop) {
@@ -485,7 +535,8 @@ class BuyPlanner {
       BuyGrade.watch => '可小仓试错',
       BuyGrade.confirm => '只观察，等触发',
     };
-    return '$action：${top.title}（${top.score} 分，${top.position}），触发 ${_p(top.trigger)}，止损 ${_p(top.stop)}，目标 ${_p(top.target)}';
+    return '$action：${top.title}（${top.position}），'
+        '触发 ${_p(top.trigger)}，失效 ${_p(top.stop)}（${top.level}），目标 ${_p(top.target)}';
   }
 
   static String _p(double v) => v.toStringAsFixed(2);

@@ -286,6 +286,13 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '\n'
           '· `news_signal.fermentation.verdict`：`在发酵` = 同方向多条语料跨多日且资金认；\n'
           '  `一次性事件` = 只有一条，涨完就完；`证据不足` = 别下结论。\n'
+          '\n'
+          '★ 回答必须分成三栏，缺的那栏直接不出现，不要写「暂无」：\n'
+          '  · 支持（资金已投票认作利好）：引用 `news_signal.reactions` 里 `voted_bull=true` 的\n'
+          '  · 反对（消息出了但资金不认）：引用 `voted_bull=false` 的——这一栏最容易被漏掉，\n'
+          '    但用户明确要「哪些消息支持上涨、哪些支持下跌」。公告看起来越正面而\n'
+          '    `voted_bull=false`，越要单独点出来，那是最有信息量的一条。\n'
+          '  · 待验（消息之后还没有交易日）：`voted_bull` 为空的那批，不能算利好也不能算利空。\n'
           '· 档位 1~4 是按「改变世界 > 改变国家 > 改变行业 > 改变个股」分的，\n'
           '  1 档语料比 10 条 4 档公告更重要。`未分类` 是词库没覆盖，不要强行归类。\n'
           '· 研报看时间要新；目标价是机构观点不是承诺。\n'
@@ -388,7 +395,8 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '· 中军是否还在涨（中军掉队往往是退潮先行信号）\n'
           '\n'
           '注意：\n'
-          '· 工具返回的 score / established / stage 只是**程序的机械参考**，你可以不采信，但如果你不同意它，要说出你依据的原始数字。\n'
+          '· 工具返回的 reference_score / reference_established / stage 只是**程序的机械参考**，你可以不采信，但如果你不同意它，要说出你依据的原始数字。\n'
+          '· `reference_score` 不要写进回答——它不可复算，引用了用户无法核对。\n'
           '· 引用数字必须准确，工具给多少说多少。\n'
           '· 数据不支持判断就直说「数据不足」，不要硬给主线。\n'
           '· match_mode=industry 表示板块成分股接口不可用、按行业口径降级匹配，要如实说明。',
@@ -707,9 +715,12 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '\n'
           '5) `buy_plan`：**这是最终结论，回答「能不能买」时直接用它**。\n'
           '  · `summary` 一句话结论；`opportunities[]` 每条带 `grade`（可买/观察/等确认）、'
-          '`trigger`（触发价）、`stop`（止损价）、`target`（目标价）、`rr`（盈亏比）、`evidence`、`risk`。\n'
+          '`trigger`（触发价）、`stop`（失效价）、`target`（目标价）、`rr`（盈亏比）、'
+          '`level`（该结构属于哪一级别）、`invalidation`（失效条件原文）、`evidence`、`risk`。\n'
+          '  · **止损必须连级别一起说**：写「跌破 12.34 则日线笔结构失效」，'
+          '不要只写「止损 12.34」——离开级别的止损位在缠论上没有意义。\n'
+          '  · **不要提分数**：工具不再返回 score，你也不要自己造一个「综合评分」「强度分」。\n'
           '  · `chase=true` 表示现价已高于触发价 3% 以上，必须提醒「不要追，等回踩」。\n'
-          '  · `phase_blocked=true` 表示被情绪周期否决（退潮/冰点），即使结构好也只能小仓。\n'
           '  · `grade=等确认` 时不要写成「可以买」，要写「等站上 trigger」。\n'
           '  · 没有 `stop` 的机会不存在——所有机会都必须报止损价。\n'
           '  · 引用机会时带上 `position`（结构位置，如「中枢上方的三买」），让用户知道买点在结构上的方位。\n'
@@ -719,8 +730,12 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '这比单纯碰压力位更凶（趋势转折后的反抽失败），但同样只是概率提示。\n'
           '6) `candles` / `patterns` / `weak_to_strong`：证据层。引用时带具体名字与依据，'
           '不要只说「出现了看涨形态」。`weak_to_strong.ok=false` 时把 `gate_failed` 说出来。\n'
-          '7) `emotion`（在 buy_plan 里）：情绪周期阶段与仓位建议。'
-          '`reduce_only=true` 时任何买点都只能说「减仓或观望」。',
+          '6.5) `detail.signal_review`：图上历史买卖点的**事后检验**（之后 20 根的最高/最低/收盘）。'
+          '这是已经发生的事实，可被任何人拿 K 线复算。'
+          '它**只能用来检验历史信号准不准，绝不能反过来当买入理由**——'
+          '说「上次三买之后涨了 15%」可以，说「这次三买也会涨 15%」不行。\n'
+          '7) 市场情绪不在这个工具里：需要判断「今天能不能做」时单独调 `market_emotion`，'
+          '它给涨跌停家数、连板高度、成交额环比等原始数字，阶段由你自己判断。',
       execute: (args) async {
         try {
           final symbol = resolveSymbol(args['symbol']);
@@ -739,7 +754,6 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           if (!pr.isOk) return jsonEncode({'error': pr.error});
           final period = pr.value!;
           final az = await analyzer();
-          // 情绪周期：best-effort，取不到就不做否决（不能让情绪层把整次分析搞挂）。
           // 走缓存：面板刚分析过同一只就直接命中，两边算的是同一份结果。
           final r = await az.analyze(symbol, period: period, useCache: true);
           final ma = MaAnalyzer.analyze(r.series.bars);
@@ -748,11 +762,19 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final rejText = renderKeyRejection(rej);
           final maRej = MaRejectionScanner.scan(r.series.bars);
           final maRejText = renderMaRejection(maRej);
+          // 历史信号事后检验：图上标出来的买卖点，之后实际怎样了。
+          // 只取日线——分钟级别的「之后 20 根」几分钟就走完，没有参考价值。
+          final reviews = period == 'day'
+              ? SignalReview.review(r.series.bars, r.analysis.points)
+              : const <PointOutcome>[];
+          final reviewText = SignalReview.render(reviews);
+
           final blocks = <String>[
             r.summary,
             if (maText.isNotEmpty) maText,
             if (rejText.isNotEmpty) rejText,
             if (maRejText.isNotEmpty) maRejText,
+            if (reviewText.isNotEmpty) reviewText,
           ];
           final payload = <String, dynamic>{
             'summary': blocks.join('\n\n'),
@@ -761,6 +783,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
               'ma': ma.toJson(),
               'key_rejection': [for (final x in rej) x.toJson()],
               'ma_rejection': [for (final x in maRej) x.toJson()],
+              if (reviews.isNotEmpty) 'signal_review': [for (final x in reviews) x.toJson()],
             },
           };
 
@@ -1165,6 +1188,79 @@ List<AppTool> buildStockTools({bool enabled = true}) {
     ),
 
     AppTool(
+      name: 'watchlist_patrol',
+      displayName: '自选股巡检',
+      description: '''盘前/盘后扫一遍自选股，一只一行，只出**结构状态与失效条件**，不出买卖建议：
+现价与涨跌、走势类型与相对中枢位置、最近买卖点及价位、最近强势分型、
+均线排列、以及「今天有没有新的关键位长上影 / 均线反压」。
+
+用途是「我该看哪几只」而不是「我该买哪只」——筛出需要动手看的，其余一句话带过。
+不需要传代码，自动读自选股列表。''',
+      parameters: objectSchema({
+        'period': strProp('分析周期，默认 day', enumValues: ['day', 'week', 'm60', 'm30', 'm15']),
+        'limit': intProp('最多扫几只，默认 20，上限 40'),
+      }),
+      promptHint:
+          '这是巡检，不是推荐：\n'
+          '· 先给一张表：代码/名称、现价、涨跌、结构位置、最近买卖点、需要留意的那一条。\n'
+          '· 只对「结构刚出现变化」的几只多说两句（新买卖点、跌回中枢、长上影、均线反压）。\n'
+          '· 其余一句话带过，不要逐只复述数字。\n'
+          '· 没有把握的不要排「最值得买」这样的名次——排序不是巡检该做的事。',
+      execute: (args) async {
+        try {
+          final store = WatchlistStore.instance;
+          await store.load();
+          var codes = [for (final it in store.items) it.code];
+          if (codes.isEmpty) return jsonEncode({'error': '自选股是空的，先在面板里加几只'});
+          final period = '${args['period'] ?? 'day'}';
+          final cap = (args['limit'] is int ? args['limit'] as int : 20).clamp(1, 40).toInt();
+          if (codes.length > cap) codes = codes.take(cap).toList();
+          // 混进外汇/黄金会让整批报「取数失败」，先剔除
+          codes = codes.where((c) => RouteTable.plan(null, c).route != DataRoute.app).toList();
+          if (codes.isEmpty) return jsonEncode({'error': '自选股里没有 A 股标的'});
+
+          final az = await analyzer();
+          final rows = await mapLimit(codes, 4, (String sym) async {
+            try {
+              final r = await az.analyze(sym, period: period, count: 400, useCache: true);
+              final last = r.series.last;
+              final box = r.analysis.lastBox;
+              final rej = KeyLevelRejection.scan(r.series.bars, boxes: r.chan.boxes);
+              final maRej = MaRejectionScanner.scan(r.series.bars);
+              final ma = MaAnalyzer.analyze(r.series.bars);
+              final freshRej = rej.isNotEmpty && (r.series.bars.length - 1 - rej.last.idx) <= 3;
+              final freshMaRej = maRej.isNotEmpty && (r.series.bars.length - 1 - maRej.last.idx) <= 3;
+              return <String, dynamic>{
+                'symbol': r.series.symbol,
+                'name': r.series.name,
+                'close': r2(last.c),
+                'date': barDateOf(last.t) ?? last.t,
+                'structure': '${r.analysis.structureType} · ${r.analysis.position}',
+                if (box != null) 'box': '${fmtNum(box.zd)}~${fmtNum(box.zg)}',
+                if (r.analysis.points.isNotEmpty)
+                  'last_point': '${r.analysis.points.last.kind} ${fmtNum(r.analysis.points.last.price)}'
+                      '${r.analysis.points.last.confirmed ? '' : '（未确认）'}',
+                'ma_alignment': ma.alignment,
+                if (freshRej) 'alert': '关键位长上影 ${rej.last.date}（${rej.last.levels.join('、')}）',
+                if (freshMaRej) 'alert_ma': '均线反压 ${maRej.last.date}（MA${maRej.last.maPeriod} 下方）',
+              };
+            } catch (e) {
+              return <String, dynamic>{'symbol': sym, 'error': '取数失败'};
+            }
+          });
+          return jsonEncode({
+            'period': StockAnalyzer.periodName(period),
+            'count': rows.length,
+            'rows': rows,
+            'note': '巡检只列结构状态与失效条件，不给买卖建议；需要深入某只再调 analyze_chan',
+          });
+        } catch (e) {
+          return jsonEncode({'error': '$e'});
+        }
+      },
+    ),
+
+    AppTool(
       name: 'chart_annotate',
       displayName: '标注',
       description:
@@ -1388,11 +1484,13 @@ List<AppTool> buildStockTools({bool enabled = true}) {
       }),
       promptHint:
           '六层是**并列的证据**，没有哪一层可以一票否决——用户明确说过不存在「不满足就放弃」的项。\n'
-          '所以回答时：\n'
-          '· 把六层各自的结论摆出来，明确说哪几层指向一致、哪几层互相打架。\n'
+          '返回里的 `matrix` 已经把六层摆成一张表，**优先直接用这张表回答**：\n'
+          '· 表格四列：层 / 事实 / 数据截至。事实格里的数字原样引用，不要重算、不要凑整。\n'
+          '· 表下面那行「共振/打架」是让你填的：一句话说清哪几层指向一致、哪几层互相矛盾。\n'
+          '  没有相反证据就明写「无相反证据」，不要为了对称硬找一条反面。\n'
           '· 不要给「能做/不能做」的单一结论，要给「结构如何、环境如何、还缺什么」。\n'
           '· 每层的数字必须来自工具返回，不要补充工具没给的东西。\n'
-          '· 哪层取不到就说哪层取不到，不要用别的层反推。\n'
+          '· 哪层没有事实，表里就不会有那一行——**不要为缺失的层补一句「无数据」**。\n'
           '· 均线层没有买卖结论，只有形态（排列/穿越/粘合/乖离），不要自行推断出金叉就买。',
       execute: (args) async {
         try {
@@ -1413,11 +1511,41 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final errors = <String, String>{};
           final out = <String, dynamic>{'symbol': six, 'period': period};
 
+          // 六层事实矩阵：只往这里 push 已经算出来的事实，缺失的层不加行。
+          final layers = <LayerFacts>[];
+          final today = _todayStr();
+          // 日线 bars 留给消息面「钱投票」配对用；chan 块失败时为空。
+          List<Bar>? dayBars;
+
           // ---- 0/1 市场与板块 ----
           try {
             final ml = await MainlineScanner.scan(topSectors: 8);
             out['market'] = ml.market;
             out['sectors_top'] = [for (final s in ml.sectors.take(5)) s.toJson()];
+
+            // 市场层
+            final amt = r2(_asD(ml.market['amount_yi']));
+            final prev = r2(_asD(ml.market['prev_amount_yi']));
+            final chg = r2(_asD(ml.market['change_pct']));
+            final mf = <String>[];
+            if (amt != null) mf.add('两市成交额 ${amt.toStringAsFixed(0)} 亿');
+            if (prev != null) mf.add('上一交易日 ${prev.toStringAsFixed(0)} 亿');
+            if (chg != null) mf.add('环比 ${chg >= 0 ? '+' : ''}${chg.toStringAsFixed(1)}%');
+            if (mf.isNotEmpty) layers.add(LayerFacts(key: 'market', label: '市场', facts: mf, asOf: today));
+
+            // 板块层：优先用成分股精确命中的那个板块
+            final mineList = ml.sectors.where((sec) => sec.hits.any((h) => h.code == six)).take(1).toList();
+            if (mineList.isNotEmpty) {
+              final mine = mineList.first;
+              final sf = <String>['所属板块 ${mine.name}'];
+              if (mine.amountSharePct != null) sf.add('占全市场成交额 ${mine.amountSharePct!.toStringAsFixed(1)}%');
+              if (mine.limitUpCount != null) sf.add('板块内涨停 ${mine.limitUpCount} 家');
+              if (mine.leaderName != null) {
+                final lc = mine.leaderChangePct;
+                sf.add('中军 ${mine.leaderName}${lc == null ? '' : ' ${lc.toStringAsFixed(1)}%'}');
+              }
+              layers.add(LayerFacts(key: 'sector', label: '板块', facts: sf, asOf: today));
+            }
           } catch (e) {
             errors['market'] = '$e';
           }
@@ -1428,10 +1556,65 @@ List<AppTool> buildStockTools({bool enabled = true}) {
             final r = await az.analyze(symbol, period: period, useCache: true);
             out['chan_summary'] = r.summary;
             out['chan'] = r.toJson();
+            dayBars = r.series.bars;
+
+            // 缠论层：只写结构与价位，不写「看多看空」
+            final cf = <String>[];
+            cf.add('${r.analysis.structureType} · 现价在${r.analysis.position}');
+            final lastBox = r.analysis.lastBox;
+            if (lastBox != null) {
+              cf.add(
+                '最后中枢 ${fmtNum(lastBox.zd)}~${fmtNum(lastBox.zg)}'
+                '（${lastBox.level.label}，跨度 ${lastBox.e - lastBox.s} 根）',
+              );
+            }
+            if (r.analysis.points.isNotEmpty) {
+              final p = r.analysis.points.last;
+              cf.add('最近买卖点 ${p.kind} ${fmtNum(p.price)}${p.confirmed ? '' : '（未确认）'}');
+            }
+            if (r.analysis.divergences.isNotEmpty) {
+              final d = r.analysis.divergences.last;
+              cf.add(
+                '最近${d.isTop ? '顶' : '底'}背驰 ${fmtNum(d.price)}'
+                '（面积 ${d.areaPrev.toStringAsFixed(1)} → ${d.areaCur.toStringAsFixed(1)}）',
+              );
+            }
+            layers.add(
+              LayerFacts(
+                key: 'chan',
+                label: '缠论',
+                facts: cf,
+                asOf: r.series.bars.isEmpty ? null : (barDateOf(r.series.bars.last.t) ?? today),
+              ),
+            );
+
             final ma = MaAnalyzer.analyze(r.series.bars);
             final t = renderMa(ma);
             if (t.isNotEmpty) out['ma_text'] = t;
             out['ma'] = ma.toJson();
+
+            // 均线层：只有形态，没有买卖结论
+            final mf = <String>[];
+            if (ma.alignment != '数据不足') mf.add('排列 ${ma.alignment}');
+            for (final mp in ma.points) {
+              if (mp.value == null) continue;
+              final vs = mp.priceVsPct == null
+                  ? ''
+                  : '（现价${mp.priceVsPct! >= 0 ? '上' : '下'}方 ${mp.priceVsPct!.abs().toStringAsFixed(1)}%）';
+              mf.add('MA${mp.period} ${mp.value!.toStringAsFixed(2)}$vs');
+            }
+            if (ma.biasPct != null) mf.add('MA20 乖离 ${ma.biasPct!.toStringAsFixed(1)}%');
+            if (ma.crosses.isNotEmpty) mf.add('近期穿越 ${ma.crosses.join('；')}');
+            if (mf.isNotEmpty) {
+              layers.add(
+                LayerFacts(
+                  key: 'ma',
+                  label: '均线',
+                  facts: mf,
+                  asOf: r.series.bars.isEmpty ? null : (barDateOf(r.series.bars.last.t) ?? today),
+                ),
+              );
+            }
             final rej = KeyLevelRejection.scan(r.series.bars, boxes: r.chan.boxes);
             final rt = renderKeyRejection(rej);
             if (rt.isNotEmpty) out['key_rejection_text'] = rt;
@@ -1451,6 +1634,39 @@ List<AppTool> buildStockTools({bool enabled = true}) {
               final cp = await companyProfile.full(symbol);
               final f10 = renderCompanyProfile(cp);
               out['fundamental'] = f10.isEmpty ? renderFundamental(f) : '$f10\n\n${renderFundamental(f)}';
+
+              // 基本面层：估值与最新一期财报，全部带口径
+              final ff = <String>[];
+              final v = f.valuation;
+              if (v != null && !v.isEmpty) {
+                if (v.pe != null) ff.add('PE(TTM) ${fmtNum(v.pe)}');
+                if (v.pb != null) ff.add('PB ${fmtNum(v.pb)}');
+                if (v.totalCap != null) ff.add('总市值 ${fmtMoney(v.totalCap)}');
+                if (v.turnover != null) ff.add('换手 ${fmtNum(v.turnover)}%');
+              }
+              if (f.reports.isNotEmpty) {
+                final rp = f.reports.first;
+                ff.add(
+                  '${rp.period} 营收 ${fmtMoney(rp.revenue)}（同比 ${fmtPct(rp.revenueYoy)}）'
+                  ' 净利 ${fmtMoney(rp.netProfit)}（同比 ${fmtPct(rp.netProfitYoy)}）',
+                );
+                if (rp.roe != null) ff.add('ROE ${fmtNum(rp.roe)}%');
+              }
+              if (cp.overview != null) {
+                final ind = asStr(cp.overview!['industry_em']);
+                if (ind.isNotEmpty) ff.add('东财行业 $ind');
+              }
+              if (ff.isNotEmpty) {
+                layers.add(
+                  LayerFacts(
+                    key: 'fundamental',
+                    label: '基本面',
+                    facts: ff,
+                    // 财报期的口径是报告期，不是今天；这里不写 as_of，避免把旧财报说成今天的数据。
+                    asOf: f.reports.isEmpty ? null : f.reports.first.period,
+                  ),
+                );
+              }
             } catch (e) {
               errors['fundamental'] = '$e';
             }
@@ -1479,10 +1695,53 @@ List<AppTool> buildStockTools({bool enabled = true}) {
                   .take(5)
                   .toList();
               out['news'] = {'notices': notices.items, 'reports': reports.items, 'related': related};
+
+              // 消息面层：三栏（支持 / 反对 / 待验）+ 发酵判定。
+              // 分流依据是「钱投票」的客观结果（voted_bull），不是模型猜利好利空。
+              // 反方栏天然存在：资金不认的语料一定进「反对」，不需要人为配额。
+              if (dayBars != null && dayBars!.length >= 20) {
+                final allNews = <({String title, String date})>[
+                  for (final n in notices.items)
+                    if (asStr(n['title']).isNotEmpty) (title: asStr(n['title']), date: asStr(n['date'])),
+                  for (final rp in reports.items)
+                    if (asStr(rp['title']).isNotEmpty) (title: asStr(rp['title']), date: asStr(rp['date'])),
+                  for (final n in related)
+                    if (asStr(n['title']).isNotEmpty) (title: asStr(n['title']), date: _dateOf(asStr(n['time']))),
+                ];
+                final reactions = [
+                  for (final n in allNews)
+                    NewsSignalAnalyzer.react(title: n.title, msgDate: n.date, bars: dayBars!),
+                ];
+                final ferm = NewsSignalAnalyzer.judge(reactions);
+                final triage = NewsTriage.from(reactions).withFermentation(ferm);
+                if (!triage.isEmpty) {
+                  out['news_triage'] = triage.toJson();
+                  out['news_triage_text'] = triage.render();
+                  layers.add(
+                    LayerFacts(
+                      key: 'news',
+                      label: '消息面',
+                      facts: [
+                        '发酵判定 ${triage.verdict}'
+                            '${triage.direction == null ? '' : '（方向 ${triage.direction}）'}',
+                        if (triage.support.isNotEmpty) '资金已认 ${triage.support.length} 条',
+                        if (triage.against.isNotEmpty) '资金不认 ${triage.against.length} 条',
+                        if (triage.pending.isNotEmpty) '待验 ${triage.pending.length} 条',
+                      ],
+                      asOf: today,
+                    ),
+                  );
+                }
+              }
             } catch (e) {
               errors['news'] = '$e';
             }
           }
+
+          // 六层矩阵：表格优先，没有事实的层不出现（缺失即沉默）。
+          final matrixText = SixLayerMatrix.render(layers);
+          if (matrixText.isNotEmpty) out['matrix'] = matrixText;
+          out['layers'] = SixLayerMatrix.toJson(layers);
 
           if (errors.isNotEmpty) out['errors'] = errors;
           return jsonEncode(out);
@@ -1496,6 +1755,21 @@ List<AppTool> buildStockTools({bool enabled = true}) {
 
 /// 从 `2026-11-30 08:37:11` 这类时间串里取日期部分。
 String _dateOf(String t) => t.length >= 10 ? t.substring(0, 10) : t;
+
+/// 今天的日期 `yyyy-MM-dd`。作为「数据截至」的兜底口径。
+String _todayStr() {
+  final d = DateTime.now();
+  String p2(int v) => v < 10 ? '0$v' : '$v';
+  return '${d.year}-${p2(d.month)}-${p2(d.day)}';
+}
+
+/// 宽容取 double：数字 / 数字字符串都收，NaN 与无穷返回 null。
+double? _asD(Object? v) {
+  if (v == null) return null;
+  final d = v is num ? v.toDouble() : double.tryParse('$v');
+  if (d == null || !d.isFinite) return null;
+  return d;
+}
 
 /// 腾讯快照时间戳 `20261120161454` → `2026-11-20 16:14:54`。格式不符原样返回。
 String? _fmtStamp14(String? t) {
