@@ -22,6 +22,9 @@ import '../stock/backtest.dart';
 import '../stock/ma_analysis.dart';
 import '../stock/key_level_rejection.dart';
 import '../stock/news_signal.dart';
+import '../stock/layers_matrix.dart';
+import '../stock/signal_review.dart';
+import '../stock/watchlist_store.dart';
 import '../stock/chan_cache.dart';
 import '../stock/stock_bridge.dart';
 import '../stock/shape_store.dart';
@@ -1700,7 +1703,8 @@ List<AppTool> buildStockTools({bool enabled = true}) {
               // 消息面层：三栏（支持 / 反对 / 待验）+ 发酵判定。
               // 分流依据是「钱投票」的客观结果（voted_bull），不是模型猜利好利空。
               // 反方栏天然存在：资金不认的语料一定进「反对」，不需要人为配额。
-              if (dayBars != null && dayBars!.length >= 20) {
+              final db = dayBars;
+              if (db != null && db.length >= 20) {
                 final allNews = <({String title, String date})>[
                   for (final n in notices.items)
                     if (asStr(n['title']).isNotEmpty) (title: asStr(n['title']), date: asStr(n['date'])),
@@ -1710,7 +1714,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
                     if (asStr(n['title']).isNotEmpty) (title: asStr(n['title']), date: _dateOf(asStr(n['time']))),
                 ];
                 final reactions = [
-                  for (final n in allNews) NewsSignalAnalyzer.react(title: n.title, msgDate: n.date, bars: dayBars!),
+                  for (final n in allNews) NewsSignalAnalyzer.react(title: n.title, msgDate: n.date, bars: db),
                 ];
                 final ferm = NewsSignalAnalyzer.judge(reactions);
                 final triage = NewsTriage.from(reactions).withFermentation(ferm);

@@ -37,8 +37,15 @@ void main() {
   });
 
   group('NewsTriage', () {
-    NewsReaction r(String t, {bool? voted, int tier = 2, double? day}) =>
-        NewsReaction(title: t, date: '2026-12-01', tier: tier, tierLabel: '行业', votedBull: voted, nextDayPct: day);
+    NewsReaction r(String t, {bool? voted, int tier = 2, double? day}) => NewsReaction(
+      title: t,
+      date: '2026-12-01',
+      tier: tier,
+      tierLabel: '行业',
+      keyword: null,
+      votedBull: voted,
+      nextDayPct: day,
+    );
 
     test('三栏按 voted_bull 分流，与消息长相无关', () {
       final t = NewsTriage.from([
