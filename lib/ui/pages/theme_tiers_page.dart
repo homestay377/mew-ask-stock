@@ -57,9 +57,7 @@ class _ThemeTiersPageState extends State<ThemeTiersPage> {
     await ThemeTierStore.reset();
     ThemeTagger.reset();
     setState(() {
-      _tiers = [
-        for (final t in ThemeTagger.tiers) ThemeTier(t.level, t.label, [...t.keywords]),
-      ];
+      _tiers = [for (final t in ThemeTagger.tiers) ThemeTier(t.level, t.label, [...t.keywords])];
       _dirty = true;
     });
     await _save();
@@ -80,7 +78,11 @@ class _ThemeTiersPageState extends State<ThemeTiersPage> {
   void _removeWord(int idx, String word) {
     setState(() {
       final t = _tiers[idx];
-      _tiers[idx] = ThemeTier(t.level, t.label, t.keywords.where((k) => k != word).toList());
+      _tiers[idx] = ThemeTier(
+        t.level,
+        t.label,
+        t.keywords.where((k) => k != word).toList(),
+      );
       _dirty = true;
     });
   }
@@ -92,16 +94,25 @@ class _ThemeTiersPageState extends State<ThemeTiersPage> {
       canPop: !_dirty,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        final save = await confirm(context, t('词库有未保存的改动，要保存吗？', 'Unsaved changes. Save?'));
+        // 先抓住 Navigator，避免 await 之后再碰 State.context。
+        final nav = Navigator.of(context);
+        final save = await confirm(
+          context,
+          t('词库有未保存的改动，要保存吗？', 'Unsaved changes. Save?'),
+        );
         if (!mounted) return;
         if (save) await _save();
-        if (mounted) Navigator.of(context).pop();
+        if (mounted) nav.pop();
       },
       child: Scaffold(
         appBar: AppBar(
           title: Text(t('题材词库', 'Theme tiers')),
           actions: [
-            IconButton(tooltip: t('恢复预填', 'Reset'), icon: const Icon(Icons.restore_rounded), onPressed: _reset),
+            IconButton(
+              tooltip: t('恢复预填', 'Reset'),
+              icon: const Icon(Icons.restore_rounded),
+              onPressed: _reset,
+            ),
             IconButton(
               tooltip: t('保存', 'Save'),
               icon: Icon(_dirty ? Icons.save_rounded : Icons.check_rounded),
