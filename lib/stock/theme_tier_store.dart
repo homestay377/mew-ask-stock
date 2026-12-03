@@ -56,8 +56,7 @@ class ThemeTierStore {
       final tmp = File('${_file.path}.tmp');
       await tmp.writeAsString(
         jsonEncode([
-          for (final t in tiers)
-            {'level': t.level, 'label': t.label, 'keywords': t.keywords},
+          for (final t in tiers) {'level': t.level, 'label': t.label, 'keywords': t.keywords},
         ]),
         flush: true,
       );

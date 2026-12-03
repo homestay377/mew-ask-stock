@@ -28,7 +28,9 @@ void main() {
   });
 
   test('恢复内置词库', () {
-    ThemeTagger.use([const ThemeTier(1, '改变世界', ['我的题材'])]);
+    ThemeTagger.use([
+      const ThemeTier(1, '改变世界', ['我的题材']),
+    ]);
     ThemeTagger.reset();
     expect(ThemeTagger.tag('固态电池').tier, 1);
     expect(ThemeTagger.tag('我的题材').tier, 0);

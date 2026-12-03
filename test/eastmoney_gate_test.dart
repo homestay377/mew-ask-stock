@@ -25,9 +25,12 @@ void main() {
     final times = <int>[];
     final now = DateTime.now().millisecondsSinceEpoch;
     await Future.wait([
-      EastmoneyGate.waitIfNeeded(Uri.parse('https://push2.eastmoney.com/a')).then((_) => times.add(DateTime.now().millisecondsSinceEpoch - now)),
-      EastmoneyGate.waitIfNeeded(Uri.parse('https://datacenter-web.eastmoney.com/b')).then((_) => times.add(DateTime.now().millisecondsSinceEpoch - now)),
-      EastmoneyGate.waitIfNeeded(Uri.parse('https://push2his.eastmoney.com/c')).then((_) => times.add(DateTime.now().millisecondsSinceEpoch - now)),
+      EastmoneyGate.waitIfNeeded(Uri.parse('https://push2.eastmoney.com/a'))
+          .then((_) => times.add(DateTime.now().millisecondsSinceEpoch - now)),
+      EastmoneyGate.waitIfNeeded(Uri.parse('https://datacenter-web.eastmoney.com/b'))
+          .then((_) => times.add(DateTime.now().millisecondsSinceEpoch - now)),
+      EastmoneyGate.waitIfNeeded(Uri.parse('https://push2his.eastmoney.com/c'))
+          .then((_) => times.add(DateTime.now().millisecondsSinceEpoch - now)),
     ]);
     times.sort();
     expect(times[1] - times[0], greaterThanOrEqualTo(300));

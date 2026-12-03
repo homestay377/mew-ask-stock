@@ -154,8 +154,12 @@ class SettingsPage extends StatelessWidget {
                   nav(Icons.psychology_outlined, t('记忆', 'Memories'), '/settings/memory'),
                   nav(Icons.smart_toy_outlined, t('子智能体', 'Sub-agents'), '/settings/subagents'),
                   nav(Icons.layers_rounded, t('虚拟屏', 'Virtual display'), '/settings/virtual-display'),
-                  nav(Icons.category_outlined, t('题材词库', 'Theme tiers'), '/settings/theme-tiers',
-                      subtitle: t('消息面四档分级用的关键词', 'Keywords for 4-tier news grading')),
+                  nav(
+                    Icons.category_outlined,
+                    t('题材词库', 'Theme tiers'),
+                    '/settings/theme-tiers',
+                    subtitle: t('消息面四档分级用的关键词', 'Keywords for 4-tier news grading'),
+                  ),
                 ],
               ),
               SettingsGroup(

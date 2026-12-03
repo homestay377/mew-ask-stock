@@ -567,7 +567,6 @@ String extractErrorMessage(String body, String? fallback) {
   return trimmed.length > 500 ? '${trimmed.substring(0, 500)}...' : trimmed;
 }
 
-
 /// 东方财富请求的全局串行闸门。
 ///
 /// 只拦 `*.eastmoney.com`；腾讯/新浪/AI provider 一律不拦。
