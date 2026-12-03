@@ -21,12 +21,7 @@ void main() {
     marketAmountYi: mkt,
     sectors: [
       for (final e in sectorAmt.entries)
-        LifeSector(
-          name: e.key,
-          amountYi: e.value,
-          limitUp: sectorLimitUp[e.key],
-          leaderChangePct: sectorLeader[e.key],
-        ),
+        LifeSector(name: e.key, amountYi: e.value, limitUp: sectorLimitUp[e.key], leaderChangePct: sectorLeader[e.key]),
     ],
   );
 
@@ -60,7 +55,12 @@ void main() {
     });
 
     test('只有一天数据 → 0（不猜）', () {
-      expect(LifeStats.expandStreak([rec('2026-12-02', sectorAmt: {'机器人': 1600})], '机器人'), 0);
+      expect(
+        LifeStats.expandStreak([
+          rec('2026-12-02', sectorAmt: {'机器人': 1600}),
+        ], '机器人'),
+        0,
+      );
     });
 
     test('缺某一天的成交额 → 断在缺口，不跳过缺口硬算', () {
@@ -88,36 +88,32 @@ void main() {
 
     test('趋势：扩散 / 收缩 / 持平 / 数据不足', () {
       expect(
-        LifeStats.limitUpTrend(
-          [
-            rec('2026-12-01', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 5}),
-            rec('2026-12-02', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 9}),
-          ],
-          'A',
-        ),
+        LifeStats.limitUpTrend([
+          rec('2026-12-01', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 5}),
+          rec('2026-12-02', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 9}),
+        ], 'A'),
         '扩散',
       );
       expect(
-        LifeStats.limitUpTrend(
-          [
-            rec('2026-12-01', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 12}),
-            rec('2026-12-02', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 9}),
-          ],
-          'A',
-        ),
+        LifeStats.limitUpTrend([
+          rec('2026-12-01', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 12}),
+          rec('2026-12-02', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 9}),
+        ], 'A'),
         '收缩',
       );
       expect(
-        LifeStats.limitUpTrend(
-          [
-            rec('2026-12-01', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 9}),
-            rec('2026-12-02', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 9}),
-          ],
-          'A',
-        ),
+        LifeStats.limitUpTrend([
+          rec('2026-12-01', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 9}),
+          rec('2026-12-02', sectorAmt: {'A': 1}, sectorLimitUp: {'A': 9}),
+        ], 'A'),
         '持平',
       );
-      expect(LifeStats.limitUpTrend([rec('2026-12-02', sectorAmt: {'A': 1})], 'A'), '数据不足');
+      expect(
+        LifeStats.limitUpTrend([
+          rec('2026-12-02', sectorAmt: {'A': 1}),
+        ], 'A'),
+        '数据不足',
+      );
     });
   });
 

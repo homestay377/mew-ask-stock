@@ -326,7 +326,8 @@ class LifeLine {
         'GET',
         Uri.parse(url),
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 '
+          'User-Agent':
+              'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 '
               '(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',
           'Referer': 'https://quote.eastmoney.com/',
         },
@@ -400,7 +401,10 @@ class LifeLine {
     final last = records.last;
 
     // 市场增量：直接给连续放大的天数
-    final mktSeries = [for (final r in records) if (r.marketAmountYi != null) r.marketAmountYi!];
+    final mktSeries = [
+      for (final r in records)
+        if (r.marketAmountYi != null) r.marketAmountYi!,
+    ];
     if (mktSeries.length >= 2) {
       var streak = 0;
       for (var i = mktSeries.length - 1; i >= 1; i--) {
