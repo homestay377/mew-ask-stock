@@ -147,7 +147,7 @@ void main() {
       final j = v.toJson();
       expect(j['disclaimer'], contains('不构成买卖信号'));
       expect(j['cycle_label'], isNotNull);
-      expect(j['cycle_evidence'], isA<List>());
+      expect(j['cycle_evidence'], isA<List<dynamic>>());
     });
 
     test('渲染文本包含免责声明', () {
