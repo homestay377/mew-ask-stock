@@ -120,13 +120,7 @@ class _MultiPeriodViewState extends State<MultiPeriodView> {
           try {
             final s = await sharedStockSource.klineCached(widget.symbol, period: slot.key);
             if (_disposed) return;
-            final ch = analyzeShared(
-              s.bars,
-              formula,
-              period: s.period,
-              symbol: s.symbol,
-              name: s.name,
-            );
+            final ch = analyzeShared(s.bars, formula, period: s.period, symbol: s.symbol, name: s.name);
             if (_disposed) return;
             setState(() {
               slot.series = s;
@@ -184,10 +178,7 @@ class _MultiPeriodViewState extends State<MultiPeriodView> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          Text(
-            t('点任一栏看详情', 'Tap a row'),
-            style: TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant),
-          ),
+          Text(t('点任一栏看详情', 'Tap a row'), style: TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant)),
           const SizedBox(width: 4),
           InkWell(
             onTap: widget.onClose,
@@ -265,10 +256,7 @@ class _SlotRow extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: _body(scheme),
-              ),
+              child: ClipRRect(borderRadius: BorderRadius.circular(4), child: _body(scheme)),
             ),
           ],
         ),
@@ -415,10 +403,7 @@ class _MiniPainter extends CustomPainter {
       );
       final top = yOf(math.max(b.o, b.c));
       final bot = yOf(math.min(b.o, b.c));
-      canvas.drawRect(
-        Rect.fromLTRB(x - bodyW / 2, top, x + bodyW / 2, math.max(top + 0.6, bot)),
-        p,
-      );
+      canvas.drawRect(Rect.fromLTRB(x - bodyW / 2, top, x + bodyW / 2, math.max(top + 0.6, bot)), p);
     }
 
     // ---- 笔：细折线 ----

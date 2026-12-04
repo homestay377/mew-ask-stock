@@ -597,12 +597,13 @@ class _StockChartPanelState extends State<StockChartPanel> {
               if (_emotion != null || _mainline != null) _MarketBanner(emotion: _emotion, mainline: _mainline),
               if (_dataNoticeText() != null) _dataNotice(scheme),
               _IndBar(state: widget.state, onChange: _syncChan, onAskIndicator: _askAboutIndicator),
-              if (!_multiView) _ActionBar(
-                onAnalyze: _series == null ? null : _askAnalyzeTrend,
-                onCompare: _series == null ? null : () => setState(() => _multiView = true),
-                onScanWatch: _scanWatchlist,
-                onAsk: widget.onAsk,
-              ),
+              if (!_multiView)
+                _ActionBar(
+                  onAnalyze: _series == null ? null : _askAnalyzeTrend,
+                  onCompare: _series == null ? null : () => setState(() => _multiView = true),
+                  onScanWatch: _scanWatchlist,
+                  onAsk: widget.onAsk,
+                ),
               Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.35)),
               Expanded(child: _buildBody(scheme)),
             ],
@@ -1466,20 +1467,9 @@ class _ActionBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
       child: Row(
         children: [
-          _btn(
-            scheme,
-            icon: Icons.insights_rounded,
-            label: '分析走势',
-            onTap: onAsk == null ? null : onAnalyze,
-          ),
+          _btn(scheme, icon: Icons.insights_rounded, label: '分析走势', onTap: onAsk == null ? null : onAnalyze),
           const SizedBox(width: 6),
-          _btn(
-            scheme,
-            icon: Icons.grid_view_rounded,
-            label: '多周期',
-            onTap: onCompare,
-            emphasized: true,
-          ),
+          _btn(scheme, icon: Icons.grid_view_rounded, label: '多周期', onTap: onCompare, emphasized: true),
           const SizedBox(width: 6),
           _btn(
             scheme,
@@ -1513,9 +1503,7 @@ class _ActionBar extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             color: emphasized ? scheme.primary.withValues(alpha: 0.08) : null,
             border: Border.all(
-              color: emphasized
-                  ? scheme.primary.withValues(alpha: 0.35)
-                  : scheme.outlineVariant.withValues(alpha: 0.5),
+              color: emphasized ? scheme.primary.withValues(alpha: 0.35) : scheme.outlineVariant.withValues(alpha: 0.5),
             ),
           ),
           child: Row(
