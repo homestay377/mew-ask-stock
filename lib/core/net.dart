@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
 import '../data/proxy_config.dart';
+import '../stock/em_gate.dart';
 
 class ApiException implements Exception {
   ApiException(this.message, {this.status, this.body, this.cause, this.retryAfter});
@@ -567,44 +568,25 @@ String extractErrorMessage(String body, String? fallback) {
   return trimmed.length > 500 ? '${trimmed.substring(0, 500)}...' : trimmed;
 }
 
-/// 东方财富请求的全局串行闸门。
+/// 东方财富请求闸门（兼容层）。
 ///
-/// 只拦 `*.eastmoney.com`；腾讯/新浪/AI provider 一律不拦。
-/// 实现用「排队Future」而不是简单时间戳：并发请求必须真正串行，
-/// 光比较 _last 会让同时到达的 6 个请求一起通过。
+/// 2026-12-04：实现搬到 `stock/em_gate.dart` 的 [EmGate]——按 host 分桶，
+/// 各 host 有自己的间隔与熔断键。这里保留同名 API，只为了让
+/// 老调用点（本文件的 [Net.sendRequest]、`stock_source._bytes`）和
+/// 现有测试不用改。
+///
+/// 为什么不在 [Net.sendRequest] 里直接删掉这一层：`stock_source` 用的是
+/// `dart:io HttpClient`，不走 [Net.sendRequest]，只能靠它自己手调闸门。
+/// 两处调的是同一个 [EmGate]，所以行为一致。
 class EastmoneyGate {
   EastmoneyGate._();
 
-  /// 两次请求之间的最小间隔。
+  /// 保持了旧名字，但值已经由 host 决定（见 EmGate 的策略表）。
   static const minGap = Duration(milliseconds: 360);
 
-  static DateTime? _last;
-  static Future<void> _tail = Future.value();
-
-  static bool _isEastmoney(Uri url) {
-    final h = url.host.toLowerCase();
-    return h == 'eastmoney.com' || h.endsWith('.eastmoney.com');
-  }
-
   /// 排队等待到可以发请求。非东财域名立即返回。
-  static Future<void> waitIfNeeded(Uri url) {
-    if (!_isEastmoney(url)) return Future.value();
-    final turn = _tail.then((_) async {
-      final last = _last;
-      if (last != null) {
-        final gap = DateTime.now().difference(last);
-        if (gap < minGap) await Future<void>.delayed(minGap - gap);
-      }
-      _last = DateTime.now();
-    });
-    // 无论这次成功失败，队列都要继续往下走。
-    _tail = turn.catchError((_) {});
-    return turn;
-  }
+  static Future<void> waitIfNeeded(Uri url) => EmGate.waitIfNeeded(url);
 
   /// 测试用：重置闸门状态。
-  static void reset() {
-    _last = null;
-    _tail = Future.value();
-  }
+  static void reset() => EmGate.reset();
 }

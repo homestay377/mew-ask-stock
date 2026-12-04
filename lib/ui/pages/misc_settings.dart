@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,10 +12,11 @@ import '../../data/proxy_config.dart';
 import '../../data/settings.dart';
 import '../../state/notifications.dart';
 import '../../state/settings_store.dart';
+import '../../stock/em_gate.dart';
+import '../../stock/source_health.dart';
 import '../chat/model_picker.dart';
 import '../settings/network_options.dart';
 import '../widgets/common.dart';
-
 /// Default model assignments for each background task.
 class DefaultModelsPage extends StatelessWidget {
   const DefaultModelsPage({super.key});
@@ -359,6 +362,148 @@ class DisplaySettingsPage extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 数据源健康：调度器按 host 的真实成功率 + 熔断状态。
+///
+/// 这一页存在的意义不是「好看」，而是让「为什么慢 / 为什么没数据」
+/// 有一个能当场核对的地方。所有数字都来自 [EmGate.stats] 与
+/// [DataSourceHealth]，和真实请求一一对应，不做任何平滑或补零。
+class SourceHealthPage extends StatefulWidget {
+  const SourceHealthPage({super.key});
+
+  @override
+  State<SourceHealthPage> createState() => _SourceHealthPageState();
+}
+
+class _SourceHealthPageState extends State<SourceHealthPage> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // 这一页是「看实时」的，2 秒刷一次；离开页面就停。
+    _tick = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  static const _labels = <String, String>{
+    'push2.eastmoney.com': '东财 · 快照 / 榜单（最不稳）',
+    'push2his.eastmoney.com': '东财 · K 线历史',
+    'push2ex.eastmoney.com': '东财 · 涨停池 / 连板',
+    'datacenter-web.eastmoney.com': '东财 · 财报 / 龙虎榜 / 两融',
+    'emweb.securities.eastmoney.com': '东财 · F10 公司资料',
+    'np-listapi.eastmoney.com': '东财 · 7×24 快讯',
+    'np-anotice-stock.eastmoney.com': '东财 · 公告',
+    'reportapi.eastmoney.com': '东财 · 研报',
+    'emappdata.eastmoney.com': '东财 · 人气榜',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final stats = EmGate.stats();
+    final open = DataSourceHealth.openSources;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(t('数据源健康', 'Data source health'))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          Text(
+            t(
+              '所有数字来自真实请求。缺失就是缺失，不补 0。',
+              'Every number here comes from real requests. Missing stays missing.',
+            ),
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          if (stats.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  t('本次启动还没有取过行情', 'No market data requested since launch'),
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+              ),
+            )
+          else
+            for (final s in stats) _hostTile(scheme, s),
+          if (open.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Text(t('熔断中', 'Circuits open'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            for (final e in open.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('${e.key} · ${e.value}s', style: TextStyle(fontSize: 12, color: scheme.error)),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _hostTile(ColorScheme scheme, EmHostStats s) {
+    final rate = s.total == 0 ? 0.0 : s.success / s.total;
+    final color = rate >= 0.9
+        ? const Color(0xFF30A46C)
+        : rate >= 0.6
+        ? const Color(0xFFE5A100)
+        : const Color(0xFFE5484D);
+    final policy = EmGate.policyFor(s.host);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _labels[s.host] ?? s.host,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Text(
+                  '${(rate * 100).toStringAsFixed(0)}%',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              t(
+                '成功 ${s.success} / 共 ${s.total}　间隔 ${policy.gap.inMilliseconds}ms',
+                '${s.success} ok of ${s.total}　gap ${policy.gap.inMilliseconds}ms',
+              ),
+              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+            ),
+            if (s.lastError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  s.lastError!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: scheme.error),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

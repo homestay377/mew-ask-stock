@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import '../core/net.dart';
 import '../core/util.dart';
+import 'em_gate.dart';
 
 /// 市场层面的数据源：指数、板块、资金面、涨停池、龙虎榜、热门榜。
 ///
@@ -44,8 +45,25 @@ class MarketSource {
     (code: 'sh000688', name: '科创50'),
   ];
 
-  Future<String> _get(Uri url, {Map<String, String>? headers, Duration? timeout}) =>
-      Net.text('GET', url, headers: {'User-Agent': _ua, ...?headers}, timeout: timeout ?? const Duration(seconds: 12));
+  /// 所有东财 GET 都从这里出网。
+  ///
+  /// 2026-12-04：排队与重试从业务层下沉到传输层。以前每个方法自己包一层
+  /// `_Em.serial`，现在只在这里过 [EmGate] 一次——按 host 分桶，
+  /// 各 host 有各自的间隔与熔断键，不再是「一个东财一个队列」。
+  Future<String> _get(Uri url, {Map<String, String>? headers, Duration? timeout, String? cap}) async {
+    final r = await EmGate.run(
+      url,
+      () => Net.text(
+        'GET',
+        url,
+        headers: {'User-Agent': _ua, ...?headers},
+        timeout: timeout ?? const Duration(seconds: 12),
+      ),
+      capability: cap,
+    );
+    if (!r.ok) throw StateError(r.error ?? '未知错误');
+    return r.value!;
+  }
 
   // ---------------------------------------------------------------- 指数（腾讯）
 
@@ -94,7 +112,7 @@ class MarketSource {
 
   // ---------------------------------------------------------------- 板块（东财）
 
-  /// 板块涨幅榜 / 跌幅榜。东财有风控，走 [_Em.limit]。
+  /// 板块涨幅榜 / 跌幅榜。东财有风控，排队交给 [EmGate]。
   Future<({List<Map<String, dynamic>> items, int total, String sortedBy, String order, bool monotonic, String? error})>
   sectors({bool descending = true, int limit = 8}) async {
     final po = descending ? 1 : 0;
@@ -103,8 +121,8 @@ class MarketSource {
       '?pn=1&pz=$limit&po=$po&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:2'
       '&fields=f12,f14,f3,f62,f104,f105,f106,f128,f136',
     );
-    return _Em.serial(() async {
-      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/')));
+    try {
+      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/'), cap: 'sector'));
       final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
       final diff = data?['diff'];
       if (diff is! List || diff.isEmpty) {
@@ -160,7 +178,16 @@ class MarketSource {
         total: data?['total'] is num ? (data!['total'] as num).toInt() : diff.length,
         error: null,
       );
-    });
+    } catch (e) {
+      return (
+        items: const <Map<String, dynamic>>[],
+        total: 0,
+        sortedBy: 'change_pct',
+        order: descending ? 'desc' : 'asc',
+        monotonic: true,
+        error: '$e',
+      );
+    }
   }
 
   // ---------------------------------------------------------------- 涨停池（东财）
@@ -174,7 +201,7 @@ class MarketSource {
       '&sort=fbt:asc&date=$date',
     );
     try {
-      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/')));
+      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/'), cap: 'limit_up'));
       final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
       if (data == null) return (count: null, items: const <Map<String, dynamic>>[], error: '返回为空（非交易日或限流）');
       final pool = data['pool'];
@@ -216,7 +243,7 @@ class MarketSource {
       '&pageNumber=1&pageSize=$limit&sortColumns=DIM_DATE&sortTypes=-1',
     );
     try {
-      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://data.eastmoney.com/rzrq/')));
+      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://data.eastmoney.com/rzrq/'), cap: 'margin'));
       final result = (j is Map) ? asMapOrNull(asMap(j)['result']) : null;
       final data = result?['data'];
       if (data is! List || data.isEmpty) return (items: const <Map<String, dynamic>>[], error: '返回为空');
@@ -257,7 +284,7 @@ class MarketSource {
       '&sortColumns=TRADE_DATE,BILLBOARD_NET_AMT&sortTypes=-1,-1',
     );
     try {
-      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://data.eastmoney.com/stock/lhb.html')));
+      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://data.eastmoney.com/stock/lhb.html'), cap: 'billboard'));
       final result = (j is Map) ? asMapOrNull(asMap(j)['result']) : null;
       final data = result?['data'];
       if (data is! List || data.isEmpty) return (items: const <Map<String, dynamic>>[], error: '返回为空');
@@ -299,20 +326,25 @@ class MarketSource {
   Future<({List<Map<String, dynamic>> items, String? error})> popularityEast({int limit = 10}) async {
     final url = Uri.parse('https://emappdata.eastmoney.com/stockrank/getAllCurrentList');
     try {
-      final res = await Net.text(
-        'POST',
+      final gate = await EmGate.run(
         url,
-        headers: {'User-Agent': _ua, 'Referer': 'https://guba.eastmoney.com/', 'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'appId': 'appId01',
-          'globalId': '786e4c21-70dc-435a-93bb-38',
-          'marketType': '',
-          'pageNo': 1,
-          'pageSize': limit,
-        }),
-        timeout: const Duration(seconds: 12),
+        () => Net.text(
+          'POST',
+          url,
+          headers: {'User-Agent': _ua, 'Referer': 'https://guba.eastmoney.com/', 'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'appId': 'appId01',
+            'globalId': '786e4c21-70dc-435a-93bb-38',
+            'marketType': '',
+            'pageNo': 1,
+            'pageSize': limit,
+          }),
+          timeout: const Duration(seconds: 12),
+        ),
+        capability: 'popularity',
       );
-      final j = tryJsonDecode(res);
+      if (!gate.ok) return (items: const <Map<String, dynamic>>[], error: gate.error);
+      final j = tryJsonDecode(gate.value!);
       final data = (j is Map) ? asMap(j)['data'] : null;
       if (data is! List || data.isEmpty) return (items: const <Map<String, dynamic>>[], error: '返回为空');
       return (
@@ -381,65 +413,61 @@ class MarketSource {
       'https://push2ex.eastmoney.com/getTopicZDFenBu'
       '?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt',
     );
-    return _Em.serial<
-      ({int? advance, int? decline, int? flat, int? limitUp, int? limitDown, String? date, String? error})
-    >(() async {
-      try {
-        final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/')));
-        final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
-        final fenbu = data?['fenbu'];
-        if (fenbu is! List || fenbu.isEmpty) {
-          return (
-            advance: null,
-            decline: null,
-            flat: null,
-            limitUp: null,
-            limitDown: null,
-            date: null,
-            error: '返回为空（非交易日或限流）',
-          );
-        }
-        var up = 0;
-        var down = 0;
-        var flat = 0;
-        int? lu;
-        int? ld;
-        for (final e in fenbu) {
-          if (e is! Map) continue;
-          for (final entry in e.entries) {
-            final k = int.tryParse('${entry.key}');
-            final v = entry.value is num ? (entry.value as num).toInt() : 0;
-            if (k == null) continue;
-            if (k == 0) {
-              flat += v;
-            } else if (k > 0) {
-              if (k == 11) {
-                lu = v;
-              } else {
-                up += v;
-              }
+    try {
+      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/'), cap: 'breadth'));
+      final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
+      final fenbu = data?['fenbu'];
+      if (fenbu is! List || fenbu.isEmpty) {
+        return (
+          advance: null,
+          decline: null,
+          flat: null,
+          limitUp: null,
+          limitDown: null,
+          date: null,
+          error: '返回为空（非交易日或限流）',
+        );
+      }
+      var up = 0;
+      var down = 0;
+      var flat = 0;
+      int? lu;
+      int? ld;
+      for (final e in fenbu) {
+        if (e is! Map) continue;
+        for (final entry in e.entries) {
+          final k = int.tryParse('${entry.key}');
+          final v = entry.value is num ? (entry.value as num).toInt() : 0;
+          if (k == null) continue;
+          if (k == 0) {
+            flat += v;
+          } else if (k > 0) {
+            if (k == 11) {
+              lu = v;
             } else {
-              if (k == -11) {
-                ld = v;
-              } else {
-                down += v;
-              }
+              up += v;
+            }
+          } else {
+            if (k == -11) {
+              ld = v;
+            } else {
+              down += v;
             }
           }
         }
-        return (
-          advance: up + (lu ?? 0),
-          decline: down + (ld ?? 0),
-          flat: flat,
-          limitUp: lu,
-          limitDown: ld,
-          date: asStr(data?['qdate']),
-          error: null,
-        );
-      } catch (e) {
-        return (advance: null, decline: null, flat: null, limitUp: null, limitDown: null, date: null, error: '$e');
       }
-    });
+      return (
+        advance: up + (lu ?? 0),
+        decline: down + (ld ?? 0),
+        flat: flat,
+        limitUp: lu,
+        limitDown: ld,
+        date: asStr(data?['qdate']),
+        error: null,
+      );
+    } catch (e) {
+      return (advance: null, decline: null, flat: null, limitUp: null, limitDown: null, date: null, error: '$e');
+    }
   }
 
   // ---------------------------------------------------------------- 连板梯队（东财）
@@ -455,35 +483,33 @@ class MarketSource {
       '?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=500'
       '&sort=fbt:asc&date=$date',
     );
-    return _Em.serial<({int? maxBoards, int? boards2Plus, int? limitUp, String? error})>(() async {
-      try {
-        final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/')));
-        final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
-        if (data == null) return (maxBoards: null, boards2Plus: null, limitUp: null, error: '返回为空（非交易日或限流）');
-        final pool = data['pool'];
-        var maxBoards = 0;
-        var b2 = 0;
-        if (pool is List) {
-          for (final e in pool) {
-            if (e is! Map) continue;
-            final lbc = asMap(e)['lbc'];
-            if (lbc is! num) continue;
-            final v = lbc.toInt();
-            if (v > maxBoards) maxBoards = v;
-            if (v >= 2) b2++;
-          }
+    try {
+      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/'), cap: 'ladder'));
+      final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
+      if (data == null) return (maxBoards: null, boards2Plus: null, limitUp: null, error: '返回为空（非交易日或限流）');
+      final pool = data['pool'];
+      var maxBoards = 0;
+      var b2 = 0;
+      if (pool is List) {
+        for (final e in pool) {
+          if (e is! Map) continue;
+          final lbc = asMap(e)['lbc'];
+          if (lbc is! num) continue;
+          final v = lbc.toInt();
+          if (v > maxBoards) maxBoards = v;
+          if (v >= 2) b2++;
         }
-        final tc = data['tc'];
-        return (
-          maxBoards: maxBoards == 0 ? null : maxBoards,
-          boards2Plus: b2,
-          limitUp: tc is num ? tc.toInt() : (pool is List ? pool.length : null),
-          error: null,
-        );
-      } catch (e) {
-        return (maxBoards: null, boards2Plus: null, limitUp: null, error: '$e');
       }
-    });
+      final tc = data['tc'];
+      return (
+        maxBoards: maxBoards == 0 ? null : maxBoards,
+        boards2Plus: b2,
+        limitUp: tc is num ? tc.toInt() : (pool is List ? pool.length : null),
+        error: null,
+      );
+    } catch (e) {
+      return (maxBoards: null, boards2Plus: null, limitUp: null, error: '$e');
+    }
   }
 
   // ---------------------------------------------------------------- 两市成交额（东财）
@@ -498,35 +524,33 @@ class MarketSource {
       '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58'
       '&klt=101&fqt=0&end=20500101&lmt=$days',
     );
-    return _Em.serial<({List<Map<String, dynamic>> items, String? error})>(() async {
-      try {
-        final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/')));
-        final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
-        final klines = data?['klines'];
-        if (klines is! List || klines.isEmpty) {
-          return (items: <Map<String, dynamic>>[], error: '返回为空');
-        }
-        final items = <Map<String, dynamic>>[];
-        for (final e in klines) {
-          final f = asStr(e).split(',');
-          // 字段：日期,开,收,高,低,量,额,振幅,涨跌幅
-          if (f.length < 9) continue;
-          final amt = _d(f[6]);
-          final close = _d(f[2]);
-          if (amt == null || close == null) continue;
-          items.add({
-            'date': f[0],
-            // 元 → 亿
-            'amount_yi': (amt / 100000000 * 100).round() / 100,
-            'close': close,
-            'change_pct': _d(f[8]),
-          });
-        }
-        return (items: items, error: null);
-      } catch (e) {
-        return (items: <Map<String, dynamic>>[], error: '$e');
+    try {
+      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/'), cap: 'index_amount'));
+      final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
+      final klines = data?['klines'];
+      if (klines is! List || klines.isEmpty) {
+        return (items: <Map<String, dynamic>>[], error: '返回为空');
       }
-    });
+      final items = <Map<String, dynamic>>[];
+      for (final e in klines) {
+        final f = asStr(e).split(',');
+        // 字段：日期,开,收,高,低,量,额,振幅,涨跌幅
+        if (f.length < 9) continue;
+        final amt = _d(f[6]);
+        final close = _d(f[2]);
+        if (amt == null || close == null) continue;
+        items.add({
+          'date': f[0],
+          // 元 → 亿
+          'amount_yi': (amt / 100000000 * 100).round() / 100,
+          'close': close,
+          'change_pct': _d(f[8]),
+        });
+      }
+      return (items: items, error: null);
+    } catch (e) {
+      return (items: <Map<String, dynamic>>[], error: '$e');
+    }
   }
 
   // ---------------------------------------------------------------- 工具
@@ -559,27 +583,10 @@ class MarketSource {
   }
 }
 
-/// 东财请求的限流器与串行器。
+/// 东财请求头。
 ///
-/// 东财有风控：我实测连续 4-5 个请求之后开始返回空。所有 `push2` /
-/// `datacenter-web` 请求都串行 + 至少 [minGapMs] 间隔，宁可慢一点。
+/// 2026-12-04：原来的 [_Em.serial] 串行器已删除——排队统一交给 [EmGate]，
+/// 按 host 分桶（见 em_gate.dart）。这里只剩一个请求头工具。
 class _Em {
-  static DateTime? _last;
-  static const minGapMs = 350;
-
   static Map<String, String> referer(String r) => {'Referer': r, 'User-Agent': MarketSource._ua};
-
-  /// 串行并限速后执行 [body]；[body] 自己负责把异常转成 error 字段。
-  static Future<T> serial<T>(Future<T> Function() body) async {
-    final now = DateTime.now();
-    final last = _last;
-    if (last != null) {
-      final gap = now.difference(last).inMilliseconds;
-      if (gap < minGapMs) {
-        await Future<void>.delayed(Duration(milliseconds: minGapMs - gap));
-      }
-    }
-    _last = DateTime.now();
-    return body();
-  }
 }

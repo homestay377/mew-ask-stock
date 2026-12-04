@@ -20,6 +20,7 @@ import 'dart:async';
 
 import '../core/net.dart';
 import '../core/util.dart';
+import 'em_gate.dart';
 import 'snapshot_store.dart';
 import 'ttl_cache.dart';
 
@@ -193,33 +194,16 @@ class MainlineScanner {
 
   static const _ua =
       'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
-  static const _minGapMs = 400;
-  static DateTime? _last;
-
-  static Future<T> _serial<T>(Future<T> Function() body) async {
-    final now = DateTime.now();
-    final last = _last;
-    if (last != null) {
-      final gap = now.difference(last).inMilliseconds;
-      if (gap < _minGapMs) await Future<void>.delayed(Duration(milliseconds: _minGapMs - gap));
-    }
-    _last = DateTime.now();
-    return body();
-  }
+  // 2026-12-04：模块内串行器已删除，排队统一交给 [EmGate]（按 host 分桶）。
 
   static Future<String?> _tryGet(String url, {String ref = 'https://quote.eastmoney.com/'}) async {
-    try {
-      return await _serial(
-        () => Net.text(
-          'GET',
-          Uri.parse(url),
-          headers: {'User-Agent': _ua, 'Referer': ref},
-          timeout: const Duration(seconds: 12),
-        ),
-      );
-    } catch (_) {
-      return null;
-    }
+    final uri = Uri.parse(url);
+    final r = await EmGate.run(
+      uri,
+      () => Net.text('GET', uri, headers: {'User-Agent': _ua, 'Referer': ref}, timeout: const Duration(seconds: 12)),
+      capability: 'mainline',
+    );
+    return r.ok ? r.value : null;
   }
 
   static List<Map<String, dynamic>> _diff(String txt) {

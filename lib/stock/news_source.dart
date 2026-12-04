@@ -13,6 +13,7 @@ import 'dart:async';
 
 import '../core/net.dart';
 import '../core/util.dart';
+import 'em_gate.dart';
 import 'source_health.dart';
 
 class NewsSource {
@@ -21,24 +22,23 @@ class NewsSource {
   static const _ua =
       'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
 
-  static const _minGapMs = 400;
-  static DateTime? _last;
+  // 2026-12-04：模块内串行器已删除，排队统一交给 [EmGate]（按 host 分桶）。
 
-  Future<T> _serial<T>(Future<T> Function() body) async {
-    final now = DateTime.now();
-    final last = _last;
-    if (last != null) {
-      final gap = now.difference(last).inMilliseconds;
-      if (gap < _minGapMs) {
-        await Future<void>.delayed(Duration(milliseconds: _minGapMs - gap));
-      }
-    }
-    _last = DateTime.now();
-    return body();
+  /// 所有消息面 GET 都从这里出网，排队与重试统一交给 [EmGate]。
+  Future<String> _get(Uri url, {Map<String, String>? headers, Duration? timeout, String? cap}) async {
+    final r = await EmGate.run(
+      url,
+      () => Net.text(
+        'GET',
+        url,
+        headers: {'User-Agent': _ua, ...?headers},
+        timeout: timeout ?? const Duration(seconds: 12),
+      ),
+      capability: cap,
+    );
+    if (!r.ok) throw StateError(r.error ?? '未知错误');
+    return r.value!;
   }
-
-  Future<String> _get(Uri url, {Map<String, String>? headers, Duration? timeout}) =>
-      Net.text('GET', url, headers: {'User-Agent': _ua, ...?headers}, timeout: timeout ?? const Duration(seconds: 12));
 
   /// 统一执行 + 熔断 + 错误兜底。body 自己负责把「业务为空」转成 error。
   Future<({List<Map<String, dynamic>> items, String? error})> _run(
@@ -50,15 +50,14 @@ class NewsSource {
       return (items: <Map<String, dynamic>>[], error: '熔断中（${cd}s），稍后重试');
     }
     try {
-      return await _serial(() async {
-        final r = await body();
-        if (r.error == null) {
-          DataSourceHealth.recordSuccess('msg', cap);
-        } else {
-          DataSourceHealth.recordFailure('msg', cap, r.error!);
-        }
-        return r;
-      });
+      // 排队在 _get → EmGate 里做，这里只做熔断记账。
+      final r = await body();
+      if (r.error == null) {
+        DataSourceHealth.recordSuccess('msg', cap);
+      } else {
+        DataSourceHealth.recordFailure('msg', cap, r.error!);
+      }
+      return r;
     } catch (e) {
       DataSourceHealth.recordFailure('msg', cap, e);
       return (items: <Map<String, dynamic>>[], error: '$e');
@@ -72,7 +71,7 @@ class NewsSource {
       'https://np-listapi.eastmoney.com/comm/web/getFastNewsList'
       '?client=web&biz=web_724&fastColumn=102&sortEnd=&pageSize=$limit&req_trace=1',
     );
-    final j = tryJsonDecode(await _get(url));
+_get(url, cap: 'fast_news');
     final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
     final list = data?['fastNewsList'] ?? data?['list'];
     if (list is! List || list.isEmpty) {
@@ -111,7 +110,7 @@ class NewsSource {
           'https://np-anotice-stock.eastmoney.com/api/security/ann'
           '?sr=-1&page_size=$limit&page_index=1&ann_type=A&client_source=web&stock_list=$six',
         );
-        final j = tryJsonDecode(await _get(url, headers: {'Referer': 'https://data.eastmoney.com/'}));
+_get(url, headers: {'Referer': 'https://data.eastmoney.com/'}, cap: 'notices');
         final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
         final list = data?['list'];
         if (list is! List || list.isEmpty) return (items: <Map<String, dynamic>>[], error: '返回为空');
@@ -136,7 +135,7 @@ class NewsSource {
           '?industryCode=*&pageSize=$limit&industry=*&rating=&ratingChange='
           '&beginTime=$yr-01-01&endTime=$yr-12-31&pageNo=1&fields=&qType=0&orgCode=&code=$six&rcode=&p=1&pageNum=1',
         );
-        final j = tryJsonDecode(await _get(url, headers: {'Referer': 'https://data.eastmoney.com/report/'}));
+_get(url, headers: {'Referer': 'https://data.eastmoney.com/report/'}, cap: 'reports');
         final dataField = (j is Map) ? asMap(j)['data'] : null;
         final list = dataField is List ? dataField : const [];
         if (list.isEmpty) return (items: <Map<String, dynamic>>[], error: '返回为空');
@@ -170,7 +169,7 @@ class NewsSource {
           '?type=8201,8202,8194,4,8207,8209,8211,8215,8204,8203,8193,8208,8212,8214'
           '&ut=7eea3edcaed734bea9cbfc24409ed989&pageindex=0&pagesize=100&dpt=wzchanges',
         );
-        final j = tryJsonDecode(await _get(url, headers: {'Referer': 'https://quote.eastmoney.com/'}));
+_get(url, headers: {'Referer': 'https://quote.eastmoney.com/'}, cap: 'changes');
         final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
         final list = data?['allstock'];
         if (list is! List || list.isEmpty) return (items: <Map<String, dynamic>>[], error: '返回为空');
@@ -202,7 +201,7 @@ class NewsSource {
             '&pageNumber=1&pageSize=$limit&sortColumns=TRADE_DATE&sortTypes=-1',
           );
           try {
-            final j = tryJsonDecode(await _get(url, headers: {'Referer': 'https://data.eastmoney.com/stock/lhb.html'}));
+_get(url, headers: {'Referer': 'https://data.eastmoney.com/stock/lhb.html'}, cap: 'billboard_seats');
             final result = (j is Map) ? asMapOrNull(asMap(j)['result']) : null;
             final list = result?['data'];
             if (list is List) {
@@ -224,7 +223,9 @@ class NewsSource {
           } catch (_) {
             anyError = true;
           }
-          await _serial(() async => null);
+          // 每只股票的席位请求之间留一点间隔。请求本身已过 EmGate，
+          // 这里保留是为了不让一次拉 20 只时全挤在一个队列尾部。
+          await Future<void>.delayed(const Duration(milliseconds: 400));
         }
         if (out.isEmpty) return (items: <Map<String, dynamic>>[], error: anyError ? '接口失败' : '返回为空');
         return (items: out, error: null);

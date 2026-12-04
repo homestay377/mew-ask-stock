@@ -33,6 +33,7 @@ import 'dart:io';
 import '../core/net.dart';
 import '../core/paths.dart';
 import '../core/util.dart';
+import 'em_gate.dart';
 import 'mainline.dart';
 
 /// 一个板块在某一交易日的状态。
@@ -322,17 +323,24 @@ class LifeLine {
         'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.000001'
         '&fields1=f1,f2,f3&fields2=f51,f52,f53,f56,f57&klt=101&fqt=1&lmt=3&end=20500101';
     try {
-      final txt = await Net.text(
-        'GET',
-        Uri.parse(url),
-        headers: {
-          'User-Agent':
-              'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 '
-              '(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',
-          'Referer': 'https://quote.eastmoney.com/',
-        },
-        timeout: const Duration(seconds: 12),
+      final uri = Uri.parse(url);
+      final gate = await EmGate.run(
+        uri,
+        () => Net.text(
+          'GET',
+          uri,
+          headers: {
+            'User-Agent':
+                'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 '
+                '(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',
+            'Referer': 'https://quote.eastmoney.com/',
+          },
+          timeout: const Duration(seconds: 12),
+        ),
+        capability: 'life_line',
       );
+      if (!gate.ok) return null;
+      final txt = gate.value!;
       final j = tryJsonDecode(txt);
       final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
       final kl = data?['klines'];

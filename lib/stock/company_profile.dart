@@ -13,6 +13,7 @@ import 'dart:async';
 
 import '../core/net.dart';
 import '../core/util.dart';
+import 'em_gate.dart';
 import 'source_health.dart';
 import 'ttl_cache.dart';
 
@@ -45,24 +46,18 @@ class CompanyProfileSource {
   static const _ua =
       'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
   static const _ref = 'https://emweb.securities.eastmoney.com/';
-  static const _minGapMs = 400;
-  static DateTime? _last;
+  // 2026-12-04：模块内串行器已删除，排队统一交给 [EmGate]（按 host 分桶）。
 
-  Future<T> _serial<T>(Future<T> Function() body) async {
-    final now = DateTime.now();
-    final last = _last;
-    if (last != null) {
-      final gap = now.difference(last).inMilliseconds;
-      if (gap < _minGapMs) {
-        await Future<void>.delayed(Duration(milliseconds: _minGapMs - gap));
-      }
-    }
-    _last = DateTime.now();
-    return body();
+  /// F10 三个接口都从这里出网，排队与重试统一交给 [EmGate]。
+  Future<String> _get(Uri url) async {
+    final r = await EmGate.run(
+      url,
+      () => Net.text('GET', url, headers: {'User-Agent': _ua, 'Referer': _ref}, timeout: const Duration(seconds: 12)),
+      capability: 'company',
+    );
+    if (!r.ok) throw StateError(r.error ?? '未知错误');
+    return r.value!;
   }
-
-  Future<String> _get(Uri url) =>
-      Net.text('GET', url, headers: {'User-Agent': _ua, 'Referer': _ref}, timeout: const Duration(seconds: 12));
 
   Future<CompanyProfileData> full(String symbol) async {
     final key = 'cp|$symbol';
@@ -92,7 +87,7 @@ class CompanyProfileSource {
     if (code == null) return (data: null, error: '代码无效');
     if (!DataSourceHealth.isAvailable('f10', 'overview')) return (data: null, error: '熔断中');
     try {
-      final res = await _serial(() async {
+      final res = await (() async {
         final j = tryJsonDecode(
           await _get(Uri.parse('https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax?code=$code')),
         );
@@ -116,7 +111,7 @@ class CompanyProfileSource {
           },
           error: null,
         );
-      });
+      })();
       if (res.error == null) {
         DataSourceHealth.recordSuccess('f10', 'overview');
       } else {
@@ -138,7 +133,7 @@ class CompanyProfileSource {
       return (boards: <Map<String, dynamic>>[], themes: <Map<String, dynamic>>[], error: '熔断中');
     }
     try {
-      final res = await _serial(() async {
+      final res = await (() async {
         final j = tryJsonDecode(
           await _get(Uri.parse('https://emweb.securities.eastmoney.com/PC_HSF10/CoreConception/PageAjax?code=$code')),
         );
@@ -170,7 +165,7 @@ class CompanyProfileSource {
           return (boards: <Map<String, dynamic>>[], themes: <Map<String, dynamic>>[], error: '返回为空');
         }
         return (boards: boards, themes: themes, error: null);
-      });
+      })();
       if (res.error == null) {
         DataSourceHealth.recordSuccess('f10', 'concepts');
       } else {
@@ -190,7 +185,7 @@ class CompanyProfileSource {
       return (groups: <Map<String, dynamic>>[], date: null, error: '熔断中');
     }
     try {
-      final res = await _serial(() async {
+      final res = await (() async {
         final j = tryJsonDecode(
           await _get(Uri.parse('https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax?code=$code')),
         );
@@ -237,7 +232,7 @@ class CompanyProfileSource {
           return p(a).compareTo(p(b));
         });
         return (groups: groups, date: _dateOnly(latest), error: null);
-      });
+      })();
       if (res.error == null) {
         DataSourceHealth.recordSuccess('f10', 'segments');
       } else {
