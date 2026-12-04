@@ -168,8 +168,7 @@ class StockAnalysis {
     //
     // 空列表时**不输出这个键**：没有背离就是没有，不要给模型一个空数组
     // 让它有机会编一句「暂无量价背离信号」。
-    if (volumeDivergence.isNotEmpty)
-      'volume_divergence': [for (final d in volumeDivergence) d.toJson()],
+    if (volumeDivergence.isNotEmpty) 'volume_divergence': [for (final d in volumeDivergence) d.toJson()],
 
     // ---------- 价格行为（观察维度）----------
     //

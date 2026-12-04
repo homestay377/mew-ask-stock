@@ -9,8 +9,7 @@ import 'package:mewhub/stock/price_action.dart';
 ///  2. 阈值必须与常量一致，改常量时测试会一起提醒
 ///  3. 数据不足 / 一字板 / 零振幅不能崩，也不能瞎判
 void main() {
-  Bar bar(double o, double h, double l, double c, {double v = 1000, String t = ''}) =>
-      Bar(o, h, l, c, v: v, t: t);
+  Bar bar(double o, double h, double l, double c, {double v = 1000, String t = ''}) => Bar(o, h, l, c, v: v, t: t);
 
   group('K 线分类', () {
     test('十字星：实体占比 < 10%', () {
@@ -73,10 +72,7 @@ void main() {
     });
 
     test('横盘震荡 → 交易区间', () {
-      final bars = [
-        for (var i = 0; i < 30; i++)
-          bar(10, 10.5, 9.5, i.isEven ? 10.3 : 9.7, t: 'd$i'),
-      ];
+      final bars = [for (var i = 0; i < 30; i++) bar(10, 10.5, 9.5, i.isEven ? 10.3 : 9.7, t: 'd$i')];
       final v = PriceActionScanner.scan(bars);
       expect(v.cycle, PaCycle.range);
       expect(v.overlapRatio, greaterThanOrEqualTo(PriceActionScanner.rangeOverlap));
@@ -136,10 +132,7 @@ void main() {
     });
 
     test('H 计数不会无限增长（maxCount 限制）', () {
-      final bars = [
-        for (var i = 0; i < 60; i++)
-          bar(10, 10.5 + (i % 3) * 0.2, 9.5, 10.1, t: 'd$i'),
-      ];
+      final bars = [for (var i = 0; i < 60; i++) bar(10, 10.5 + (i % 3) * 0.2, 9.5, 10.1, t: 'd$i')];
       final v = PriceActionScanner.scan(bars);
       expect(v.hlCounts.length, lessThanOrEqualTo(4));
     });

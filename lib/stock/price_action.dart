@@ -469,9 +469,7 @@ class PriceActionScanner {
         level: level,
         followed: followed,
         followCount: followCount,
-        note: followed
-            ? '突破后 $followCount 根仍在突破位之外，视为有跟进'
-            : '突破后没有一根收在突破位之外，属于「突破无跟进」，假突破概率高',
+        note: followed ? '突破后 $followCount 根仍在突破位之外，视为有跟进' : '突破后没有一根收在突破位之外，属于「突破无跟进」，假突破概率高',
       );
     }
     return null;
