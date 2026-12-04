@@ -103,27 +103,19 @@ void main() {
 
   test('限流错误不重试；网络错误重试一次', () async {
     var rateLimitedCalls = 0;
-    final r1 = await EmGate.run<int>(
-      Uri.parse('https://datacenter-web.eastmoney.com/rate'),
-      () async {
-        rateLimitedCalls++;
-        throw StateError('HTTP 429 too many requests');
-      },
-      capability: 'retry_probe',
-    );
+    final r1 = await EmGate.run<int>(Uri.parse('https://datacenter-web.eastmoney.com/rate'), () async {
+      rateLimitedCalls++;
+      throw StateError('HTTP 429 too many requests');
+    }, capability: 'retry_probe');
     expect(rateLimitedCalls, 1, reason: '限流不该重试');
     expect(r1.attempts, 1);
     expect(r1.ok, isFalse);
 
     var networkCalls = 0;
-    final r2 = await EmGate.run<int>(
-      Uri.parse('https://datacenter-web.eastmoney.com/net'),
-      () async {
-        networkCalls++;
-        throw StateError('Connection reset by peer');
-      },
-      capability: 'retry_probe2',
-    );
+    final r2 = await EmGate.run<int>(Uri.parse('https://datacenter-web.eastmoney.com/net'), () async {
+      networkCalls++;
+      throw StateError('Connection reset by peer');
+    }, capability: 'retry_probe2');
     expect(networkCalls, 2, reason: '网络断开应重试一次');
     expect(r2.attempts, 2);
     expect(r2.ok, isFalse);
@@ -147,11 +139,7 @@ void main() {
       capability: 'q1',
       retry: false,
     );
-    final r = await EmGate.run<int>(
-      Uri.parse('https://push2his.eastmoney.com/after'),
-      () async => 7,
-      capability: 'q1',
-    );
+    final r = await EmGate.run<int>(Uri.parse('https://push2his.eastmoney.com/after'), () async => 7, capability: 'q1');
     expect(r.ok, isTrue);
     expect(r.value, 7);
   });

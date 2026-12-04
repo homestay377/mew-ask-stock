@@ -135,7 +135,9 @@ class NewsSource {
           '?industryCode=*&pageSize=$limit&industry=*&rating=&ratingChange='
           '&beginTime=$yr-01-01&endTime=$yr-12-31&pageNo=1&fields=&qType=0&orgCode=&code=$six&rcode=&p=1&pageNum=1',
         );
-        final j = tryJsonDecode(await _get(url, headers: {'Referer': 'https://data.eastmoney.com/report/'}, cap: 'reports'));
+        final j = tryJsonDecode(
+          await _get(url, headers: {'Referer': 'https://data.eastmoney.com/report/'}, cap: 'reports'),
+        );
         final dataField = (j is Map) ? asMap(j)['data'] : null;
         final list = dataField is List ? dataField : const [];
         if (list.isEmpty) return (items: <Map<String, dynamic>>[], error: '返回为空');
@@ -190,46 +192,50 @@ class NewsSource {
 
   // ---------------------------------------------------------------- 龙虎榜席位
   /// 最近交易日龙虎榜买卖席位（游资/机构）。合并买入 TOP 与卖出 TOP。
-  Future<({List<Map<String, dynamic>> items, String? error})> billboardSeats({int limit = 15}) =>
-      _run('billboard_seats', () async {
-        final out = <Map<String, dynamic>>[];
-        var anyError = false;
-        for (final side in ['BUY', 'SELL']) {
-          final url = Uri.parse(
-            'https://datacenter-web.eastmoney.com/api/data/v1/get'
-            '?reportName=RPT_BILLBOARD_DAILYDETAILS$side&columns=ALL&source=WEB&client=WEB'
-            '&pageNumber=1&pageSize=$limit&sortColumns=TRADE_DATE&sortTypes=-1',
+  Future<({List<Map<String, dynamic>> items, String? error})> billboardSeats({int limit = 15}) => _run(
+    'billboard_seats',
+    () async {
+      final out = <Map<String, dynamic>>[];
+      var anyError = false;
+      for (final side in ['BUY', 'SELL']) {
+        final url = Uri.parse(
+          'https://datacenter-web.eastmoney.com/api/data/v1/get'
+          '?reportName=RPT_BILLBOARD_DAILYDETAILS$side&columns=ALL&source=WEB&client=WEB'
+          '&pageNumber=1&pageSize=$limit&sortColumns=TRADE_DATE&sortTypes=-1',
+        );
+        try {
+          final j = tryJsonDecode(
+            await _get(url, headers: {'Referer': 'https://data.eastmoney.com/stock/lhb.html'}, cap: 'billboard_seats'),
           );
-          try {
-            final j = tryJsonDecode(await _get(url, headers: {'Referer': 'https://data.eastmoney.com/stock/lhb.html'}, cap: 'billboard_seats'));
-            final result = (j is Map) ? asMapOrNull(asMap(j)['result']) : null;
-            final list = result?['data'];
-            if (list is List) {
-              for (final e in list) {
-                if (e is! Map) continue;
-                final m = asMap(e);
-                out.add({
-                  'code': asStr(m['SECURITY_CODE']),
-                  'side': side == 'BUY' ? '买' : '卖',
-                  'dept': asStr(m['OPERATEDEPT_NAME']),
-                  if (_num(m['CHANGE_RATE']) != null) 'change_pct': _num(m['CHANGE_RATE']),
-                  if (_num(m['BUY']) != null) 'buy_yi': _yi(m['BUY']),
-                  if (_num(m['SELL']) != null) 'sell_yi': _yi(m['SELL']),
-                  if (_num(m['NET']) != null) 'net_yi': _yi(m['NET']),
-                  if (asStr(m['EXPLANATION']).isNotEmpty) 'reason': asStr(m['EXPLANATION']),
-                });
-              }
+          final result = (j is Map) ? asMapOrNull(asMap(j)['result']) : null;
+          final list = result?['data'];
+          if (list is List) {
+            for (final e in list) {
+              if (e is! Map) continue;
+              final m = asMap(e);
+              out.add({
+                'code': asStr(m['SECURITY_CODE']),
+                'side': side == 'BUY' ? '买' : '卖',
+                'dept': asStr(m['OPERATEDEPT_NAME']),
+                if (_num(m['CHANGE_RATE']) != null) 'change_pct': _num(m['CHANGE_RATE']),
+                if (_num(m['BUY']) != null) 'buy_yi': _yi(m['BUY']),
+                if (_num(m['SELL']) != null) 'sell_yi': _yi(m['SELL']),
+                if (_num(m['NET']) != null) 'net_yi': _yi(m['NET']),
+                if (asStr(m['EXPLANATION']).isNotEmpty) 'reason': asStr(m['EXPLANATION']),
+              });
             }
-          } catch (_) {
-            anyError = true;
           }
-          // 每只股票的席位请求之间留一点间隔。请求本身已过 EmGate，
-          // 这里保留是为了不让一次拉 20 只时全挤在一个队列尾部。
-          await Future<void>.delayed(const Duration(milliseconds: 400));
+        } catch (_) {
+          anyError = true;
         }
-        if (out.isEmpty) return (items: <Map<String, dynamic>>[], error: anyError ? '接口失败' : '返回为空');
-        return (items: out, error: null);
-      });
+        // 每只股票的席位请求之间留一点间隔。请求本身已过 EmGate，
+        // 这里保留是为了不让一次拉 20 只时全挤在一个队列尾部。
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+      if (out.isEmpty) return (items: <Map<String, dynamic>>[], error: anyError ? '接口失败' : '返回为空');
+      return (items: out, error: null);
+    },
+  );
 
   // ---------------------------------------------------------------- 工具
   static String _six(String s) {
