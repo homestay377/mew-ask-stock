@@ -116,11 +116,7 @@ class _SectionBlock extends StatelessWidget {
                     ),
                   ),
                 ),
-              MarkdownView(
-                data: section.body,
-                latex: latex,
-                fontScale: fontScale,
-              ),
+              MarkdownView(data: section.body, latex: latex, fontScale: fontScale),
             ],
           ),
         ),
