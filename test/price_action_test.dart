@@ -41,7 +41,9 @@ void main() {
     });
 
     test('内包柱：被前一根包含', () {
-      final bars = [bar(10, 11, 9, 10.5), bar(10.5, 10.8, 9.5, 10.6)];
+      // 注意：内包柱必须实体够大，否则会先被判成十字星（十字星优先级更高）。
+      // 前一根：高 12 低 9；当前：高 11.5 低 9.5，实体 0.7 / 振幅 2.0 = 35%。
+      final bars = [bar(10, 12, 9, 11), bar(10.5, 11.5, 9.5, 11.2)];
       final r = PriceActionScanner.classify(bars, 1)!;
       expect(r.type, PaBarType.inside);
     });
