@@ -71,7 +71,7 @@ class NewsSource {
       'https://np-listapi.eastmoney.com/comm/web/getFastNewsList'
       '?client=web&biz=web_724&fastColumn=102&sortEnd=&pageSize=$limit&req_trace=1',
     );
-    _get(url, cap: 'fast_news');
+    final j = tryJsonDecode(await _get(url, cap: 'fast_news'));
     final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
     final list = data?['fastNewsList'] ?? data?['list'];
     if (list is! List || list.isEmpty) {
@@ -110,7 +110,7 @@ class NewsSource {
           'https://np-anotice-stock.eastmoney.com/api/security/ann'
           '?sr=-1&page_size=$limit&page_index=1&ann_type=A&client_source=web&stock_list=$six',
         );
-        _get(url, headers: {'Referer': 'https://data.eastmoney.com/'}, cap: 'notices');
+        final j = tryJsonDecode(await _get(url, headers: {'Referer': 'https://data.eastmoney.com/'}, cap: 'notices'));
         final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
         final list = data?['list'];
         if (list is! List || list.isEmpty) return (items: <Map<String, dynamic>>[], error: '返回为空');
@@ -135,7 +135,7 @@ class NewsSource {
           '?industryCode=*&pageSize=$limit&industry=*&rating=&ratingChange='
           '&beginTime=$yr-01-01&endTime=$yr-12-31&pageNo=1&fields=&qType=0&orgCode=&code=$six&rcode=&p=1&pageNum=1',
         );
-        _get(url, headers: {'Referer': 'https://data.eastmoney.com/report/'}, cap: 'reports');
+        final j = tryJsonDecode(await _get(url, headers: {'Referer': 'https://data.eastmoney.com/report/'}, cap: 'reports'));
         final dataField = (j is Map) ? asMap(j)['data'] : null;
         final list = dataField is List ? dataField : const [];
         if (list.isEmpty) return (items: <Map<String, dynamic>>[], error: '返回为空');
@@ -169,7 +169,7 @@ class NewsSource {
           '?type=8201,8202,8194,4,8207,8209,8211,8215,8204,8203,8193,8208,8212,8214'
           '&ut=7eea3edcaed734bea9cbfc24409ed989&pageindex=0&pagesize=100&dpt=wzchanges',
         );
-        _get(url, headers: {'Referer': 'https://quote.eastmoney.com/'}, cap: 'changes');
+        final j = tryJsonDecode(await _get(url, headers: {'Referer': 'https://quote.eastmoney.com/'}, cap: 'changes'));
         final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
         final list = data?['allstock'];
         if (list is! List || list.isEmpty) return (items: <Map<String, dynamic>>[], error: '返回为空');
@@ -201,7 +201,7 @@ class NewsSource {
             '&pageNumber=1&pageSize=$limit&sortColumns=TRADE_DATE&sortTypes=-1',
           );
           try {
-            _get(url, headers: {'Referer': 'https://data.eastmoney.com/stock/lhb.html'}, cap: 'billboard_seats');
+            final j = tryJsonDecode(await _get(url, headers: {'Referer': 'https://data.eastmoney.com/stock/lhb.html'}, cap: 'billboard_seats'));
             final result = (j is Map) ? asMapOrNull(asMap(j)['result']) : null;
             final list = result?['data'];
             if (list is List) {
