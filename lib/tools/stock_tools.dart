@@ -20,6 +20,7 @@ import '../stock/mainline.dart';
 import '../stock/ttl_cache.dart';
 import '../stock/backtest.dart';
 import '../stock/ma_analysis.dart';
+import '../stock/volume_divergence.dart';
 import '../stock/key_level_rejection.dart';
 import '../stock/news_signal.dart';
 import '../stock/layers_matrix.dart';
@@ -743,6 +744,12 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           '这是下跌前兆的概率提示，不是断言——要说清打在哪个位、上影多长，不要说成「一定会跌」。\n'
           '  · `ma_rejection` 是「均线反压」：上涨后 MA5/MA10 已拐头向下，价格反抽打到均线过不去、收在均线下方。'
           '这比单纯碰压力位更凶（趋势转折后的反抽失败），但同样只是概率提示。\n'
+          '5.5) `volume_divergence`：量价背离（价格创新高/新低但量能没跟上）。'
+          '**与第 3 条的背驰是两件事**——背驰比的是 MACD 柱面积并要求围绕中枢，'
+          '量价背离比的是两个极值点的成交量基准，不需要中枢。'
+          '两者都出现要说「共振」，只出现一个就只说那一个，不要互相替代。'
+          '每条都带前/后两个日期、价格、量能与变化百分比，可自行复算；'
+          '它是概率提示，不要说成「一定会跌/涨」。\n'
           '6) `candles` / `patterns` / `weak_to_strong`：证据层。引用时带具体名字与依据，'
           '不要只说「出现了看涨形态」。`weak_to_strong.ok=false` 时把 `gate_failed` 说出来。\n'
           '6.5) `detail.signal_review`：图上历史买卖点的**事后检验**（之后 20 根的最高/最低/收盘）。'
@@ -773,6 +780,9 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final r = await az.analyze(symbol, period: period, useCache: true);
           final ma = MaAnalyzer.analyze(r.series.bars);
           final maText = renderMa(ma);
+          // 量价背离：与缠论背驰并列的证据层，不是替代品。
+          final volDiv = r.volumeDivergence;
+          final volDivText = renderVolumeDivergence(volDiv);
           final rej = KeyLevelRejection.scan(r.series.bars, boxes: r.chan.boxes);
           final rejText = renderKeyRejection(rej);
           final maRej = MaRejectionScanner.scan(r.series.bars);
@@ -787,6 +797,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
           final blocks = <String>[
             r.summary,
             if (maText.isNotEmpty) maText,
+            if (volDivText.isNotEmpty) volDivText,
             if (rejText.isNotEmpty) rejText,
             if (maRejText.isNotEmpty) maRejText,
             if (reviewText.isNotEmpty) reviewText,
@@ -796,6 +807,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
             'detail': {
               ...r.toJson(),
               'ma': ma.toJson(),
+              if (volDiv.isNotEmpty) 'volume_divergence': [for (final x in volDiv) x.toJson()],
               'key_rejection': [for (final x in rej) x.toJson()],
               'ma_rejection': [for (final x in maRej) x.toJson()],
               if (reviews.isNotEmpty) 'signal_review': [for (final x in reviews) x.toJson()],
@@ -1530,6 +1542,14 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
               cf.add(
                 '最近${d.isTop ? '顶' : '底'}背驰 ${fmtNum(d.price)}'
                 '（面积 ${d.areaPrev.toStringAsFixed(1)} → ${d.areaCur.toStringAsFixed(1)}）',
+              );
+            }
+            // 量价背离：与缠论背驰并列，不是替代。两者同向时才算「共振」。
+            if (r.volumeDivergence.isNotEmpty) {
+              final vd = r.volumeDivergence.last;
+              cf.add(
+                '${vd.kind.label} ${vd.curDate} ${fmtNum(vd.curPrice)}'
+                '（量能 ${vd.volumeChangePct >= 0 ? '+' : ''}${vd.volumeChangePct.toStringAsFixed(1)}%）',
               );
             }
             layers.add(

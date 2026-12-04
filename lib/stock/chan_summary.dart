@@ -26,6 +26,7 @@ import 'chart_patterns.dart';
 import 'data_quality.dart';
 import 'stock_fundamental.dart';
 import 'stock_source.dart';
+import 'volume_divergence.dart';
 
 /// 渲染完整摘要。
 ///
@@ -41,6 +42,7 @@ String renderChanSummary(
   List<Fractal> fractals = const [],
   int maxFractals = 4,
   WeakToStrong? weakToStrong,
+  List<VolumeDivergence> volumeDivergence = const [],
 }) {
   if (s.bars.isEmpty) return '【${s.name} ${s.symbol}】本次没有取到 K 线。';
 
@@ -190,7 +192,14 @@ String renderChanSummary(
     b.writeln('限制：${chan.unknownFunctions.length} 个公式函数未实现，依赖它们的判断不可用');
   }
 
-  return b.toString().trimRight();
+    // 量价背离：放在最后，作为独立证据段。
+  final vdText = renderVolumeDivergence(volumeDivergence);
+  if (vdText.isNotEmpty) {
+    b.writeln();
+    b.writeln(vdText);
+  }
+
+return b.toString().trimRight();
 }
 
 /// 给买卖点算一个具体的失效价位。

@@ -15,6 +15,7 @@ import 'chart_patterns.dart';
 import 'data_quality.dart';
 import 'numbers.dart';
 import 'stock_source.dart';
+import 'volume_divergence.dart';
 import 'weak_to_strong.dart';
 
 /// 单个标的的缠论分析结果（含渲染好的中文摘要）。
@@ -30,6 +31,7 @@ class StockAnalysis {
     required this.patterns,
     required this.weakToStrong,
     required this.plan,
+    required this.volumeDivergence,
   });
 
   final KlineSeries series;
@@ -58,6 +60,14 @@ class StockAnalysis {
 
   /// 买入机会合成结果（已含情绪周期，若调用方传入）。
   final BuyPlan plan;
+
+  /// 量价背离（价格创新高/新低，但量能没有跟上）。
+  ///
+  /// **与 `analysis.divergences`（缠论背驰）是两件事**：
+  ///  - 缠论背驰比的是两段同向走势的 MACD 柱面积，要求围绕同一中枢；
+  ///  - 这里比的是两个价格极值点上的成交量基准，不需要中枢。
+  /// 两者可以同时成立，也可以只有一个成立，不要互相替代。
+  final List<VolumeDivergence> volumeDivergence;
 
   Map<String, dynamic> toJson() => {
     'symbol': series.symbol,
@@ -145,6 +155,13 @@ class StockAnalysis {
     // ---------- 弱转强 ----------
     if (weakToStrong != null) 'weak_to_strong': weakToStrong!.toJson(),
 
+    // ---------- 量价背离 ----------
+    //
+    // 空列表时**不输出这个键**：没有背离就是没有，不要给模型一个空数组
+    // 让它有机会编一句「暂无量价背离信号」。
+    if (volumeDivergence.isNotEmpty)
+      'volume_divergence': [for (final d in volumeDivergence) d.toJson()],
+
     // ---------- 买入机会（最终结论）----------
     'buy_plan': plan.toJson(),
 
@@ -225,6 +242,8 @@ class StockAnalyzer {
     final candles = CandlePatterns.scan(series.bars);
     final patterns = ChartPatterns.scan(series.bars, chan.bi);
     final w2s = WeakToStrongScanner.latest(series.bars, boxes: chan.boxes);
+    // 量价背离：纯计算，只读 bars，不参与任何买卖点判定。
+    final volDiv = VolumeDivergenceScanner.scan(series.bars);
 
     final plan = BuyPlanner.plan(
       bars: series.bars,
@@ -249,6 +268,7 @@ class StockAnalyzer {
         patterns: patterns,
         fractals: fractals,
         weakToStrong: w2s,
+        volumeDivergence: volDiv,
       ),
       elapsedMs: sw.elapsedMilliseconds,
       fractals: fractals,
@@ -256,6 +276,7 @@ class StockAnalyzer {
       patterns: patterns,
       weakToStrong: w2s,
       plan: plan,
+      volumeDivergence: volDiv,
     );
   }
 
