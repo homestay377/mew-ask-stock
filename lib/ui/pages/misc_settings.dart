@@ -17,6 +17,7 @@ import '../../stock/source_health.dart';
 import '../chat/model_picker.dart';
 import '../settings/network_options.dart';
 import '../widgets/common.dart';
+
 /// Default model assignments for each background task.
 class DefaultModelsPage extends StatelessWidget {
   const DefaultModelsPage({super.key});
@@ -421,10 +422,7 @@ class _SourceHealthPageState extends State<SourceHealthPage> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Text(
-            t(
-              '所有数字来自真实请求。缺失就是缺失，不补 0。',
-              'Every number here comes from real requests. Missing stays missing.',
-            ),
+            t('所有数字来自真实请求。缺失就是缺失，不补 0。', 'Every number here comes from real requests. Missing stays missing.'),
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),

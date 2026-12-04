@@ -284,7 +284,9 @@ class MarketSource {
       '&sortColumns=TRADE_DATE,BILLBOARD_NET_AMT&sortTypes=-1,-1',
     );
     try {
-      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://data.eastmoney.com/stock/lhb.html'), cap: 'billboard'));
+      final j = tryJsonDecode(
+        await _get(url, headers: _Em.referer('https://data.eastmoney.com/stock/lhb.html'), cap: 'billboard'),
+      );
       final result = (j is Map) ? asMapOrNull(asMap(j)['result']) : null;
       final data = result?['data'];
       if (data is! List || data.isEmpty) return (items: const <Map<String, dynamic>>[], error: '返回为空');
@@ -525,7 +527,9 @@ class MarketSource {
       '&klt=101&fqt=0&end=20500101&lmt=$days',
     );
     try {
-      final j = tryJsonDecode(await _get(url, headers: _Em.referer('https://quote.eastmoney.com/'), cap: 'index_amount'));
+      final j = tryJsonDecode(
+        await _get(url, headers: _Em.referer('https://quote.eastmoney.com/'), cap: 'index_amount'),
+      );
       final data = (j is Map) ? asMapOrNull(asMap(j)['data']) : null;
       final klines = data?['klines'];
       if (klines is! List || klines.isEmpty) {

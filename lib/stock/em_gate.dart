@@ -43,12 +43,7 @@ import 'source_health.dart';
 
 /// 一个 host 的调度策略。
 class EmHostPolicy {
-  const EmHostPolicy({
-    required this.host,
-    required this.gap,
-    this.maxConcurrent = 1,
-    this.retryNetworkOnce = true,
-  });
+  const EmHostPolicy({required this.host, required this.gap, this.maxConcurrent = 1, this.retryNetworkOnce = true});
 
   /// 精确匹配的 host（不含端口）。
   final String host;
