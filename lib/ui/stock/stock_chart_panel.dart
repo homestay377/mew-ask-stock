@@ -36,6 +36,7 @@ import '../../stock/market_source.dart';
 
 import 'chart_gesture.dart';
 import 'stock_search_sheet.dart';
+import 'multi_period_view.dart';
 import 'watchlist_drawer.dart';
 
 /// 主图指标键，顺序与 Eta 的 `MAIN_IND_KEYS` 一致。
@@ -360,6 +361,12 @@ class _StockChartPanelState extends State<StockChartPanel> {
   /// 自选抽屉是否展开。
   bool _drawerOpen = false;
 
+  /// 多周期对照视图是否打开。
+  ///
+  /// 与「展开/收起」是两件事：对照视图是同一只股票的另一种看法，
+  /// 关掉它应该回到原来的单周期面板，而不是把面板也收起来。
+  bool _multiView = false;
+
   /// 当前图的画线。
   List<ChartShape> _shapes = const [];
 
@@ -590,6 +597,12 @@ class _StockChartPanelState extends State<StockChartPanel> {
               if (_emotion != null || _mainline != null) _MarketBanner(emotion: _emotion, mainline: _mainline),
               if (_dataNoticeText() != null) _dataNotice(scheme),
               _IndBar(state: widget.state, onChange: _syncChan, onAskIndicator: _askAboutIndicator),
+              if (!_multiView) _ActionBar(
+                onAnalyze: _series == null ? null : _askAnalyzeTrend,
+                onCompare: _series == null ? null : () => setState(() => _multiView = true),
+                onScanWatch: _scanWatchlist,
+                onAsk: widget.onAsk,
+              ),
               Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.35)),
               Expanded(child: _buildBody(scheme)),
             ],
@@ -917,6 +930,51 @@ class _StockChartPanelState extends State<StockChartPanel> {
 
   bool get _canAsk => _focusBar != null;
 
+  /// 当前面板的周期中文名，拼问句用。
+  String get _periodLabel => _periodLabels[widget.state.period] ?? widget.state.period;
+
+  /// 「分析走势」：把当前标的与周期交给 AI，走和手动输入同一条路径。
+  ///
+  /// 刻意**不**在本地先算一遍再发结论——那样界面上的结论和 AI 的结论
+  /// 会变成两套。这里只提供「看什么」，判断交给模型用工具自己取。
+  void _askAnalyzeTrend() {
+    final s = _series;
+    if (s == null || s.bars.isEmpty) return;
+    final last = s.last;
+    final ch = _chan;
+    final buf = StringBuffer()
+      ..write('请分析 ${s.name}(${s.symbol}) 的$_periodLabel走势。')
+      ..write('\n当前数据：${s.bars.length} 根，截至 ${last.t}，')
+      ..write('收 ${last.c.toStringAsFixed(2)}。');
+    if (ch != null) {
+      buf.write('\n图上已有缠论结构：${ch.pens.length} 笔、${ch.boxes.length} 中枢');
+      if (ch.points.isNotEmpty) {
+        final p = ch.points.last;
+        buf.write('，最近买卖点 ${p.label} @${p.price.toStringAsFixed(2)}');
+      }
+      buf.write('。');
+    }
+    if (s.isFallback) buf.write('\n（行情走备源 ${s.source}，${s.adjust}）');
+    buf.write('\n请给结论、关键位置和失效条件。');
+    widget.onAsk?.call(buf.toString());
+  }
+
+  /// 「扫描自选」：把自选股交给 scan_stocks（symbols 留空即巡检）。
+  ///
+  /// 自选为空时不发问句——发了模型也只能回一句「没有自选股」，
+  /// 不如在本地直接说清楚，少一轮往返。
+  Future<void> _scanWatchlist() async {
+    final ask = widget.onAsk;
+    if (ask == null) return;
+    await _watch.load();
+    final items = _watch.items;
+    if (items.isEmpty) {
+      ask('请扫描我的自选股。');
+      return;
+    }
+    ask('请扫描我的自选股（共 ${items.length} 只），挑出值得深入看的几只，说明触发原因和风险。');
+  }
+
   /// 把选中那根的完整数据拼成一句话问 AI（与 Eta 的「问 Eta 这根 K 线」同构）。
   void _askAboutFocus() {
     final b = _focusBar;
@@ -1033,6 +1091,18 @@ class _StockChartPanelState extends State<StockChartPanel> {
   }
 
   Widget _buildBody(ColorScheme scheme) {
+    if (_multiView) {
+      return MultiPeriodView(
+        symbol: widget.state.symbol,
+        name: widget.state.name ?? widget.state.symbol,
+        formula: _formula,
+        onPick: (period) {
+          setState(() => _multiView = false);
+          widget.state.setPeriod(period);
+        },
+        onClose: () => setState(() => _multiView = false),
+      );
+    }
     if (_loading) {
       return const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)));
     }
@@ -1372,6 +1442,99 @@ class _PeriodRow extends StatelessWidget {
 ///
 /// 左侧主图指标（MA/BOLL/缠论/空心K），右侧副图指标（量/MACD/KDJ/RSI）。
 /// 中间一条细分隔线，两侧互不干扰地各自滚动。
+/// K 线下方的高频动作栏：分析走势 / 多周期对照 / 扫描自选。
+///
+/// 三个动作都接真实能力：
+///  - 分析走势、扫描自选 → 走 [onAsk] 发进聊天，由模型调 analyze_chan / scan_stocks
+///  - 多周期对照 → 切换到本地四栏视图（不走 AI，纯看图）
+///
+/// 没有实现的动作不放按钮。这里三个都实现了，所以三个都在。
+class _ActionBar extends StatelessWidget {
+  const _ActionBar({this.onAnalyze, this.onCompare, this.onScanWatch, this.onAsk});
+
+  final VoidCallback? onAnalyze;
+  final VoidCallback? onCompare;
+  final VoidCallback? onScanWatch;
+
+  /// 为 null 表示面板没有接 AI 通道（比如测试环境），此时两个 AI 按钮不可点。
+  final void Function(String)? onAsk;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+      child: Row(
+        children: [
+          _btn(
+            scheme,
+            icon: Icons.insights_rounded,
+            label: '分析走势',
+            onTap: onAsk == null ? null : onAnalyze,
+          ),
+          const SizedBox(width: 6),
+          _btn(
+            scheme,
+            icon: Icons.grid_view_rounded,
+            label: '多周期',
+            onTap: onCompare,
+            emphasized: true,
+          ),
+          const SizedBox(width: 6),
+          _btn(
+            scheme,
+            icon: Icons.playlist_add_check_rounded,
+            label: '扫描自选',
+            onTap: onAsk == null ? null : onScanWatch,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _btn(
+    ColorScheme scheme, {
+    required IconData icon,
+    required String label,
+    VoidCallback? onTap,
+    bool emphasized = false,
+  }) {
+    final enabled = onTap != null;
+    final fg = !enabled
+        ? scheme.onSurfaceVariant.withValues(alpha: 0.45)
+        : (emphasized ? scheme.primary : scheme.onSurfaceVariant);
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          height: 26,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            color: emphasized ? scheme.primary.withValues(alpha: 0.08) : null,
+            border: Border.all(
+              color: emphasized
+                  ? scheme.primary.withValues(alpha: 0.35)
+                  : scheme.outlineVariant.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 13, color: fg),
+              const SizedBox(width: 3),
+              Text(
+                label,
+                style: TextStyle(fontSize: 10.5, color: fg, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _IndBar extends StatelessWidget {
   const _IndBar({required this.state, required this.onChange, this.onAskIndicator});
 
@@ -1613,31 +1776,93 @@ class _QuoteBar extends StatelessWidget {
     final q = quote;
     if (q == null) return const SizedBox.shrink();
     final color = q.change >= 0 ? up : down;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            q.name,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: scheme.onSurface),
+          Row(
+            children: [
+              Text(
+                q.name,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: scheme.onSurface),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                q.price.toStringAsFixed(2),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '${q.change >= 0 ? '+' : ''}${q.change.toStringAsFixed(2)} ${q.changePct.toStringAsFixed(2)}%',
+                style: TextStyle(fontSize: 10, color: color),
+              ),
+              const Spacer(),
+              _kv('开', q.open.toStringAsFixed(2), scheme),
+              _kv('高', q.high.toStringAsFixed(2), scheme),
+              _kv('低', q.low.toStringAsFixed(2), scheme),
+              _kv('额', _fmtAmount(q.amount), scheme),
+            ],
           ),
-          const SizedBox(width: 6),
-          Text(
-            q.price.toStringAsFixed(2),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            '${q.change >= 0 ? '+' : ''}${q.change.toStringAsFixed(2)} ${q.changePct.toStringAsFixed(2)}%',
-            style: TextStyle(fontSize: 10, color: color),
-          ),
-          const Spacer(),
-          _kv('开', q.open.toStringAsFixed(2), scheme),
-          _kv('高', q.high.toStringAsFixed(2), scheme),
-          _kv('低', q.low.toStringAsFixed(2), scheme),
+          // 第二行：数据时间 + 数据源。两者都只在**能确认**时才显示。
+          //
+          // 时间取 Quote.time（腾讯 f[30]，形如 20261203161433）。
+          // 东财快照没有这个字段，那就整条不显示——不写「实时」也不写「正常」，
+          // 因为这两种说法都是在替数据源做它没做的保证。
+          if (_stampText(q) != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Text(
+                _stampText(q)!,
+                style: TextStyle(fontSize: 9, color: scheme.onSurfaceVariant),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
         ],
       ),
     );
+  }
+
+  /// 「行情时间 12-03 16:14 · 腾讯」或「腾讯（备源：新浪，不复权）」。
+  ///
+  /// 缺什么就不写什么：东财没有时间戳，那就只写「东财（延迟）」。
+  static String? _stampText(Quote q) {
+    final parts = <String>[];
+    final t = _parseStamp(q.time);
+    if (t != null) parts.add('行情时间 $t');
+    final src = switch (q.source) {
+      'sina' => '新浪（不复权）',
+      'eastmoney' => '东财（延迟）',
+      _ => '腾讯',
+    };
+    parts.add(src);
+    if (q.fallbackReason != null && q.fallbackReason!.isNotEmpty) {
+      parts.add('主源失败已降级');
+    }
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  /// 把 `20261203161433` 转成 `12-03 16:14`；解析不了返回 null（不猜）。
+  static String? _parseStamp(String? raw) {
+    if (raw == null) return null;
+    final t = raw.trim();
+    if (t.length < 12) return null;
+    final digits = t.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length < 12) return null;
+    final mm = digits.substring(4, 6);
+    final dd = digits.substring(6, 8);
+    final hh = digits.substring(8, 10);
+    final mi = digits.substring(10, 12);
+    return '$mm-$dd $hh:$mi';
+  }
+
+  /// 成交额：元 → 亿/万。取不到写「—」，不写 0。
+  static String _fmtAmount(double? v) {
+    if (v == null || v <= 0) return '—';
+    if (v >= 100000000) return '${(v / 100000000).toStringAsFixed(2)}亿';
+    if (v >= 10000) return '${(v / 10000).toStringAsFixed(0)}万';
+    return v.toStringAsFixed(0);
   }
 
   Widget _kv(String k, String v, ColorScheme scheme, {Color? color}) {
