@@ -266,7 +266,7 @@ class EmGate {
         'attempt': attempt,
         'ms': ms,
         'outcome': outcome,
-        if (kind != null) 'kind': kind,
+        'kind': ?kind,
       });
       f.writeAsStringSync('$line\n', mode: FileMode.append, flush: false);
     } catch (_) {
