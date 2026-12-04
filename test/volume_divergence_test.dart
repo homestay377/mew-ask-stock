@@ -10,8 +10,7 @@ import 'package:mewhub/stock/volume_divergence.dart';
 ///  2. **把同一个顶的相邻两根当成两个顶**——产生一堆噪音。
 void main() {
   /// 造一根 K 线：给定收盘价与成交量，高低价自动留出一点空间。
-  Bar bar(double c, double v, {String t = ''}) =>
-      Bar(c - 0.1, c + 0.5, c - 0.5, c, v: v, t: t);
+  Bar bar(double c, double v, {String t = ''}) => Bar(c - 0.1, c + 0.5, c - 0.5, c, v: v, t: t);
 
   /// 造一段「先跌后涨再跌」的序列，人为埋入两个高点/两个低点。
   group('顶背离', () {
@@ -100,9 +99,7 @@ void main() {
     });
 
     test('一字板（零振幅）不参与极值判定', () {
-      final bars = <Bar>[
-        for (var i = 0; i < 20; i++) Bar(10, 10, 10, 10, v: 1000, t: 'd$i'),
-      ];
+      final bars = <Bar>[for (var i = 0; i < 20; i++) Bar(10, 10, 10, 10, v: 1000, t: 'd$i')];
       final out = VolumeDivergenceScanner.scan(bars);
       expect(out, isEmpty, reason: '没有振幅就没有顶底，不能报背离');
     });
