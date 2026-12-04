@@ -14,6 +14,7 @@ import 'chanlun.dart';
 import 'chart_patterns.dart';
 import 'data_quality.dart';
 import 'numbers.dart';
+import 'price_action.dart';
 import 'stock_source.dart';
 import 'volume_divergence.dart';
 import 'weak_to_strong.dart';
@@ -32,6 +33,7 @@ class StockAnalysis {
     required this.weakToStrong,
     required this.plan,
     required this.volumeDivergence,
+    required this.priceAction,
   });
 
   final KlineSeries series;
@@ -68,6 +70,13 @@ class StockAnalysis {
   ///  - 这里比的是两个价格极值点上的成交量基准，不需要中枢。
   /// 两者可以同时成立，也可以只有一个成立，不要互相替代。
   final List<VolumeDivergence> volumeDivergence;
+
+  /// 价格行为观察维度（市场周期 / K 线性质 / 突破跟进 / H-L 计数）。
+  ///
+  /// **这不是信号源**：买卖点判定仍只由缠论决定。
+  /// 它的作用是提供「这一根 K 线在背景里意味着什么、突破有没有跟进」这类
+  /// 逐根信息，让模型能解释「为什么这个位置值得等/不值得追」。
+  final PriceActionView priceAction;
 
   Map<String, dynamic> toJson() => {
     'symbol': series.symbol,
@@ -159,7 +168,13 @@ class StockAnalysis {
     //
     // 空列表时**不输出这个键**：没有背离就是没有，不要给模型一个空数组
     // 让它有机会编一句「暂无量价背离信号」。
-    if (volumeDivergence.isNotEmpty) 'volume_divergence': [for (final d in volumeDivergence) d.toJson()],
+    if (volumeDivergence.isNotEmpty)
+      'volume_divergence': [for (final d in volumeDivergence) d.toJson()],
+
+    // ---------- 价格行为（观察维度）----------
+    //
+    // 只在有内容时输出；空视图不给模型编「暂无价格行为特征」的机会。
+    if (!priceAction.isEmpty || priceAction.cycle != PaCycle.unclear) 'price_action': priceAction.toJson(),
 
     // ---------- 买入机会（最终结论）----------
     'buy_plan': plan.toJson(),
@@ -243,6 +258,8 @@ class StockAnalyzer {
     final w2s = WeakToStrongScanner.latest(series.bars, boxes: chan.boxes);
     // 量价背离：纯计算，只读 bars，不参与任何买卖点判定。
     final volDiv = VolumeDivergenceScanner.scan(series.bars);
+    // 价格行为：纯观察，不参与买卖点判定。
+    final paView = PriceActionScanner.scan(series.bars);
 
     final plan = BuyPlanner.plan(
       bars: series.bars,
@@ -276,6 +293,7 @@ class StockAnalyzer {
       weakToStrong: w2s,
       plan: plan,
       volumeDivergence: volDiv,
+      priceAction: paView,
     );
   }
 
