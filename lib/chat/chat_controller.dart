@@ -323,6 +323,11 @@ class ChatController extends ChangeNotifier {
   ///
   /// 只是「提取线索」，不是解析器：真正的规范化在 StockSource.normalize 里做。
   /// 提取不到就返回 null，让路由层按问题本身判断。
+  /// 本轮对话的图表快照提示，`null` = 面板拿不到数据或本轮还没取。
+  ///
+  /// 每轮 `send()` 开始时重置，避免把上一轮看的另一只股票带进来。
+  String? _chartHint;
+
   String? _lastStockSymbol() {
     final text = _lastUserText();
     if (text == null) return null;
@@ -433,6 +438,10 @@ class ChatController extends ChangeNotifier {
 
   Future<void> _generate({String? targetNodeId}) async {
     if (_disposed || _generating) return;
+    // 新一轮生成：上一次的图表快照作废。
+    // 放在这里而不是 send()，是因为 regenerate / 编辑重发 也会走到这条路，
+    // 那两种情况下用户可能已经切换了图表。
+    _chartHint = null;
     _generating = true;
     _epoch++;
     final epoch = _epoch;
@@ -541,6 +550,13 @@ class ChatController extends ChangeNotifier {
       for (; round < maxToolRounds; round++) {
         if (cancel.isCancelled) break;
         final history = [..._conv.currentMessages]..removeLast();
+        // 图表上下文：只在第一轮取，后续工具往返用同一份。
+        //
+        // 每轮都取会让「一轮对话里 8 次模型调用」变成 8 次快照计算；
+        // 而这一轮里用户没有机会切换图表，取一次就够。
+        if (round == 0 && a.enableStockTools) {
+          _chartHint ??= buildChartContextHint(await readCurrentChart());
+        }
         final prompt = PromptBuilder.build(
           settings: settings,
           assistant: a,
@@ -559,6 +575,10 @@ class ChatController extends ChangeNotifier {
             // 取数路由总纲：必须在工具说明之后注入，优先级更高。
             // 规则只写在这里一处，工具层不再各自重复判断。
             if (a.enableStockTools) buildRouteHints(question: _lastUserText(), symbol: _lastStockSymbol()),
+            // 当前图表放在路由之后：路由说「走哪条路」，这里说「用户眼前是什么」。
+            // 顺序不能反——先知道眼前是什么再判路线会更准，但路由是总纲，
+            // 放后面能覆盖掉「图表说 A、问题其实问 B」的情况。
+            ?_chartHint,
           ],
         );
         final params = GenerationParams(

@@ -14,6 +14,8 @@ import '../widgets/cartesian_plot_view.dart';
 import '../widgets/common.dart';
 import '../widgets/image_viewer.dart';
 import '../widgets/markdown_view.dart';
+import 'structured_report.dart';
+import 'structured_report_view.dart';
 import '../widgets/motion.dart';
 import '../widgets/streaming_reveal.dart';
 import 'reasoning_card.dart';
@@ -187,17 +189,36 @@ class MessageBubble extends StatelessWidget {
         case TextPart(:final text):
           final shown = applyRegexes(text, assistant.regexes, RegexScope.assistant, visual: true);
           if (shown.trim().isEmpty) continue;
-          children.add(
-            StreamingReveal(
-              text: shown,
-              streaming: streaming,
-              latex: display.latex,
-              codeWrap: display.codeWrap,
-              lineNumbers: display.codeLineNumbers,
-              fontScale: display.fontScale,
-              fontFamily: fontFamilyFor(display.chatFont),
-            ),
-          );
+          // 回复完成后先看是不是四段式：是就分块渲染，不是就原样走流式显示。
+          //
+          // 只在非流式时判断，因为流式过程中每来一个字都要重新切分，
+          // 标题会在渲染中途反复跳变；而且模型常常先写「结论」再补后面几段，
+          // 中途判断会把半截内容当成完整报告。
+          final sections = streaming ? null : parseStructuredReport(shown);
+          if (sections != null) {
+            children.add(
+              StructuredReportView(
+                sections: sections,
+                latex: display.latex,
+                codeWrap: display.codeWrap,
+                lineNumbers: display.codeLineNumbers,
+                fontScale: display.fontScale,
+                fontFamily: fontFamilyFor(display.chatFont),
+              ),
+            );
+          } else {
+            children.add(
+              StreamingReveal(
+                text: shown,
+                streaming: streaming,
+                latex: display.latex,
+                codeWrap: display.codeWrap,
+                lineNumbers: display.codeLineNumbers,
+                fontScale: display.fontScale,
+                fontFamily: fontFamilyFor(display.chatFont),
+              ),
+            );
+          }
         case ToolPart():
           children.add(
             ToolCard(
