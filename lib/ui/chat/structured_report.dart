@@ -84,10 +84,14 @@ List<ReportSection>? parseStructuredReport(String text) {
   final preamble = StringBuffer();
 
   void flush() {
-    if (curKind == null || curTitle == null) return;
+    // 先取到局部变量：闭包里对捕获变量的类型提升不生效，
+    // 直接用 curKind / curTitle 会被判成可空，去掉 ! 反而编译不过。
+    final kind = curKind;
+    final title = curTitle;
+    if (kind == null || title == null) return;
     final body = buf.toString().trim();
     if (body.isEmpty) return;
-    sections.add(ReportSection(kind: curKind!, title: curTitle!, body: body));
+    sections.add(ReportSection(kind: kind, title: title, body: body));
     buf.clear();
   }
 

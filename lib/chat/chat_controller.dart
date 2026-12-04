@@ -30,6 +30,7 @@ import '../tools/local_tools.dart';
 import '../tools/phone_tools.dart';
 import '../tools/virtual_display_tools.dart';
 import '../tools/mcp.dart';
+import '../stock/chart_context_hint.dart';
 import '../stock/route_injection.dart';
 import '../stock/stock_bridge.dart';
 import '../tools/stock_tools.dart';
