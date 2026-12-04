@@ -52,8 +52,12 @@ class EmHostPolicy {
   /// 理想间隔反推：这里刻意不写成一个能安慰人的小数字。
   final Duration gap;
 
-  /// 同一 host 的并发上限。东财所有接口都按 1 处理，
-  /// 留这个字段是为了以后单独放宽 `push2his`。
+  /// 同一 host 的并发上限。
+  ///
+  /// **当前不生效**：排队器只按 [gap] 发号，真正的并发控制交给「间隔」本身——
+  /// 东财所有接口间隔都 ≥250ms，已经天然串行。保留这个字段是为了以后
+  /// 单独放宽某个 host（比如给 `push2his` 开 2 并发）时有地方写。
+  /// 不删，是为了让策略表读起来是完整的；也不假装它在起作用。
   final int maxConcurrent;
 
   /// 网络类失败（SocketException / SSL EOF / RemoteDisconnected）是否重试一次。
@@ -281,54 +285,53 @@ class EmGate {
   }
 }
 
-/// 单 host 的排队器：串行 + 最小间隔 + 并发上限。
+/// 单 host 的排队器：串行 + 最小间隔。
 ///
-/// 用「排队 Future」而不是「比较时间戳」，因为后者在并发到达时会让
-/// 多个请求同时通过。
+/// ## 为什么不用 `_tail = _tail.then(...)` 那种链式写法
+///
+/// 第一版就是这么写的，结果 CI 上「同一 host 的请求之间有最小间隔」这个用例
+/// 直接 30 秒超时。原因是链式写法把「排队」和「等上一个完成」绑在一起：
+/// 三个并发请求会串成 A→B→C，B 在等 A 的 `then` 回调，而 A 的间隔等待
+/// 又排在 C 后面，互相等，整条链永远走不完。
+///
+/// 这里换成**显式的互斥锁 + 时间戳**：锁只用来算「下一个允许发出的时刻」，
+/// 持有时间是一微秒级，真正的等待在锁外面做。并发到达时它们会拿到递增的
+/// 发射时刻，各自睡到点再发，互不阻塞。
 class _HostQueue {
   _HostQueue(this.policy);
 
   final EmHostPolicy policy;
-  DateTime? _last;
-  Future<void> _tail = Future.value();
-  int _running = 0;
-  final List<Completer<void>> _waiters = [];
 
-  Future<void> acquire() {
-    final turn = _tail.then((_) async {
-      // 并发上限：超了就排队等位置
-      if (_running >= policy.maxConcurrent) {
-        final c = Completer<void>();
-        _waiters.add(c);
-        await c.future;
-      }
-      final last = _last;
-      if (last != null) {
-        final gap = DateTime.now().difference(last);
-        if (gap < policy.gap) {
-          await Future<void>.delayed(policy.gap - gap);
-        }
-      }
-      _last = DateTime.now();
-      _running++;
+  /// 下一个允许发出的时刻。null = 从没发过。
+  DateTime? _nextAllowed;
+
+  /// 保护 [_nextAllowed] 的短锁。只做读改写，不 await 任何 IO。
+  Future<void> _lock = Future.value();
+
+  Future<DateTime> _takeSlot() {
+    final prev = _lock;
+    final done = Completer<void>();
+    _lock = done.future;
+    return prev.then((_) {
+      final now = DateTime.now();
+      final base = _nextAllowed;
+      final at = (base == null || base.isBefore(now)) ? now : base;
+      _nextAllowed = at.add(policy.gap);
+      done.complete();
+      return at;
     });
-    _tail = turn.catchError((_) {});
-    return turn;
   }
 
-  void release() {
-    _running = (_running - 1).clamp(0, policy.maxConcurrent);
-    if (_waiters.isNotEmpty && _running < policy.maxConcurrent) {
-      _waiters.removeAt(0).complete();
+  Future<void> acquire() async {
+    final slot = await _takeSlot();
+    final wait = slot.difference(DateTime.now());
+    if (wait > Duration.zero) {
+      await Future<void>.delayed(wait);
     }
   }
 
   Future<T> run<T>(Future<T> Function() body) async {
     await acquire();
-    try {
-      return await body();
-    } finally {
-      release();
-    }
+    return body();
   }
 }
