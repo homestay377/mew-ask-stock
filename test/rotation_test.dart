@@ -10,12 +10,22 @@ import 'package:mewhub/stock/rotation.dart';
 ///  3. 掉出榜单不被解释为资金撤离
 void main() {
   /// 造一条归档记录。
-  LifeRecord rec(String date, {double? mkt, required List<({String name, double? share, int? limitUp})> sectors}) =>
-      LifeRecord(
-        date: date,
-        marketAmountYi: mkt,
-        sectors: [for (final s in sectors) LifeSector(name: s.name, sharePct: s.share, limitUp: s.limitUp)],
-      );
+  ///
+  /// ★ `amount` 必须给：`LifeStats.expandStreak` 比的是**成交额绝对值**（amountYi），
+  ///   不是占比（sharePct）。只给 share 的话 expandStreak 永远返回 0，
+  ///   「连续放量」就永远不会触发——这个坑我踩过一次。
+  LifeRecord rec(
+    String date, {
+    double? mkt,
+    required List<({String name, double? share, int? limitUp, double? amount})> sectors,
+  }) => LifeRecord(
+    date: date,
+    marketAmountYi: mkt,
+    sectors: [
+      for (final s in sectors)
+        LifeSector(name: s.name, sharePct: s.share, limitUp: s.limitUp, amountYi: s.amount),
+    ],
+  );
 
   group('数据不足', () {
     test('零条归档 → insufficient，且说明原因', () {
@@ -29,7 +39,7 @@ void main() {
 
     test('只有 1 天 → insufficient，不用单日假装有趋势', () {
       final r = RotationAnalyzer.analyze([
-        rec('2026-12-01', mkt: 10000, sectors: [(name: '甲', share: 10, limitUp: 1)]),
+        rec('2026-12-01', mkt: 10000, sectors: [(name: '甲', share: 10, limitUp: 1, amount: 10 * 100)]),
       ]);
       expect(r.state, RotationState.insufficient);
       expect(r.coveredDays, 1);
@@ -44,20 +54,20 @@ void main() {
           '2026-12-01',
           mkt: 10000,
           sectors: [
-            (name: '甲', share: 10, limitUp: 3),
-            (name: '乙', share: 9, limitUp: 2),
-            (name: '丙', share: 8, limitUp: 1),
-            (name: '丁', share: 7, limitUp: 0),
+            (name: '甲', share: 10, limitUp: 3, amount: 10 * 100),
+            (name: '乙', share: 9, limitUp: 2, amount: 9 * 100),
+            (name: '丙', share: 8, limitUp: 1, amount: 8 * 100),
+            (name: '丁', share: 7, limitUp: 0, amount: 7 * 100),
           ],
         ),
         rec(
           '2026-12-02',
           mkt: 12000,
           sectors: [
-            (name: '甲', share: 11, limitUp: 5),
-            (name: '乙', share: 10, limitUp: 4),
-            (name: '丙', share: 9, limitUp: 3),
-            (name: '丁', share: 8, limitUp: 2),
+            (name: '甲', share: 11, limitUp: 5, amount: 11 * 100),
+            (name: '乙', share: 10, limitUp: 4, amount: 10 * 100),
+            (name: '丙', share: 9, limitUp: 3, amount: 9 * 100),
+            (name: '丁', share: 8, limitUp: 2, amount: 8 * 100),
           ],
         ),
       ]);
@@ -72,14 +82,14 @@ void main() {
         rec(
           '2026-12-01',
           mkt: 10000,
-          sectors: [(name: '甲', share: 10, limitUp: 2), (name: '乙', share: 12, limitUp: 5)],
+          sectors: [(name: '甲', share: 10, limitUp: 2, amount: 10 * 100), (name: '乙', share: 12, limitUp: 5, amount: 12 * 100)],
         ),
         rec(
           '2026-12-02',
           mkt: 10200,
-          sectors: [(name: '甲', share: 12, limitUp: 4), (name: '乙', share: 10, limitUp: 3)],
+          sectors: [(name: '甲', share: 12, limitUp: 4, amount: 12 * 100), (name: '乙', share: 10, limitUp: 3, amount: 10 * 100)],
         ),
-        rec('2026-12-03', mkt: 10400, sectors: [(name: '甲', share: 15, limitUp: 7), (name: '乙', share: 8, limitUp: 1)]),
+        rec('2026-12-03', mkt: 10400, sectors: [(name: '甲', share: 15, limitUp: 7, amount: 15 * 100), (name: '乙', share: 8, limitUp: 1, amount: 8 * 100)]),
       ]);
       expect(r.state, RotationState.switching);
       expect(r.stronger.any((s) => s.name == '甲'), isTrue);
@@ -92,17 +102,17 @@ void main() {
         rec(
           '2026-12-01',
           mkt: 10000,
-          sectors: [(name: '甲', share: 10, limitUp: 2), (name: '乙', share: 11, limitUp: 3)],
+          sectors: [(name: '甲', share: 10, limitUp: 2, amount: 10 * 100), (name: '乙', share: 11, limitUp: 3, amount: 11 * 100)],
         ),
         rec(
           '2026-12-02',
           mkt: 10100,
-          sectors: [(name: '甲', share: 12, limitUp: 4), (name: '乙', share: 11, limitUp: 3)],
+          sectors: [(name: '甲', share: 12, limitUp: 4, amount: 12 * 100), (name: '乙', share: 11, limitUp: 3, amount: 11 * 100)],
         ),
         rec(
           '2026-12-03',
           mkt: 10200,
-          sectors: [(name: '甲', share: 15, limitUp: 6), (name: '乙', share: 11, limitUp: 3)],
+          sectors: [(name: '甲', share: 15, limitUp: 6, amount: 15 * 100), (name: '乙', share: 11, limitUp: 3, amount: 11 * 100)],
         ),
       ]);
       expect(r.state, RotationState.watching);
@@ -114,12 +124,12 @@ void main() {
         rec(
           '2026-12-01',
           mkt: 10000,
-          sectors: [(name: '甲', share: 15, limitUp: 3), (name: '乙', share: 12, limitUp: 2)],
+          sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100), (name: '乙', share: 12, limitUp: 2, amount: 12 * 100)],
         ),
         rec(
           '2026-12-02',
           mkt: 10050,
-          sectors: [(name: '甲', share: 15.2, limitUp: 3), (name: '乙', share: 12.1, limitUp: 2)],
+          sectors: [(name: '甲', share: 15.2, limitUp: 3, amount: 15.2 * 100), (name: '乙', share: 12.1, limitUp: 2, amount: 12.1 * 100)],
         ),
       ]);
       expect(r.state, RotationState.continuing);
@@ -130,8 +140,8 @@ void main() {
   group('边界与纪律', () {
     test('掉出榜单不被解释为资金撤离', () {
       final r = RotationAnalyzer.analyze([
-        rec('2026-12-01', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3), (name: '乙', share: 5, limitUp: 1)]),
-        rec('2026-12-02', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3)]),
+        rec('2026-12-01', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100), (name: '乙', share: 5, limitUp: 1, amount: 5 * 100)]),
+        rec('2026-12-02', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100)]),
       ]);
       expect(r.dropped.any((s) => s.name == '乙'), isTrue);
       expect(r.unknown.any((u) => u.contains('不等于资金撤离')), isTrue, reason: '这是最容易被误读的一条，必须写在输出里');
@@ -142,12 +152,12 @@ void main() {
         rec(
           '2026-12-01',
           mkt: 10000,
-          sectors: [(name: '甲', share: 15, limitUp: 3), (name: '乙', share: null, limitUp: 1)],
+          sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100), (name: '乙', share: null, limitUp: 1)],
         ),
         rec(
           '2026-12-02',
           mkt: 10000,
-          sectors: [(name: '甲', share: 15, limitUp: 3), (name: '乙', share: null, limitUp: 1)],
+          sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100), (name: '乙', share: null, limitUp: 1)],
         ),
       ]);
       // 乙 没有 share，不进排名
@@ -157,8 +167,8 @@ void main() {
 
     test('市场成交额缺失 → 明确说明无法区分普涨', () {
       final r = RotationAnalyzer.analyze([
-        rec('2026-12-01', sectors: [(name: '甲', share: 15, limitUp: 3)]),
-        rec('2026-12-02', sectors: [(name: '甲', share: 15, limitUp: 3)]),
+        rec('2026-12-01', sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100)]),
+        rec('2026-12-02', sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100)]),
       ]);
       expect(r.marketEvidence.any((m) => m.contains('缺失')), isTrue);
       expect(r.unknown.any((u) => u.contains('全市场普涨')), isTrue);
@@ -166,16 +176,16 @@ void main() {
 
     test('归档不足 5 天时提示可信度有限', () {
       final r = RotationAnalyzer.analyze([
-        rec('2026-12-01', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3)]),
-        rec('2026-12-02', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3)]),
+        rec('2026-12-01', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100)]),
+        rec('2026-12-02', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100)]),
       ]);
       expect(r.unknown.any((u) => u.contains('建议 ≥5 天')), isTrue);
     });
 
     test('toJson 带 note，明确掉榜不等于撤离', () {
       final r = RotationAnalyzer.analyze([
-        rec('2026-12-01', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3)]),
-        rec('2026-12-02', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3)]),
+        rec('2026-12-01', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100)]),
+        rec('2026-12-02', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100)]),
       ]);
       final j = r.toJson();
       expect(j['note'], contains('不等于资金撤离'));
@@ -188,14 +198,14 @@ void main() {
         rec(
           '2026-12-01',
           mkt: 10000,
-          sectors: [(name: '甲', share: 10, limitUp: 2), (name: '乙', share: 12, limitUp: 5)],
+          sectors: [(name: '甲', share: 10, limitUp: 2, amount: 10 * 100), (name: '乙', share: 12, limitUp: 5, amount: 12 * 100)],
         ),
         rec(
           '2026-12-02',
           mkt: 10200,
-          sectors: [(name: '甲', share: 12, limitUp: 4), (name: '乙', share: 10, limitUp: 3)],
+          sectors: [(name: '甲', share: 12, limitUp: 4, amount: 12 * 100), (name: '乙', share: 10, limitUp: 3, amount: 10 * 100)],
         ),
-        rec('2026-12-03', mkt: 10400, sectors: [(name: '甲', share: 15, limitUp: 7), (name: '乙', share: 8, limitUp: 1)]),
+        rec('2026-12-03', mkt: 10400, sectors: [(name: '甲', share: 15, limitUp: 7, amount: 15 * 100), (name: '乙', share: 8, limitUp: 1, amount: 8 * 100)]),
       ]);
       final text = renderRotation(r);
       expect(text, contains('【主线轮动】'));
