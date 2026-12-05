@@ -24,7 +24,7 @@ library;
 
 /// 一个分节。
 class ReportSection {
-  const ReportSection({required this.kind, required this.title, required this.body});
+  const ReportSection({required this.kind, required this.title, required this.body, this.items = const []});
 
   final ReportSectionKind kind;
 
@@ -33,6 +33,44 @@ class ReportSection {
 
   /// 该节正文（Markdown）。
   final String body;
+
+  /// 仅当 [kind] == risks 时有值：拆出的子项。
+  ///
+  /// 为空表示模型没按子项写，此时按 [body] 原样渲染——
+  /// 不强行猜测哪句话是「删除条件」，那是编。
+  final List<RiskItem> items;
+
+  bool get hasItems => items.isNotEmpty;
+}
+
+/// 「条件与风险」段内的四个子项。
+///
+/// 这四个不是随便分的，它们回答的是**四个不同的问题**：
+///  - 成立条件：什么情况下这个判断是对的
+///  - 失效条件：价格到哪，判断被证伪（= 止损）
+///  - 删除条件：前提变了，整个计划作废（≠ 止损，可能更早）
+///  - 不交易条件：这个位置根本不该动手
+///
+/// 混在一起会让用户以为「只有止损位才需要重新想」，
+/// 实际上「区间中部不交易」这类条件可能更早生效。
+enum RiskSubKind {
+  setup('成立条件'),
+  invalidate('失效条件'),
+  delete('删除条件'),
+  noTrade('不交易条件');
+
+  const RiskSubKind(this.label);
+  final String label;
+}
+
+/// 「条件与风险」段内的一个子项。
+class RiskItem {
+  const RiskItem({required this.kind, required this.text});
+
+  final RiskSubKind kind;
+
+  /// 子项正文（去掉标签后的内容）。
+  final String text;
 }
 
 /// 四段的语义类型。
@@ -91,7 +129,9 @@ List<ReportSection>? parseStructuredReport(String text) {
     if (kind == null || title == null) return;
     final body = buf.toString().trim();
     if (body.isEmpty) return;
-    sections.add(ReportSection(kind: kind, title: title, body: body));
+    // risks 段额外拆子项；拆不出来就 items 为空，按原样渲染。
+    final items = kind == ReportSectionKind.risks ? _parseRiskItems(body) : const <RiskItem>[];
+    sections.add(ReportSection(kind: kind, title: title, body: body, items: items));
     buf.clear();
   }
 
@@ -127,6 +167,44 @@ List<ReportSection>? parseStructuredReport(String text) {
   }
 
   return sections;
+}
+
+/// 从「条件与风险」段正文里拆出四个子项。
+///
+/// 认这几种写法（模型实际会输出的）：
+///  - `成立条件：xxx`
+///  - `- 失效条件：xxx`
+///  - `**删除条件**：xxx`
+///  - `不交易条件：xxx`
+///
+/// 一个都认不出就返回空列表，调用方按原正文渲染。
+/// **不猜**：不把「跌破 62.24」自动归成失效条件，因为那需要语义理解，猜错比不拆更糟。
+List<RiskItem> _parseRiskItems(String body) {
+  final out = <RiskItem>[];
+  for (final rawLine in body.split('\n')) {
+    var line = rawLine.trim();
+    if (line.isEmpty) continue;
+    // 去掉列表前缀
+    line = line.replaceFirst(RegExp(r'^[-*+]\s+'), '');
+    // 去掉包裹的星号：**失效条件**：xxx → 失效条件：xxx
+    //
+    // ★ Dart 的 replaceFirst 替换串不支持 $1 反向引用（那是 JS 语法），
+    //   必须用 replaceFirstMapped 手动拼。
+    final starred = RegExp(r'^\*{1,3}(.+?)\*{1,3}([:：].*)$').firstMatch(line);
+    if (starred != null) {
+      line = '${starred.group(1)}${starred.group(2)}';
+    }
+    for (final kind in RiskSubKind.values) {
+      final label = kind.label;
+      // 匹配「标签：内容」或「标签:内容」
+      if (line.startsWith('$label：') || line.startsWith('$label:')) {
+        final text = line.substring(label.length + 1).trim();
+        if (text.isNotEmpty) out.add(RiskItem(kind: kind, text: text));
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 /// 判断一行是否是四段之一的小标题。

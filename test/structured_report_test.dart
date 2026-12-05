@@ -163,4 +163,108 @@ void main() {
       expect(r.any((s) => s.title == '失效条件'), isTrue);
     });
   });
+
+  group('条件与风险的四个子项', () {
+    test('标准写法：四个子项都能拆出来', () {
+      final r = parseStructuredReport('''
+## 结论
+交易区间内偏多。
+
+## 图表证据
+日线 2026-11-18 收 74.1，中枢 ZG 71.74。
+
+## 关键位置
+压力 71.74，支撑 62.24。
+
+## 条件与风险
+成立条件：收盘站回 71.74 上方且次日有跟进。
+失效条件：跌破 62.24 则日线笔结构失效。
+删除条件：放量跌破 68.5 则区间假设不成立，整个计划作废。
+不交易条件：区间中部，风险回报不清。
+''');
+      expect(r, isNotNull);
+      final risk = r!.firstWhere((s) => s.kind == ReportSectionKind.risks);
+      expect(risk.hasItems, isTrue);
+      expect(risk.items.length, 4);
+      expect(risk.items[0].kind, RiskSubKind.setup);
+      expect(risk.items[1].kind, RiskSubKind.invalidate);
+      expect(risk.items[2].kind, RiskSubKind.delete);
+      expect(risk.items[3].kind, RiskSubKind.noTrade);
+      expect(risk.items[2].text, contains('68.5'));
+      expect(risk.items[3].text, contains('区间中部'));
+    });
+
+    test('带列表前缀与星号也能认', () {
+      final r = parseStructuredReport('''
+## 结论
+偏多。
+
+## 证据
+三买成立。
+
+## 条件与风险
+- **成立条件**：站上 71.74。
+- 失效条件：跌破 62.24。
+* 删除条件：放量破 68.5。
+''');
+      expect(r, isNotNull);
+      final risk = r!.firstWhere((s) => s.kind == ReportSectionKind.risks);
+      expect(risk.items.length, 3);
+      expect(risk.items.first.kind, RiskSubKind.setup);
+      expect(risk.items.first.text, contains('71.74'));
+    });
+
+    test('模型没按子项写 → items 为空，正文原样保留', () {
+      final r = parseStructuredReport('''
+## 结论
+偏多。
+
+## 证据
+三买成立。
+
+## 条件与风险
+注意风险，跌破 62 就要小心。
+''');
+      expect(r, isNotNull);
+      final risk = r!.firstWhere((s) => s.kind == ReportSectionKind.risks);
+      // 一个子项都认不出：不猜，交给原正文渲染
+      expect(risk.hasItems, isFalse);
+      expect(risk.body, contains('跌破 62'));
+    });
+
+    test('子项内容为空时不收录（避免空行）', () {
+      final r = parseStructuredReport('''
+## 结论
+偏多。
+
+## 证据
+三买成立。
+
+## 条件与风险
+成立条件：
+失效条件：跌破 62.24。
+删除条件：破 68.5。
+''');
+      expect(r, isNotNull);
+      final risk = r!.firstWhere((s) => s.kind == ReportSectionKind.risks);
+      // 「成立条件：」后面没内容，不应收录
+      expect(risk.items.length, 2);
+      expect(risk.items.first.kind, RiskSubKind.invalidate);
+    });
+
+    test('非 risks 段不受子项解析影响', () {
+      final r = parseStructuredReport('''
+## 结论
+成立条件：这句话出现在结论段，不应被拆成子项。
+
+## 证据
+三买成立。
+
+## 条件与风险
+失效条件：跌破 62.24。
+''');
+      expect(r, isNotNull);
+      expect(r![0].items, isEmpty);
+    });
+  });
 }
