@@ -29,15 +29,10 @@ void main() {
   );
 
   /// 造一个中枢。
-  ChanBox box(int s, int e, double zg, double zd) =>
-      ChanBox(tag: '红', s: s, e: e, zg: zg, zd: zd, mid: (zg + zd) / 2);
+  ChanBox box(int s, int e, double zg, double zd) => ChanBox(tag: '红', s: s, e: e, zg: zg, zd: zd, mid: (zg + zd) / 2);
 
   /// 把中枢 + 笔 + K 线打包成 ChanResult。
-  ChanResult result({
-    required List<Bar> bars,
-    List<ChanBox> boxes = const [],
-    List<Bi> bis = const [],
-  }) => ChanResult(
+  ChanResult result({required List<Bar> bars, List<ChanBox> boxes = const [], List<Bi> bis = const []}) => ChanResult(
     pens: const [],
     boxes: boxes,
     bi: bis,
@@ -142,10 +137,7 @@ void main() {
     });
 
     test('价格在 ZD 之下 → 中枢下方', () {
-      final bars = [
-        for (var i = 0; i < 19; i++) bar(10),
-        bar(5),
-      ];
+      final bars = [for (var i = 0; i < 19; i++) bar(10), bar(5)];
       final r = ChanAnalyzer.analyze(
         bars: bars,
         chan: result(bars: bars, boxes: [box(0, 10, 11, 9)]),
@@ -154,10 +146,7 @@ void main() {
     });
 
     test('价格在区间内 → 中枢内', () {
-      final bars = [
-        for (var i = 0; i < 19; i++) bar(10),
-        bar(10),
-      ];
+      final bars = [for (var i = 0; i < 19; i++) bar(10), bar(10)];
       final r = ChanAnalyzer.analyze(
         bars: bars,
         chan: result(bars: bars, boxes: [box(0, 10, 11, 9)]),
@@ -167,14 +156,20 @@ void main() {
 
     test('没有中枢 → 无中枢（不是「中枢内」）', () {
       final bars = [for (var i = 0; i < 20; i++) bar(10)];
-      final r = ChanAnalyzer.analyze(bars: bars, chan: result(bars: bars));
+      final r = ChanAnalyzer.analyze(
+        bars: bars,
+        chan: result(bars: bars),
+      );
       expect(r.position, '无中枢');
     });
   });
 
   group('空数据与边界', () {
     test('零根 K 线不崩，返回空结构', () {
-      final r = ChanAnalyzer.analyze(bars: const [], chan: result(bars: const []));
+      final r = ChanAnalyzer.analyze(
+        bars: const [],
+        chan: result(bars: const []),
+      );
       expect(r.boxes, isEmpty);
       expect(r.points, isEmpty);
       expect(r.divergences, isEmpty);

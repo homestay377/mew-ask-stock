@@ -46,11 +46,7 @@ void main() {
   group('数据不足', () {
     test('历史长度不够 → 返回 insufficient，不给胜率', () {
       final bars = [for (var i = 0; i < 100; i++) bar(10)];
-      final r = Backtester.run(
-        symbol: 'test',
-        bars: bars,
-        analyze: emptyChan,
-      );
+      final r = Backtester.run(symbol: 'test', bars: bars, analyze: emptyChan);
       expect(r.sufficient, isFalse);
       expect(r.trades, isEmpty);
       expect(r.note, contains('历史数据不足'));
@@ -59,12 +55,7 @@ void main() {
     test('没有信号 → 返回空结果，note 说明', () {
       // 300 根平盘，分析器永远返回空 → 没有买点
       final bars = [for (var i = 0; i < 300; i++) bar(10)];
-      final r = Backtester.run(
-        symbol: 'test',
-        bars: bars,
-        analyze: emptyChan,
-        step: 20,
-      );
+      final r = Backtester.run(symbol: 'test', bars: bars, analyze: emptyChan, step: 20);
       expect(r.trades, isEmpty);
       expect(r.sufficient, isFalse);
       expect(r.note, contains('没有触发信号'));
@@ -91,8 +82,7 @@ void main() {
     test('样本不足时 toJson 不输出胜率字段', () {
       final bars = [for (var i = 0; i < 100; i++) bar(10)];
       final j = Backtester.run(symbol: 'test', bars: bars, analyze: emptyChan).toJson();
-      expect(j.containsKey('win_rate_pct'), isFalse,
-          reason: '样本不足时不该输出胜率，避免被当成结论');
+      expect(j.containsKey('win_rate_pct'), isFalse, reason: '样本不足时不该输出胜率，避免被当成结论');
       expect(j['sufficient'], isFalse);
     });
 
@@ -111,21 +101,14 @@ void main() {
       final text = renderBacktest(r);
       // 空结果走「样本不足」分支：不该出现具体胜率数字（如「胜率 62.5%」）
       expect(text.contains('不给胜率结论'), isTrue);
-      expect(RegExp(r'胜率 \d').hasMatch(text), isFalse,
-          reason: '样本不足时不能出现具体胜率数字');
+      expect(RegExp(r'胜率 \d').hasMatch(text), isFalse, reason: '样本不足时不能出现具体胜率数字');
     });
   });
 
   group('回测参数', () {
     test('holdBars 与 step 会被记录到结果里', () {
       final bars = [for (var i = 0; i < 400; i++) bar(10)];
-      final r = Backtester.run(
-        symbol: 'test',
-        bars: bars,
-        analyze: emptyChan,
-        holdBars: 15,
-        step: 7,
-      );
+      final r = Backtester.run(symbol: 'test', bars: bars, analyze: emptyChan, holdBars: 15, step: 7);
       expect(r.holdBars, 15);
     });
   });

@@ -104,8 +104,7 @@ void main() {
     test('toJson 缺值不输出该键（缺失即沉默）', () {
       final bars = [for (var i = 0; i < 100; i++) bar(10)];
       final j = MaAnalyzer.analyze(bars).toJson();
-      expect(j.containsKey('above_year_line'), isFalse,
-          reason: '不足 250 根时不该出现这个键，而不是写 false');
+      expect(j.containsKey('above_year_line'), isFalse, reason: '不足 250 根时不该出现这个键，而不是写 false');
     });
 
     test('renderMa 空数据返回空串', () {
