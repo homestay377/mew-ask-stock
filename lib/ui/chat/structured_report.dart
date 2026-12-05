@@ -265,7 +265,6 @@ List<RiskItem> _parseRiskItems(String body) {
 ///
 /// 用宽松判据是因为：误报「缺价格行为」比漏报更烦人——用户明明看到了那段，
 /// 却被提示缺失，会开始怀疑这个提示本身。
-library;
 
 /// 报告缺少的部分。
 class ReportGaps {
