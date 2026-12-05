@@ -372,7 +372,11 @@ class LifeLine {
     final date = await lastClosedDate();
     if (date == null) return false;
     if (await has(date)) return false;
-    final r = await MainlineScanner.scan(topSectors: 8);
+    // 归档 15 个板块，与 market_mainline 工具的 top 上限一致。
+    //
+    // 为什么不是 8：只存前 8 名时，第 9-15 名的板块从来没被记录过，
+    // 轮动分析就看不到「新方向从榜外进入」这件事。每天多存 7 行，体积仍是 KB 级。
+    final r = await MainlineScanner.scan(topSectors: 15);
     return _append(_recordOf(date, r));
   }
 
