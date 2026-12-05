@@ -204,11 +204,7 @@ class _RiskRow extends StatelessWidget {
           ),
           Text(
             item.kind.label,
-            style: TextStyle(
-              fontSize: 10 * fontScale,
-              fontWeight: FontWeight.w600,
-              color: _mark,
-            ),
+            style: TextStyle(fontSize: 10 * fontScale, fontWeight: FontWeight.w600, color: _mark),
           ),
           const SizedBox(width: 4),
           Expanded(

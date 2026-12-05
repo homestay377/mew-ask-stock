@@ -370,8 +370,7 @@ void main() {
 不交易条件：中部。
 ''');
       expect(r, isNotNull);
-      expect(checkReportGaps(r!).missingPriceAction, isTrue,
-          reason: '「区间」「趋势」是缠论自己的话术，不能算价格行为证据');
+      expect(checkReportGaps(r!).missingPriceAction, isTrue, reason: '「区间」「趋势」是缠论自己的话术，不能算价格行为证据');
     });
 
     test('空报告不报警', () {
