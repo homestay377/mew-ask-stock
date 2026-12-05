@@ -120,7 +120,8 @@ class _SectionBlock extends StatelessWidget {
               // 混成一段会让用户以为「只有止损位才需要重新想」。
               // 没有子项（模型没按格式写）就按原正文渲染，不硬猜。
               if (section.hasItems)
-                for (final item in section.items) _RiskRow(item: item, scheme: scheme, fontScale: fontScale, latex: latex)
+                for (final item in section.items)
+                  _RiskRow(item: item, scheme: scheme, fontScale: fontScale, latex: latex)
               else
                 MarkdownView(data: section.body, latex: latex, fontScale: fontScale),
             ],
@@ -169,11 +170,7 @@ class _RiskRow extends StatelessWidget {
           ),
           Text(
             item.kind.label,
-            style: TextStyle(
-              fontSize: 10 * fontScale,
-              fontWeight: FontWeight.w600,
-              color: _mark,
-            ),
+            style: TextStyle(fontSize: 10 * fontScale, fontWeight: FontWeight.w600, color: _mark),
           ),
           const SizedBox(width: 4),
           Expanded(
