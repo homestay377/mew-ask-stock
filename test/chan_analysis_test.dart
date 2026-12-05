@@ -16,27 +16,22 @@ void main() {
   /// 造一根 K 线。
   Bar bar(double c, {String t = ''}) => Bar(c, c + 0.2, c - 0.2, c, v: 1000, t: t);
 
-  /// 造一条笔。
-  Bi bi(int from, int to, double fromPrice, double toPrice, String dir) => Bi(
-    from: from,
-    to: to,
-    fromPrice: fromPrice,
-    toPrice: toPrice,
-    dir: dir,
-    fromType: dir == 'up' ? '底' : '顶',
-    toType: dir == 'up' ? '顶' : '底',
-    len: to - from,
-  );
-
   /// 造一个中枢。
   ChanBox box(int s, int e, double zg, double zd) => ChanBox(tag: '红', s: s, e: e, zg: zg, zd: zd, mid: (zg + zd) / 2);
 
-  /// 把中枢 + 笔 + K 线打包成 ChanResult。
-  ChanResult result({required List<Bar> bars, List<ChanBox> boxes = const [], List<Bi> bis = const []}) => ChanResult(
-    pens: const [],
+  /// 造一个笔端点（penCount 数的是 pens，不是 bi）。
+  PenPoint pen(int idx, double price, String type) => PenPoint(idx: idx, price: price, type: type);
+
+  /// 把中枢 + 笔 + 端点 + K 线打包成 ChanResult。
+  ChanResult result({
+    required List<Bar> bars,
+    List<ChanBox> boxes = const [],
+    List<PenPoint> pens = const [],
+  }) => ChanResult(
+    pens: pens,
     boxes: boxes,
-    bi: bis,
-    stats: ChanStats(bars: bars.length, pens: 0, boxes: boxes.length, errors: 0),
+    bi: const [],
+    stats: ChanStats(bars: bars.length, pens: pens.length, boxes: boxes.length, errors: 0),
     signals: const [],
     points: const [],
     data: <String, Float64List>{},
@@ -120,6 +115,36 @@ void main() {
         ),
       );
       expect(r.boxes[1].evolution, BoxEvolution.fresh);
+    });
+  });
+
+  group('中枢内笔数与高度', () {
+    test('penCount 只数 idx 落在 [s,e] 内的端点', () {
+      final bars = [for (var i = 0; i < 60; i++) bar(10)];
+      final r = ChanAnalyzer.analyze(
+        bars: bars,
+        chan: result(
+          bars: bars,
+          boxes: [box(0, 20, 11, 9)],
+          pens: [
+            pen(0, 9, '底'),
+            pen(5, 11, '顶'),
+            pen(10, 9, '底'),
+            pen(15, 11, '顶'),
+            pen(30, 9, '底'), // 落在中枢跨度外，不该被数进去
+          ],
+        ),
+      );
+      expect(r.boxes.first.penCount, 4);
+    });
+
+    test('中枢高度 = ZG - ZD，可复算', () {
+      final bars = [for (var i = 0; i < 40; i++) bar(10)];
+      final r = ChanAnalyzer.analyze(
+        bars: bars,
+        chan: result(bars: bars, boxes: [box(0, 20, 12.5, 8.5)]),
+      );
+      expect(r.boxes.first.height, closeTo(4.0, 1e-9));
     });
   });
 
