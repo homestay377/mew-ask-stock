@@ -22,8 +22,7 @@ void main() {
     date: date,
     marketAmountYi: mkt,
     sectors: [
-      for (final s in sectors)
-        LifeSector(name: s.name, sharePct: s.share, limitUp: s.limitUp, amountYi: s.amount),
+      for (final s in sectors) LifeSector(name: s.name, sharePct: s.share, limitUp: s.limitUp, amountYi: s.amount),
     ],
   );
 
@@ -82,14 +81,27 @@ void main() {
         rec(
           '2026-12-01',
           mkt: 10000,
-          sectors: [(name: '甲', share: 10, limitUp: 2, amount: 10 * 100), (name: '乙', share: 12, limitUp: 5, amount: 12 * 100)],
+          sectors: [
+            (name: '甲', share: 10, limitUp: 2, amount: 10 * 100),
+            (name: '乙', share: 12, limitUp: 5, amount: 12 * 100),
+          ],
         ),
         rec(
           '2026-12-02',
           mkt: 10200,
-          sectors: [(name: '甲', share: 12, limitUp: 4, amount: 12 * 100), (name: '乙', share: 10, limitUp: 3, amount: 10 * 100)],
+          sectors: [
+            (name: '甲', share: 12, limitUp: 4, amount: 12 * 100),
+            (name: '乙', share: 10, limitUp: 3, amount: 10 * 100),
+          ],
         ),
-        rec('2026-12-03', mkt: 10400, sectors: [(name: '甲', share: 15, limitUp: 7, amount: 15 * 100), (name: '乙', share: 8, limitUp: 1, amount: 8 * 100)]),
+        rec(
+          '2026-12-03',
+          mkt: 10400,
+          sectors: [
+            (name: '甲', share: 15, limitUp: 7, amount: 15 * 100),
+            (name: '乙', share: 8, limitUp: 1, amount: 8 * 100),
+          ],
+        ),
       ]);
       expect(r.state, RotationState.switching);
       expect(r.stronger.any((s) => s.name == '甲'), isTrue);
@@ -102,17 +114,26 @@ void main() {
         rec(
           '2026-12-01',
           mkt: 10000,
-          sectors: [(name: '甲', share: 10, limitUp: 2, amount: 10 * 100), (name: '乙', share: 11, limitUp: 3, amount: 11 * 100)],
+          sectors: [
+            (name: '甲', share: 10, limitUp: 2, amount: 10 * 100),
+            (name: '乙', share: 11, limitUp: 3, amount: 11 * 100),
+          ],
         ),
         rec(
           '2026-12-02',
           mkt: 10100,
-          sectors: [(name: '甲', share: 12, limitUp: 4, amount: 12 * 100), (name: '乙', share: 11, limitUp: 3, amount: 11 * 100)],
+          sectors: [
+            (name: '甲', share: 12, limitUp: 4, amount: 12 * 100),
+            (name: '乙', share: 11, limitUp: 3, amount: 11 * 100),
+          ],
         ),
         rec(
           '2026-12-03',
           mkt: 10200,
-          sectors: [(name: '甲', share: 15, limitUp: 6, amount: 15 * 100), (name: '乙', share: 11, limitUp: 3, amount: 11 * 100)],
+          sectors: [
+            (name: '甲', share: 15, limitUp: 6, amount: 15 * 100),
+            (name: '乙', share: 11, limitUp: 3, amount: 11 * 100),
+          ],
         ),
       ]);
       expect(r.state, RotationState.watching);
@@ -124,12 +145,18 @@ void main() {
         rec(
           '2026-12-01',
           mkt: 10000,
-          sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100), (name: '乙', share: 12, limitUp: 2, amount: 12 * 100)],
+          sectors: [
+            (name: '甲', share: 15, limitUp: 3, amount: 15 * 100),
+            (name: '乙', share: 12, limitUp: 2, amount: 12 * 100),
+          ],
         ),
         rec(
           '2026-12-02',
           mkt: 10050,
-          sectors: [(name: '甲', share: 15.2, limitUp: 3, amount: 15.2 * 100), (name: '乙', share: 12.1, limitUp: 2, amount: 12.1 * 100)],
+          sectors: [
+            (name: '甲', share: 15.2, limitUp: 3, amount: 15.2 * 100),
+            (name: '乙', share: 12.1, limitUp: 2, amount: 12.1 * 100),
+          ],
         ),
       ]);
       expect(r.state, RotationState.continuing);
@@ -140,7 +167,14 @@ void main() {
   group('边界与纪律', () {
     test('掉出榜单不被解释为资金撤离', () {
       final r = RotationAnalyzer.analyze([
-        rec('2026-12-01', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100), (name: '乙', share: 5, limitUp: 1, amount: 5 * 100)]),
+        rec(
+          '2026-12-01',
+          mkt: 10000,
+          sectors: [
+            (name: '甲', share: 15, limitUp: 3, amount: 15 * 100),
+            (name: '乙', share: 5, limitUp: 1, amount: 5 * 100),
+          ],
+        ),
         rec('2026-12-02', mkt: 10000, sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100)]),
       ]);
       expect(r.dropped.any((s) => s.name == '乙'), isTrue);
@@ -198,14 +232,27 @@ void main() {
         rec(
           '2026-12-01',
           mkt: 10000,
-          sectors: [(name: '甲', share: 10, limitUp: 2, amount: 10 * 100), (name: '乙', share: 12, limitUp: 5, amount: 12 * 100)],
+          sectors: [
+            (name: '甲', share: 10, limitUp: 2, amount: 10 * 100),
+            (name: '乙', share: 12, limitUp: 5, amount: 12 * 100),
+          ],
         ),
         rec(
           '2026-12-02',
           mkt: 10200,
-          sectors: [(name: '甲', share: 12, limitUp: 4, amount: 12 * 100), (name: '乙', share: 10, limitUp: 3, amount: 10 * 100)],
+          sectors: [
+            (name: '甲', share: 12, limitUp: 4, amount: 12 * 100),
+            (name: '乙', share: 10, limitUp: 3, amount: 10 * 100),
+          ],
         ),
-        rec('2026-12-03', mkt: 10400, sectors: [(name: '甲', share: 15, limitUp: 7, amount: 15 * 100), (name: '乙', share: 8, limitUp: 1, amount: 8 * 100)]),
+        rec(
+          '2026-12-03',
+          mkt: 10400,
+          sectors: [
+            (name: '甲', share: 15, limitUp: 7, amount: 15 * 100),
+            (name: '乙', share: 8, limitUp: 1, amount: 8 * 100),
+          ],
+        ),
       ]);
       final text = renderRotation(r);
       expect(text, contains('【主线轮动】'));
