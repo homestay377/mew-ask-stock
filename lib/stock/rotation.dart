@@ -225,9 +225,7 @@ class RotationAnalyzer {
         supports: const [],
         against: const [],
         unknown: [
-          records.isEmpty
-              ? '还没有任何归档记录（打开 App 后每晚才会归档一行）'
-              : '只有 1 天归档（${records.first.date}），无法比较前后变化',
+          records.isEmpty ? '还没有任何归档记录（打开 App 后每晚才会归档一行）' : '只有 1 天归档（${records.first.date}），无法比较前后变化',
           '需要至少 2 个交易日的归档才能判断轮动',
         ],
         coveredDays: records.length,
@@ -242,10 +240,7 @@ class RotationAnalyzer {
     final rankPrev = _rankMap(prev);
 
     // ---- 2. 所有出现过的板块名 ----
-    final names = <String>{
-      for (final s in now.sectors) s.name,
-      for (final s in prev.sectors) s.name,
-    };
+    final names = <String>{for (final s in now.sectors) s.name, for (final s in prev.sectors) s.name};
 
     final shifts = <SectorShift>[];
     for (final n in names) {
@@ -269,8 +264,7 @@ class RotationAnalyzer {
     // ---- 3. 分组 ----
     final stronger = shifts.where(_isStronger).toList()
       ..sort((a, b) => (b.shareDelta ?? 0).compareTo(a.shareDelta ?? 0));
-    final weaker = shifts.where(_isWeaker).toList()
-      ..sort((a, b) => (a.shareDelta ?? 0).compareTo(b.shareDelta ?? 0));
+    final weaker = shifts.where(_isWeaker).toList()..sort((a, b) => (a.shareDelta ?? 0).compareTo(b.shareDelta ?? 0));
     final entered = shifts.where((s) => s.isNewEntry).toList();
     final dropped = shifts.where((s) => s.isDropped).toList();
 
