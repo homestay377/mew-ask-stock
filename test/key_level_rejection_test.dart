@@ -14,8 +14,7 @@ import 'package:mewhub/stock/key_level_rejection.dart';
 ///  2. severity 的判定阈值不能漂
 void main() {
   /// 造一根 K 线。
-  Bar bar(double o, double h, double l, double c, {String t = ''}) =>
-      Bar(o, h, l, c, v: 1000, t: t);
+  Bar bar(double o, double h, double l, double c, {String t = ''}) => Bar(o, h, l, c, v: 1000, t: t);
 
   /// 造一段横盘，让均线收敛到 ~10 元，作为「关键位」。
   ///
@@ -23,8 +22,9 @@ void main() {
   ///   实体 0.02 / 振幅 0.04，上影只有 0.01 = 25% < 45% 门槛。
   ///   早先写成 h=px+0.05 时上影占 50%，每根都算「长上影」，
   ///   导致「短上影不报」这类用例全部误报——测试数据构造错的坑。
-  List<Bar> flat(int n, {double px = 10}) =>
-      [for (var i = 0; i < n; i++) bar(px - 0.01, px + 0.02, px - 0.02, px + 0.01, t: 'd$i')];
+  List<Bar> flat(int n, {double px = 10}) => [
+    for (var i = 0; i < n; i++) bar(px - 0.01, px + 0.02, px - 0.02, px + 0.01, t: 'd$i'),
+  ];
 
   group('阈值锁定', () {
     test('常量与口径一致', () {
@@ -87,10 +87,7 @@ void main() {
 
     test('命中 2 个以上关键位 → severity 强', () {
       // 让 MA20/MA60/MA120 全部收敛在 10 附近，一根长上影同时穿过
-      final bars = [
-        ...flat(130),
-        bar(10.0, 10.8, 9.9, 10.02),
-      ];
+      final bars = [...flat(130), bar(10.0, 10.8, 9.9, 10.02)];
       final r = KeyLevelRejection.scan(bars);
       if (r.isNotEmpty) {
         final hit = r.last;
@@ -105,10 +102,7 @@ void main() {
 
   group('输出纪律', () {
     test('toJson 带「概率提示不是断言」的说明', () {
-      final bars = [
-        ...flat(25),
-        bar(10.0, 10.6, 9.95, 10.05),
-      ];
+      final bars = [...flat(25), bar(10.0, 10.6, 9.95, 10.05)];
       final r = KeyLevelRejection.scan(bars);
       if (r.isNotEmpty) {
         final j = r.last.toJson();
@@ -122,10 +116,7 @@ void main() {
     });
 
     test('render 带免责说明', () {
-      final bars = [
-        ...flat(25),
-        bar(10.0, 10.6, 9.95, 10.05),
-      ];
+      final bars = [...flat(25), bar(10.0, 10.6, 9.95, 10.05)];
       final text = renderKeyRejection(KeyLevelRejection.scan(bars));
       if (text.isNotEmpty) {
         expect(text, contains('【关键位长上影】'));
