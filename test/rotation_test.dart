@@ -186,12 +186,18 @@ void main() {
         rec(
           '2026-12-01',
           mkt: 10000,
-          sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100), (name: '乙', share: null, limitUp: 1, amount: null)],
+          sectors: [
+            (name: '甲', share: 15, limitUp: 3, amount: 15 * 100),
+            (name: '乙', share: null, limitUp: 1, amount: null),
+          ],
         ),
         rec(
           '2026-12-02',
           mkt: 10000,
-          sectors: [(name: '甲', share: 15, limitUp: 3, amount: 15 * 100), (name: '乙', share: null, limitUp: 1, amount: null)],
+          sectors: [
+            (name: '甲', share: 15, limitUp: 3, amount: 15 * 100),
+            (name: '乙', share: null, limitUp: 1, amount: null),
+          ],
         ),
       ]);
       // 乙 没有 share，不进排名
