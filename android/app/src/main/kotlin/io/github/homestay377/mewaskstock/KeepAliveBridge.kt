@@ -126,25 +126,25 @@ internal object FloatingBadge {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(12), dp(6))
+            setPadding(dp(6), dp(4), dp(9), dp(4))
             background = GradientDrawable().apply {
-                cornerRadius = dp(22).toFloat()
+                cornerRadius = dp(16).toFloat()
                 setColor(0xCC1A1A1A.toInt())
                 setStroke(dp(1), 0x33FFFFFF)
             }
         }
         val icon = ImageView(context).apply {
             setImageDrawable(runCatching { context.packageManager.getApplicationIcon(context.packageName) }.getOrNull())
-            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+            layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
         }
         val text = TextView(context).apply {
             this.text = status.ifBlank { "AI 正在操作" }
             setTextColor(0xFFFFFFFF.toInt())
-            textSize = 12f
+            textSize = 10f
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(8), 0, 0, 0)
-            maxWidth = dp(180)
+            setPadding(dp(5), 0, 0, 0)
+            maxWidth = dp(120)
         }
         row.addView(icon)
         row.addView(text)

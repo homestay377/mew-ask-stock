@@ -25,12 +25,7 @@ class VirtualDisplayOverlay extends StatefulWidget {
 }
 
 class _VirtualDisplayOverlayState extends State<VirtualDisplayOverlay> {
-  /// 缩略图宽度。
-  ///
-  /// 104 → 72：原来 104dp 宽 × 手机 9:19.5 比例 = 约 225dp 高，
-  /// 在聊天页上盖住小半屏，比它承担的作用（「AI 正在操作另一块屏」的提示）大得多。
-  /// 72dp 宽时高度约 156dp，仍然能看出界面轮廓，但不挡内容。
-  static const double _thumbW = 72;
+  static const double _thumbW = 104;
   static const double _edge = 10;
 
   bool _expanded = false;
@@ -41,8 +36,7 @@ class _VirtualDisplayOverlayState extends State<VirtualDisplayOverlay> {
   /// 缩略图高度 = 宽度 × 画面高宽比；还没有画面时按常见手机比例估一个。
   double get _thumbH {
     final ratio = VirtualDisplayShot.aspect.value ?? (2772 / 1280);
-    // 上限 200 是硬顶：比例异常（比如拿到的是横屏截图）时不要长成一整条。
-    return (_thumbW * ratio).clamp(96.0, 200.0).toDouble();
+    return (_thumbW * ratio).clamp(140.0, 320.0).toDouble();
   }
 
   void _drag(Size size, Offset delta) {
@@ -95,7 +89,7 @@ class _VirtualDisplayOverlayState extends State<VirtualDisplayOverlay> {
                   ),
                   child: VirtualDisplayPreview(channel: widget.channel, width: _thumbW, fit: BoxFit.cover, radius: 16),
                 ),
-                Positioned(top: -4, right: -4, child: _closeButton()),
+                Positioned(top: 2, right: 2, child: _closeButton()),
               ],
             ),
           ),
@@ -177,20 +171,13 @@ class _VirtualDisplayOverlayState extends State<VirtualDisplayOverlay> {
         setState(() => _expanded = false);
         VirtualDisplayOverlayState.hide();
       },
-      // 视觉上是 23dp 的小圆点，但触控区扩到 44dp：
-      // 72dp 宽的缩略图上，23dp 的点击目标太难点中（手指约 9mm）。
-      // 用 behavior: opaque + 外扩 padding 把命中区做大，视觉尺寸不变。
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Container(
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: onDark ? Colors.black45 : Colors.black.withValues(alpha: 0.45),
-          ),
-          child: Icon(Icons.close_rounded, size: onDark ? 20 : 12, color: Colors.white),
+      child: Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: onDark ? Colors.black45 : Colors.black.withValues(alpha: 0.45),
         ),
+        child: Icon(Icons.close_rounded, size: onDark ? 20 : 13, color: Colors.white),
       ),
     );
   }
