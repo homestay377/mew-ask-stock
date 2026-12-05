@@ -35,6 +35,7 @@ class StructuredReportView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final gaps = checkReportGaps(sections);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -50,6 +51,39 @@ class StructuredReportView extends StatelessWidget {
             fontFamily: fontFamily,
           ),
         ],
+        // 完整性提示：只如实说缺什么，不替模型补内容。
+        if (!gaps.isEmpty) ...[
+          const SizedBox(height: 8),
+          _GapHint(text: gaps.hint, scheme: scheme, fontScale: fontScale),
+        ],
+      ],
+    );
+  }
+}
+
+/// 报告缺块的提示行。
+///
+/// 用中性灰而不是警告色：这不是错误，是「这份分析没做完」的说明。
+/// 用红色会让用户以为数据出问题了。
+class _GapHint extends StatelessWidget {
+  const _GapHint({required this.text, required this.scheme, required this.fontScale});
+
+  final String text;
+  final ColorScheme scheme;
+  final double fontScale;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(Icons.info_outline_rounded, size: 11 * fontScale, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(fontSize: 10.5 * fontScale, color: scheme.onSurfaceVariant),
+          ),
+        ),
       ],
     );
   }
@@ -120,8 +154,7 @@ class _SectionBlock extends StatelessWidget {
               // 混成一段会让用户以为「只有止损位才需要重新想」。
               // 没有子项（模型没按格式写）就按原正文渲染，不硬猜。
               if (section.hasItems)
-                for (final item in section.items)
-                  _RiskRow(item: item, scheme: scheme, fontScale: fontScale, latex: latex)
+                for (final item in section.items) _RiskRow(item: item, scheme: scheme, fontScale: fontScale, latex: latex)
               else
                 MarkdownView(data: section.body, latex: latex, fontScale: fontScale),
             ],
@@ -170,7 +203,11 @@ class _RiskRow extends StatelessWidget {
           ),
           Text(
             item.kind.label,
-            style: TextStyle(fontSize: 10 * fontScale, fontWeight: FontWeight.w600, color: _mark),
+            style: TextStyle(
+              fontSize: 10 * fontScale,
+              fontWeight: FontWeight.w600,
+              color: _mark,
+            ),
           ),
           const SizedBox(width: 4),
           Expanded(

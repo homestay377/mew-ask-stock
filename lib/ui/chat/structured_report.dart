@@ -246,3 +246,77 @@ List<RiskItem> _parseRiskItems(String body) {
   }
   return null;
 }
+
+/// 报告完整性检查：找出「该写但没写」的部分。
+///
+/// ## 为什么要在界面侧检查
+///
+/// 提示词要求「图表证据必须同时包含缠论与价格行为」，但那只是**建议**。
+/// 模型完全可以只写缠论就交差，而且看起来还挺完整——用户不会发现少了东西。
+///
+/// 所以在渲染前做一次确定性检查：认得出是缠论分析、却完全没有价格行为相关表述，
+/// 就在界面上标一行提示。**不改写内容、不替模型补**，只如实告诉用户「这份分析缺一块」。
+///
+/// ## 判据（刻意宽松，宁可漏报不误报）
+///
+/// 只要出现下列任一表述，就算写了价格行为：
+///  交易区间 / 区间 / 趋势 / 通道 / 方向不明 / 突破跟进 / 无跟进 / 有跟进 /
+///  趋势棒 / 信号棒 / 外包柱 / 内包柱 / 十字星 / H1 / H2 / L1 / L2 / 价格行为
+///
+/// 用宽松判据是因为：误报「缺价格行为」比漏报更烦人——用户明明看到了那段，
+/// 却被提示缺失，会开始怀疑这个提示本身。
+library;
+
+/// 报告缺少的部分。
+class ReportGaps {
+  const ReportGaps({required this.missingPriceAction});
+
+  /// true = 有缠论内容但完全没有价格行为表述。
+  final bool missingPriceAction;
+
+  bool get isEmpty => !missingPriceAction;
+
+  /// 给界面显示的一行提示。为空表示没缺。
+  String get hint => missingPriceAction ? '这份分析只写了缠论，没有价格行为部分' : '';
+}
+
+/// 检查 [sections] 是否缺价格行为。
+ReportGaps checkReportGaps(List<ReportSection> sections) {
+  final all = sections.map((s) => '${s.title}\n${s.body}').join('\n');
+  if (all.trim().isEmpty) return const ReportGaps(missingPriceAction: false);
+
+  // 没有缠论内容时不做要求：问「这股票代码多少」不该被要求写价格行为
+  if (!_hasChan(all)) return const ReportGaps(missingPriceAction: false);
+
+  return ReportGaps(missingPriceAction: !_hasPriceAction(all));
+}
+
+bool _hasChan(String text) {
+  const keys = ['缠论', '中枢', '背驰', '买点', '卖点', '一笔', '笔级别', 'ZG', 'ZD'];
+  return keys.any(text.contains);
+}
+
+bool _hasPriceAction(String text) {
+  // ★ 不收「区间」「趋势」「通道」这类单字词：它们太泛，
+  //   「中枢区间 62.24~71.74」「下降趋势」都是缠论自己的话术，
+  //   拿它们当价格行为证据会让这个检查永远不报警。
+  const keys = [
+    '价格行为',
+    '交易区间',
+    '趋势棒',
+    '信号棒',
+    '外包柱',
+    '内包柱',
+    '十字星',
+    '突破跟进',
+    '无跟进',
+    '有跟进',
+    '假突破',
+    '重叠率',
+    'H1',
+    'H2',
+    'L1',
+    'L2',
+  ];
+  return keys.any(text.contains);
+}

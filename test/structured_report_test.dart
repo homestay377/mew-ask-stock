@@ -267,4 +267,115 @@ void main() {
       expect(r![0].items, isEmpty);
     });
   });
+
+  group('完整性检查：缺价格行为', () {
+    test('只写缠论 → 报缺价格行为', () {
+      final r = parseStructuredReport('''
+## 结论
+日线三买成立。
+
+## 图表证据
+缠论：中枢 62.24~71.74，2026-11-18 三买 @71.9。
+
+## 关键位置
+压力 71.74，支撑 62.24。
+
+## 条件与风险
+成立条件：站回 71.74。
+失效条件：跌破 62.24。
+删除条件：放量破 68.5。
+不交易条件：区间中部。
+''');
+      expect(r, isNotNull);
+      final gaps = checkReportGaps(r!);
+      expect(gaps.missingPriceAction, isTrue);
+      expect(gaps.hint, contains('没有价格行为'));
+    });
+
+    test('缠论 + 价格行为 → 不缺', () {
+      final r = parseStructuredReport('''
+## 结论
+交易区间内偏多。
+
+## 图表证据
+缠论：日线中枢 62.24~71.74。
+价格行为：12-02 向上突破后无跟进。
+
+## 关键位置
+压力 71.74。
+
+## 条件与风险
+成立条件：站回 71.74。
+失效条件：跌破 62.24。
+删除条件：放量破 68.5。
+不交易条件：区间中部。
+''');
+      expect(r, isNotNull);
+      expect(checkReportGaps(r!).missingPriceAction, isFalse);
+    });
+
+    test('用「内包柱」这类术语也算写了价格行为', () {
+      final r = parseStructuredReport('''
+## 结论
+日线三买成立。
+
+## 图表证据
+缠论：中枢 62.24~71.74。
+最近 K 线：内包柱，实体 35%。
+
+## 关键位置
+压力 71.74。
+
+## 条件与风险
+成立条件：站回 71.74。
+失效条件：跌破 62.24。
+删除条件：放量破 68.5。
+不交易条件：区间中部。
+''');
+      expect(r, isNotNull);
+      expect(checkReportGaps(r!).missingPriceAction, isFalse);
+    });
+
+    test('没有缠论内容 → 不要求价格行为（事实类问题）', () {
+      final r = parseStructuredReport('''
+## 结论
+这只票代码是 300274。
+
+## 图表证据
+来自腾讯行情。
+
+## 关键位置
+无。
+''');
+      expect(r, isNotNull);
+      // 没有缠论关键词，不该被要求写价格行为
+      expect(checkReportGaps(r!).missingPriceAction, isFalse);
+    });
+
+    test('「中枢区间」「下降趋势」不算价格行为（避免误判通过）', () {
+      final r = parseStructuredReport('''
+## 结论
+偏空。
+
+## 图表证据
+缠论：中枢区间 62~71，下降趋势中。
+
+## 关键位置
+压力 71。
+
+## 条件与风险
+成立条件：站回 71。
+失效条件：跌破 62。
+删除条件：放量破 60。
+不交易条件：中部。
+''');
+      expect(r, isNotNull);
+      expect(checkReportGaps(r!).missingPriceAction, isTrue,
+          reason: '「区间」「趋势」是缠论自己的话术，不能算价格行为证据');
+    });
+
+    test('空报告不报警', () {
+      expect(checkReportGaps(const []).isEmpty, isTrue);
+    });
+  });
 }
