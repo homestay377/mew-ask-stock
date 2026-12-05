@@ -23,21 +23,18 @@ void main() {
   PenPoint pen(int idx, double price, String type) => PenPoint(idx: idx, price: price, type: type);
 
   /// 把中枢 + 笔 + 端点 + K 线打包成 ChanResult。
-  ChanResult result({
-    required List<Bar> bars,
-    List<ChanBox> boxes = const [],
-    List<PenPoint> pens = const [],
-  }) => ChanResult(
-    pens: pens,
-    boxes: boxes,
-    bi: const [],
-    stats: ChanStats(bars: bars.length, pens: pens.length, boxes: boxes.length, errors: 0),
-    signals: const [],
-    points: const [],
-    data: <String, Float64List>{},
-    errors: const [],
-    bars: bars,
-  );
+  ChanResult result({required List<Bar> bars, List<ChanBox> boxes = const [], List<PenPoint> pens = const []}) =>
+      ChanResult(
+        pens: pens,
+        boxes: boxes,
+        bi: const [],
+        stats: ChanStats(bars: bars.length, pens: pens.length, boxes: boxes.length, errors: 0),
+        signals: const [],
+        points: const [],
+        data: <String, Float64List>{},
+        errors: const [],
+        bars: bars,
+      );
 
   group('BoxLevel.fromSpan 阈值', () {
     test('9 / 21 / 60 是分界点，边界值归属要明确', () {
