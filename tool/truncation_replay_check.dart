@@ -1,4 +1,4 @@
-// ignore_for_file: avoid_print, avoid_relative_lib_imports
+// ignore_for_file: avoid_print
 /// 截断回放一致性：同一根 K 线，不该因为"后面还有没有数据"而改变结论。
 ///
 /// 这是未来数据泄漏的唯一硬判据，也是 `docs/chanlun-limits.md` 里写了几段散文
@@ -15,7 +15,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import '../lib/stock/chanlun.dart';
+import 'package:mewhub/stock/chanlun.dart';
 
 const List<int> _cuts = <int>[300, 400, 500, 600];
 
