@@ -132,18 +132,12 @@ void main() {
 
   group('diff：中枢与买卖点', () {
     test('中枢未变 → 未变项', () {
-      final d = ResearchStore.diff(
-        note(boxes: [box(71.74, 62.24)]),
-        note(boxes: [box(71.74, 62.24)]),
-      );
+      final d = ResearchStore.diff(note(boxes: [box(71.74, 62.24)]), note(boxes: [box(71.74, 62.24)]));
       expect(d.unchanged.any((s) => s.contains('未变')), isTrue);
     });
 
     test('中枢区间变了 → 新增不确定性', () {
-      final d = ResearchStore.diff(
-        note(boxes: [box(71.74, 62.24)]),
-        note(boxes: [box(75.00, 65.00)]),
-      );
+      final d = ResearchStore.diff(note(boxes: [box(71.74, 62.24)]), note(boxes: [box(75.00, 65.00)]));
       expect(d.newUncertainty.any((s) => s.contains('最后中枢变了')), isTrue);
     });
 
@@ -156,10 +150,7 @@ void main() {
     });
 
     test('买卖点从列表消失 → 削弱', () {
-      final d = ResearchStore.diff(
-        note(points: [point('三买', '2026-11-18', 71.9)]),
-        note(points: const []),
-      );
+      final d = ResearchStore.diff(note(points: [point('三买', '2026-11-18', 71.9)]), note(points: const []));
       expect(d.weakened.any((s) => s.contains('已不在最近列表')), isTrue);
     });
   });
@@ -232,10 +223,20 @@ void main() {
 
     test('有变化时渲染五类分区', () {
       final d = ResearchStore.diff(
-        note(close: 68.0, structure: '盘整', position: '中枢内', boxes: [box(71.74, 62.24)],
-            opportunities: [opp('三买', 71.9, 62.24, 80.0)]),
-        note(close: 73.0, structure: '趋势', position: '中枢上方', boxes: [box(71.74, 62.24)],
-            opportunities: [opp('三买', 71.9, 62.24, 80.0)]),
+        note(
+          close: 68.0,
+          structure: '盘整',
+          position: '中枢内',
+          boxes: [box(71.74, 62.24)],
+          opportunities: [opp('三买', 71.9, 62.24, 80.0)],
+        ),
+        note(
+          close: 73.0,
+          structure: '趋势',
+          position: '中枢上方',
+          boxes: [box(71.74, 62.24)],
+          opportunities: [opp('三买', 71.9, 62.24, 80.0)],
+        ),
       );
       final text = renderNoteDiff(d);
       expect(text, contains('【与上次比较】'));
@@ -251,8 +252,19 @@ void main() {
       final j = n.toJson();
       // 允许的键（事实）
       const allowed = {
-        'symbol', 'name', 'period', 'analyzed_at', 'data_as_of', 'close',
-        'structure', 'position', 'boxes', 'points', 'opportunities', 'source', 'note',
+        'symbol',
+        'name',
+        'period',
+        'analyzed_at',
+        'data_as_of',
+        'close',
+        'structure',
+        'position',
+        'boxes',
+        'points',
+        'opportunities',
+        'source',
+        'note',
       };
       for (final k in j.keys) {
         expect(allowed.contains(k), isTrue, reason: '出现了计划外的字段「$k」，档案只该存事实');
