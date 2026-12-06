@@ -35,7 +35,6 @@ import '../core/paths.dart';
 import '../core/util.dart';
 import 'buy_opportunity.dart';
 import 'chan_analysis.dart';
-import 'chanlun.dart';
 import 'data_quality.dart';
 import 'stock_source.dart';
 
