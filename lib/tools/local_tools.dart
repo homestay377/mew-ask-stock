@@ -71,7 +71,9 @@ List<AppTool> buildLocalTools(Set<LocalTool> enabled, {bool latex = true}) => [
         int? battery;
         try {
           battery = await Battery().batteryLevel;
-        } catch (e, st) { logCaught(e, st, 'local_tools.device_info'); }
+        } catch (e, st) {
+          logCaught(e, st, 'local_tools.device_info');
+        }
         return jsonEncode({
           'os': Platform.operatingSystem,
           'os_version': Platform.operatingSystemVersion,

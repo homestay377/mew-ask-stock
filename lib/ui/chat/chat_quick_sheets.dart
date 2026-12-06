@@ -167,7 +167,9 @@ void setMcpServerActive(SettingsStore store, McpManager mcp, String assistantId,
 Future<void> connectMcpQuietly(McpManager mcp, McpServerConfig cfg) async {
   try {
     await mcp.ensure(cfg);
-  } catch (e, st) { logCaught(e, st, 'chat_quick_sheets.connectMcpQuietly'); }
+  } catch (e, st) {
+    logCaught(e, st, 'chat_quick_sheets.connectMcpQuietly');
+  }
 }
 
 /// Links a lorebook to one assistant (and makes sure the book itself is on).

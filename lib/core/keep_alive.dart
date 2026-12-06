@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
 import 'log.dart';
 
 /// 保活 + 悬浮图标（Android）。

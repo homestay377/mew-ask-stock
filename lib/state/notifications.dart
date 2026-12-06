@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
 import '../core/log.dart';
 
 /// Local "reply finished" notifications. Permission is requested lazily,

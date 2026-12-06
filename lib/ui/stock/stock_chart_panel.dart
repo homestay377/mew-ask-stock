@@ -915,9 +915,8 @@ class _StockChartPanelState extends State<StockChartPanel> {
     final name = s?.name ?? _quote?.name ?? widget.state.symbol;
     await _watch.add(widget.state.symbol, name);
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text('已加入自选：$name'), duration: const Duration(seconds: 2)));
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text('已加入自选：$name'), duration: const Duration(seconds: 2)));
   }
 
   /// 当前关注的那根 K 线：优先十字光标，其次最后一次点选。

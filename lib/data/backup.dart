@@ -267,7 +267,9 @@ class WebDavClient {
       DateTime? modified;
       try {
         modified = mod == null ? null : HttpDate.parse(mod.trim());
-      } catch (e, st) { logCaught(e, st, 'backup.list'); }
+      } catch (e, st) {
+        logCaught(e, st, 'backup.list');
+      }
       final name = Uri.decodeComponent(href.split('/').where((e) => e.isNotEmpty).last);
       out.add(WebDavFile(name, href, int.tryParse(len ?? '') ?? 0, modified));
     }
