@@ -20,7 +20,6 @@ import '../stock/news_signal.dart';
 import '../stock/layers_matrix.dart';
 import '../stock/signal_review.dart';
 import '../stock/watchlist_store.dart';
-import '../stock/chan_cache.dart';
 import '../stock/stock_analyzer.dart';
 import '../stock/numbers.dart';
 import '../stock/period_resolver.dart';
