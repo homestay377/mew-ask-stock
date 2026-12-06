@@ -1,0 +1,44 @@
+name: Docs
+
+# 主 CI 用 paths-ignore 跳过了 md/docs，所以文档改动以前不会被任何检查覆盖，
+# 结果就是 docs 里引用的文件被删掉/改名后没人发现。
+#
+# 这里只做两类纯文本检查，都不需要 Flutter 工具链：
+#   1) docs_ref_check：反引号引用的文件是否存在；
+#   2) repo_guard_check：README <= 6 KB、单份 doc <= 10 KB、仓库根不得出现常驻指令层。
+on:
+  push:
+    paths:
+      - 'docs/**'
+      - 'README.md'
+      - 'tool/docs_ref_check.dart'
+      - 'tool/repo_guard_check.dart'
+      - '.github/workflows/docs-check.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'README.md'
+      - 'tool/docs_ref_check.dart'
+      - 'tool/repo_guard_check.dart'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refs:
+    name: Doc references and text budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Check dead doc references
+        run: dart tool/docs_ref_check.dart
+
+      - name: Check text budget and no resident instruction layer
+        run: dart tool/repo_guard_check.dart

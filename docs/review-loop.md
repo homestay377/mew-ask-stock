@@ -98,7 +98,9 @@ App 不知道，模型也不知道，用户更拿不到一个可比对的答案�
 ## 怎么自查这套东西没走偏
 
 ```bash
-flutter test test/review_journal_test.dart
+flutter test test/review_journal_test.dart test/review_rules_test.dart
 ```
 
-测试守的就是上面四条口径：先失效后目标、同根双触按失效、窗口未完不下结论、命中率分母只含已定论。
+`review_journal_test` 守账本落盘，`review_rules_test` 守上面四条口径：先失效后目标、
+同根双触按失效、窗口未完不下结论、命中率分母只含已定论。判据本体在
+`tool/review_rules_check.dart`，本地可 `dart tool/review_rules_check.dart` 单独跑。

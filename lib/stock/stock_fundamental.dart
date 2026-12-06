@@ -1,6 +1,6 @@
 /// 基本面数据：估值、财报、龙虎榜。
 ///
-/// 数据源是东财公开接口（免登录），选择依据见 `docs/data-sources.md`：
+/// 数据源是东财公开接口（免登录），选择依据见 `docs/data-source-priority.md`：
 ///  - 估值：`push2delay.eastmoney.com/api/qt/stock/get`
 ///  - 财报：`datacenter-web.eastmoney.com` 的 `RPT_LICO_FN_CPD`
 ///  - 龙虎榜：`RPT_DAILYBILLBOARD_DETAILSNEW`

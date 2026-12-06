@@ -180,21 +180,13 @@ CODELIKE、DTPRICE、NAMELIKE、ZTPRICE
 # 结构回归（笔 / 中枢 / 公式序列逐值对比）
 dart run tool/verify_golden.dart
 
-# 截断回放一致性（需要自己写，模板见下）
+# 未来数据泄漏（截断到 300/400/500/600 根，比对 idx 之前的信号）
+dart tool/truncation_replay_check.dart
 ```
 
-截断回放的基本思路：
-
-```dart
-final full = Chanlun.analyze(allBars, formula);
-for (final T in [300, 400, 500, 600]) {
-  final partial = Chanlun.analyze(allBars.sublist(0, T), formula);
-  // 对比 idx < T 的信号：级别、类型、价格应一致
-}
-```
-
-**判据**：同一个 `idx` 的信号，在「截断到 T」和「全量」两种计算下，
-`label` / `type` / `strength` 必须一致。不一致就是未来数据泄漏。
+截断回放的判据在脚本里，`flutter test test/truncation_replay_test.dart` 也会跑一遍：
+同一个 `idx` 的信号，在「截断到 T」和「全量」两种计算下 `type` / `label` 必须一致。
+不一致就是泄漏，不是误差。中枢右边界 `e` 会随后续 K 线调整（第 8 节第 1 条），不在该判据内。
 
 ## 8. 已知但未修
 

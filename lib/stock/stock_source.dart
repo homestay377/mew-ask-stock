@@ -1,6 +1,6 @@
 /// 行情数据层：A 股 / 港股 / 美股指数 / 伦敦金银。
 ///
-/// 口径与接口选择依据 `docs/data-sources.md`（本机实测，不是照搬旧笔记）：
+/// 口径与接口选择依据 `docs/data-source-priority.md`（本机实测，不是照搬旧笔记）：
 ///  - K 线走腾讯 `fqkline`（日/周/月）和 `mkline`（分钟），UTF-8，稳定
 ///  - 分钟线必须用 `ifzq.gtimg.cn`，`web.ifzq` 会 302 到 `web3` 然后超时
 ///  - 实时快照是 **GBK**，必须 `gbk_bytes.decode`
