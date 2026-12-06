@@ -4,14 +4,11 @@
 library;
 
 import 'dart:convert';
-
-import '../core/util.dart';
 import '../stock/chart_shapes.dart';
 import '../stock/data_quality.dart';
 import '../stock/shape_store.dart';
 import '../stock/numbers.dart';
 import '../stock/period_resolver.dart';
-import '../stock/chanlun.dart';
 import '../stock/stock_bridge.dart';
 import '../stock/stock_source.dart';
 import 'tool.dart';
@@ -381,3 +378,4 @@ Map<String, AppTool> chartToolMap() {
   ];
   return {for (final t in tools) t.name: t};
 }
+
