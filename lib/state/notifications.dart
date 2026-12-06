@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../core/log.dart';
 
 /// Local "reply finished" notifications. Permission is requested lazily,
 /// only when the user turns the option on.
@@ -56,7 +57,9 @@ class Notifier {
           iOS: const DarwinNotificationDetails(presentAlert: false, presentBanner: false),
         ),
       );
-    } catch (_) {}
+    } catch (e, st) {
+      logCaught(e, st, 'notifications.showDone');
+    }
   }
 
   static int _notificationId(String conversationId) =>

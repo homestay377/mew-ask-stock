@@ -4,6 +4,7 @@ import 'dart:io';
 import '../core/paths.dart';
 import '../core/util.dart';
 import 'sub_agent.dart';
+import '../core/log.dart';
 
 /// 子智能体配置的持久化。
 ///
@@ -46,7 +47,9 @@ class SubAgentStore {
       await save(agents);
       try {
         await _flag().writeAsString(DateTime.now().toIso8601String());
-      } catch (_) {}
+      } catch (e, st) {
+        logCaught(e, st, 'sub_agent_store.load');
+      }
     }
     _cache = agents;
     return agents;

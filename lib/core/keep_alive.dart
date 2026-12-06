@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'log.dart';
 
 /// 保活 + 悬浮图标（Android）。
 ///
@@ -67,6 +68,8 @@ class KeepAlive {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _channel.invokeMethod<void>('stop').timeout(_stopTimeout);
-    } catch (_) {}
+    } catch (e, st) {
+      logCaught(e, st, 'keep_alive.stop');
+    }
   }
 }

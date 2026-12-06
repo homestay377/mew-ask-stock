@@ -150,6 +150,8 @@ final AppTool _reviewCheck = AppTool(
    `mfe` / `mae`（窗口内顺向最大涨幅、逆向最大回撤，百分比）、`bars_to_hit`（几根内兑现）、
    `event_date` 与 `event_price`（哪一天、在哪个价位触及的）。这些都是拿 K 线能复算的事实。
 2) `stats` + `calibration`：命中率与一句校准话。
+3) `pending`：还没走完观察窗口的记录清单，带 `bars_left`（还剩几根）。
+   用户问「还有什么没验」「哪些还不能下结论」时，直接念这份清单。
 
 **判定口径（必须原样转述给用户，不要自己改）**：
 - 先看失效位再看目标位；同一根 K 线两端都碰到，按失效算（日线看不出先后，不给自己刷胜率）；
@@ -188,6 +190,7 @@ final AppTool _reviewCheck = AppTool(
           'stats': _statsJson(ReviewStats.of(const <VerifyResult>[])),
           'calibration': calibrate(ReviewStats.of(const <VerifyResult>[])),
           'items': const <Object>[],
+          'pending': const <Object>[],
         });
       }
 
@@ -220,6 +223,10 @@ final AppTool _reviewCheck = AppTool(
         'stats': _statsJson(stats),
         'calibration': calibrate(stats),
         'items': <Object>[for (final r in results) _itemJson(r)],
+        'pending': <Object>[
+          for (final r in results)
+            if (r.outcome == ReviewOutcome.pending) _pendingJson(r),
+        ],
       });
     } catch (e) {
       return jsonEncode(<String, dynamic>{'error': '复盘失败：$e'});
@@ -262,6 +269,28 @@ Map<String, dynamic> _itemJson(VerifyResult r) => <String, dynamic>{
   'note': r.note,
   'basis': r.entry.basis,
 };
+
+/// 待验记录：只写「哪条还没走完、还剩几根、界限在哪」，不带任何倾向。
+Map<String, dynamic> _pendingJson(VerifyResult r) {
+  final left = r.entry.horizon - r.barsSeen;
+  return <String, dynamic>{
+    'id': r.entry.id,
+    'symbol': r.entry.symbol,
+    'name': r.entry.name,
+    'direction': r.entry.direction.label,
+    'period': r.entry.period,
+    'observ_date': r.entry.observDate,
+    'observ_close': r.entry.observClose,
+    'horizon': r.entry.horizon,
+    'bars_seen': r.barsSeen,
+    'bars_left': left < 0 ? 0 : left,
+    'invalidation': r.entry.invalidation,
+    'target': r.entry.target,
+    'mfe_pct': double.parse(r.mfe.toStringAsFixed(2)),
+    'mae_pct': double.parse(r.mae.toStringAsFixed(2)),
+    'note': r.note,
+  };
+}
 
 Map<String, dynamic> _statsJson(ReviewStats s) => <String, dynamic>{
   'total': s.total,

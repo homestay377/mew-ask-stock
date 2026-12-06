@@ -12,6 +12,7 @@ import 'conversation.dart';
 import 'database.dart';
 import 'models_misc.dart';
 import 'settings.dart';
+import '../core/log.dart';
 
 /// ZIP backup: settings.json + conversations.jsonl + memories.json +
 /// favorites.json + usage.json + app_launches.json + files/ avatars/ backgrounds/.
@@ -266,7 +267,7 @@ class WebDavClient {
       DateTime? modified;
       try {
         modified = mod == null ? null : HttpDate.parse(mod.trim());
-      } catch (_) {}
+      } catch (e, st) { logCaught(e, st, 'backup.list'); }
       final name = Uri.decodeComponent(href.split('/').where((e) => e.isNotEmpty).last);
       out.add(WebDavFile(name, href, int.tryParse(len ?? '') ?? 0, modified));
     }

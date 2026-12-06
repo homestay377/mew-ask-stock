@@ -23,6 +23,7 @@ import 'minute.dart';
 import 'numbers.dart';
 import 'stock_fundamental.dart';
 import 'stock_search.dart';
+import '../core/log.dart';
 
 /// 取数失败。消息面向用户，不要暴露堆栈。
 class StockDataError implements Exception {
@@ -1234,7 +1235,9 @@ class StockSource {
       for (var i = 0; i < files.length - _diskMaxFiles; i++) {
         await files[i].$1.delete();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      logCaught(e, st, 'stock_source._pruneDisk');
+    }
   }
 
   /// 清空磁盘缓存（设置页「清理缓存」用）。
@@ -1242,7 +1245,9 @@ class StockSource {
     try {
       final dir = _cacheDir;
       if (dir != null && await dir.exists()) await dir.delete(recursive: true);
-    } catch (_) {}
+    } catch (e, st) {
+      logCaught(e, st, 'stock_source.clearDiskCache');
+    }
   }
 
   void _put(String key, KlineSeries s) {
@@ -1348,7 +1353,9 @@ class StockSource {
     try {
       final q = await quoteCached(code);
       if (q.name.isNotEmpty && q.name != code) name = q.name;
-    } catch (_) {}
+    } catch (e, st) {
+      logCaught(e, st, 'stock_source.fundamental');
+    }
 
     return Fundamental(
       symbol: code,

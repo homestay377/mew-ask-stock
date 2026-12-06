@@ -8,6 +8,7 @@ import 'package:http/io_client.dart';
 
 import '../data/proxy_config.dart';
 import '../stock/em_gate.dart';
+import 'log.dart';
 
 class ApiException implements Exception {
   ApiException(this.message, {this.status, this.body, this.cause, this.retryAfter});
@@ -562,7 +563,9 @@ String extractErrorMessage(String body, String? fallback) {
       final e = (j.first as Map)['error'];
       if (e is Map && e['message'] != null) return e['message'].toString();
     }
-  } catch (_) {}
+  } catch (e, st) {
+    logCaught(e, st, 'net.extractErrorMessage');
+  }
   final trimmed = body.trim();
   if (trimmed.isEmpty) return fallback ?? 'Request failed';
   return trimmed.length > 500 ? '${trimmed.substring(0, 500)}...' : trimmed;

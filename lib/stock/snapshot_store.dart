@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../core/paths.dart';
+import '../core/log.dart';
 
 class SnapshotStore {
   SnapshotStore._();
@@ -73,9 +74,13 @@ class SnapshotStore {
         if (n.startsWith('snap_') && n.endsWith('.json')) {
           try {
             await e.delete();
-          } catch (_) {}
+          } catch (e, st) {
+            logCaught(e, st, 'snapshot_store.clear');
+          }
         }
       }
-    } catch (_) {}
+    } catch (e, st) {
+      logCaught(e, st, 'snapshot_store.clear');
+    }
   }
 }

@@ -20,7 +20,7 @@
 library;
 
 import 'chanlun.dart';
-import 'ma_analysis.dart';
+import 'key_levels.dart';
 
 /// 一次关键位长上影事件。
 class KeyRejection {
@@ -77,15 +77,8 @@ class KeyLevelRejection {
   static List<KeyRejection> scan(List<Bar> bars, {List<ChanBox> boxes = const []}) {
     if (bars.length < 20) return const [];
 
-    final ma = MaAnalyzer.analyze(bars);
-    // 关键均线值（只在有值的周期上判）
-    final maLevels = <String, double>{};
-    for (final p in ma.points) {
-      if (p.value == null) continue;
-      if (p.period == 20 || p.period == 60 || p.period == 120 || p.period == 250) {
-        maLevels['MA${p.period}'] = p.value!;
-      }
-    }
+    // 均线值统一由 key_levels 提供，口径只有一份。
+    final maLevels = KeyLevels.maValues(bars);
 
     final n = bars.length;
     final from = n - lookback < 1 ? 1 : n - lookback;
@@ -127,12 +120,8 @@ class KeyLevelRejection {
         }
       }
 
-      // 3) 前高：最近 60 根内、本根之前的最高价
-      final prevFrom = i - 60 < 0 ? 0 : i - 60;
-      var prevHigh = 0.0;
-      for (var k = prevFrom; k < i; k++) {
-        if (bars[k].h > prevHigh) prevHigh = bars[k].h;
-      }
+      // 3) 前高：最近 60 根内、本根之前的最高价（同样走 key_levels）
+      final prevHigh = KeyLevels.prevHighLow(bars, i)[0];
       if (prevHigh > 0 && prevHigh >= zoneLow - tol && prevHigh <= zoneHigh + tol) {
         hits.add('前高 ${prevHigh.toStringAsFixed(2)}');
       }

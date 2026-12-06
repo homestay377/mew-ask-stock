@@ -27,6 +27,10 @@
 ///
 /// 「量能基准」用**该极值点前后各若干根的平均成交量**，不是单根量——
 /// 单根量受单日异动影响太大，用前后窗口平均才反映「这一段有没有人接」。
+///
+/// ## 口径（重要）
+/// K 线只带成交量 `v`（手），数据源没有给成交额，所以这里**只算成交量**，
+/// 不拿「量×价」凑一个假成交额。输出里一律写「成交量」，不写「成交额」。
 library;
 
 import 'chanlun.dart';
@@ -280,15 +284,18 @@ String renderVolumeDivergence(List<VolumeDivergence> list) {
   for (final d in list) {
     final sign = d.volumeChangePct >= 0 ? '+' : '';
     b.writeln(
-      '${d.kind.label}：${d.prevDate} ${_p(d.prevPrice)}（量 ${_fmtVol(d.prevVolume)}）'
-      ' → ${d.curDate} ${_p(d.curPrice)}（量 ${_fmtVol(d.curVolume)}）',
+      '${d.kind.label}：${d.prevDate} ${_p(d.prevPrice)}（成交量 ${_fmtVol(d.prevVolume)} 手）'
+      ' → ${d.curDate} ${_p(d.curPrice)}（成交量 ${_fmtVol(d.curVolume)} 手）',
     );
     b.writeln(
-      '  价格 ${_pct(d.priceChangePct)}，量能 $sign${d.volumeChangePct.toStringAsFixed(1)}%'
+      '  价格 ${_pct(d.priceChangePct)}，成交量 $sign${d.volumeChangePct.toStringAsFixed(1)}%'
       '，显著度 ${(d.strength * 100).toStringAsFixed(0)}%',
     );
   }
-  b.writeln('说明：量价背离是概率提示，需结合结构与后续放量确认；不构成买卖指令。');
+  b.writeln(
+    '说明：口径为成交量（手），数据源不提供成交额，未用成交额近似；'
+    '量价背离是概率提示，需结合结构与后续放量确认，不构成买卖指令。',
+  );
   return b.toString().trimRight();
 }
 

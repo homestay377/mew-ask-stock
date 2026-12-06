@@ -16,6 +16,7 @@ import '../../tools/mcp.dart';
 import '../pages/extensions_pages.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../../core/log.dart';
 
 const mcpConnectedColor = Color(0xFF5E9E6E);
 
@@ -166,7 +167,7 @@ void setMcpServerActive(SettingsStore store, McpManager mcp, String assistantId,
 Future<void> connectMcpQuietly(McpManager mcp, McpServerConfig cfg) async {
   try {
     await mcp.ensure(cfg);
-  } catch (_) {}
+  } catch (e, st) { logCaught(e, st, 'chat_quick_sheets.connectMcpQuietly'); }
 }
 
 /// Links a lorebook to one assistant (and makes sure the book itself is on).

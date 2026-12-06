@@ -15,6 +15,7 @@ import '../stock/ma_analysis.dart';
 import '../stock/price_action.dart';
 import '../stock/volume_divergence.dart';
 import '../stock/key_level_rejection.dart';
+import '../stock/key_levels.dart';
 import '../stock/news_signal.dart';
 import '../stock/layers_matrix.dart';
 import '../stock/signal_review.dart';
@@ -28,6 +29,7 @@ import '../stock/route_table.dart';
 import '../stock/stock_source.dart';
 import 'tool.dart';
 import 'stock_tools_common.dart';
+import '../core/log.dart';
 
 Map<String, AppTool> stockToolMap() {
   final tools = [
@@ -585,13 +587,14 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
           if (s.bars.length < 300) {
             return jsonEncode({'error': '历史数据不足（${s.bars.length} 根），至少需要 300 根日线才能回测'});
           }
-          final r = Backtester.run(
+          // 整轮回放进后台 isolate：几百个窗口 × 全量画笔，压在主线程上会卡界面。
+          final r = await Backtester.runAsync(
             symbol: s.symbol,
             bars: s.bars,
+            formula: f,
             kind: kind,
             holdBars: holdBars,
             step: step,
-            analyze: (window) => analyzeShared(window, f, period: 'day', symbol: s.symbol, name: s.name),
           );
           return jsonEncode({'summary': renderBacktest(r), 'detail': r.toJson()});
         } catch (e) {
@@ -733,7 +736,7 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
               final vd = r.volumeDivergence.last;
               cf.add(
                 '${vd.kind.label} ${vd.curDate} ${fmtNum(vd.curPrice)}'
-                '（量能 ${vd.volumeChangePct >= 0 ? '+' : ''}${vd.volumeChangePct.toStringAsFixed(1)}%）',
+                '（成交量 ${vd.volumeChangePct >= 0 ? '+' : ''}${vd.volumeChangePct.toStringAsFixed(1)}%）',
               );
             }
             layers.add(
@@ -780,6 +783,13 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
             final mrt = renderMaRejection(maRej);
             if (mrt.isNotEmpty) out['ma_rejection_text'] = mrt;
             out['ma_rejection'] = [for (final x in maRej) x.toJson()];
+
+            // 关键位层：支撑/压力统一由 key_levels 算，这里只摆价位和来源，
+            // 不判「能不能守住」——守不守得住要看后面的 K 线。
+            final levels = KeyLevels.of(r.series.bars, boxes: r.chan.boxes);
+            final lt = KeyLevels.render(levels);
+            if (lt.isNotEmpty) out['key_levels_text'] = lt;
+            out['key_levels'] = [for (final l in levels) l.toJson()];
           } catch (e) {
             errors['chan'] = '$e';
           }
@@ -838,7 +848,9 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
               String? nm;
               try {
                 nm = (await stockSource.quote(six)).name;
-              } catch (_) {}
+              } catch (e, st) {
+                logCaught(e, st, 'stock_tools_stock.newsName');
+              }
               final related = fn.items
                   .where((e) {
                     final sl = e['stocks'];

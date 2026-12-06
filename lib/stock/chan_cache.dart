@@ -10,6 +10,7 @@
 /// 最后一根时间变了（新 K 线到）或公式变了就自然失效，不需要手动清理。
 library;
 
+import 'chan_runner.dart';
 import 'chanlun.dart';
 
 class _Entry {
@@ -56,6 +57,50 @@ String _formulaKey(String formula) {
   return key;
 }
 
+/// 缓存键：代码|周期|根数|最后一根时间|公式指纹|load|viewStart。
+///
+/// 抽成公开函数是为了让异步路径能**先在主 isolate 查缓存、再决定要不要进后台**——
+/// 否则每次都要为了「查有没有算过」白搬一趟 K 线。
+String chanCacheKey(
+  List<Bar> bars,
+  String formula, {
+  String period = '',
+  int load = 0,
+  int viewStart = 0,
+  String? symbol,
+}) {
+  return [
+    symbol ?? '',
+    period,
+    bars.length,
+    // 原始时间戳比任何格式化都稳：最后一根变了（新 K 线到）键就变。
+    bars.last.t,
+    _formulaKey(formula),
+    load,
+    viewStart,
+  ].join('|');
+}
+
+/// 按键取结果；过期视为未命中。
+ChanResult? chanCacheLookup(String key) {
+  final hit = _cache[key];
+  if (hit == null) return null;
+  if (DateTime.now().difference(hit.at) >= _maxAge) return null;
+  return hit.result;
+}
+
+/// 按键写回结果，并做一次粗略淘汰。
+void chanCacheStore(String key, ChanResult result) {
+  _cache[key] = _Entry(result, DateTime.now());
+  if (_cache.length > _maxEntries) {
+    // 丢掉最旧的一批，不必精确 LRU：这里存的是纯计算结果，重算也就几百毫秒。
+    final keys = _cache.keys.toList();
+    for (var i = 0; i < _cache.length - _maxEntries; i++) {
+      _cache.remove(keys[i]);
+    }
+  }
+}
+
 /// 取缠论结果；缓存命中就直接返回，不重复计算。
 ///
 /// [bars] 只用于生成键和计算，调用方必须保证它是**同一批**数据——
@@ -76,31 +121,37 @@ ChanResult analyzeShared(
     return Chanlun.analyze(bars, formula, load: load, viewStart: viewStart, symbol: symbol, name: name);
   }
 
-  final key = [
-    symbol ?? '',
-    period,
-    bars.length,
-    // 原始时间戳比任何格式化都稳：最后一根变了（新 K 线到）键就变。
-    bars.last.t,
-    _formulaKey(formula),
-    load,
-    viewStart,
-  ].join('|');
-
-  final hit = _cache[key];
-  if (hit != null && DateTime.now().difference(hit.at) < _maxAge) {
-    return hit.result;
-  }
+  final key = chanCacheKey(bars, formula, period: period, load: load, viewStart: viewStart, symbol: symbol);
+  final hit = chanCacheLookup(key);
+  if (hit != null) return hit;
 
   final result = Chanlun.analyze(bars, formula, load: load, viewStart: viewStart, symbol: symbol, name: name);
-  _cache[key] = _Entry(result, DateTime.now());
-  if (_cache.length > _maxEntries) {
-    // 丢掉最旧的一批，不必精确 LRU：这里存的是纯计算结果，重算也就几百毫秒。
-    final keys = _cache.keys.toList();
-    for (var i = 0; i < _cache.length - _maxEntries; i++) {
-      _cache.remove(keys[i]);
-    }
+  chanCacheStore(key, result);
+  return result;
+}
+
+/// 异步版：缓存未命中时把公式计算放进后台 isolate，主线程不掉帧。
+///
+/// 与 [analyzeShared] 共用同一张缓存——面板用同步版算出来的结果，工具这里能直接命中，
+/// 反之亦然，所以「图上画的」和「模型说的」仍然是同一份。
+Future<ChanResult> analyzeSharedAsync(
+  List<Bar> bars,
+  String formula, {
+  String period = '',
+  int load = 0,
+  int viewStart = 0,
+  String? symbol,
+  String? name,
+}) async {
+  if (bars.isEmpty) {
+    return Chanlun.analyze(bars, formula, load: load, viewStart: viewStart, symbol: symbol, name: name);
   }
+  final key = chanCacheKey(bars, formula, period: period, load: load, viewStart: viewStart, symbol: symbol);
+  final hit = chanCacheLookup(key);
+  if (hit != null) return hit;
+
+  final result = await ChanRunner.chan(bars, formula, load: load, viewStart: viewStart, symbol: symbol, name: name);
+  chanCacheStore(key, result);
   return result;
 }
 

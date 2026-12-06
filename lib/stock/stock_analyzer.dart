@@ -9,6 +9,7 @@ import 'candle_patterns.dart';
 import 'chan_analysis.dart';
 import 'chan_cache.dart';
 import 'chan_fractal.dart';
+import 'chan_runner.dart';
 import 'chan_summary.dart';
 import 'chanlun.dart';
 import 'chart_patterns.dart';
@@ -238,16 +239,28 @@ class StockAnalyzer {
     final series = useCache
         ? await source.klineCached(symbol, period: period, count: count)
         : await source.kline(symbol, period: period, count: count);
-    final chan = analyzeShared(
-      series.bars,
-      formula,
-      period: period,
-      viewStart: viewStart,
-      symbol: series.symbol,
-      name: series.name,
-    );
-    // ★ 分析层：公式只画笔和中枢，级别/背驰/买卖点/走势类型在这里补
-    final an = ChanAnalyzer.analyze(bars: series.bars, chan: chan);
+    // ★ 结构计算在后台 isolate 跑：600+ 根日线的画笔+中枢是纯 CPU 活，
+    //   放主线程会把界面卡住半秒。缓存仍留在主 isolate，命中就不进后台。
+    final cacheKey = chanCacheKey(series.bars, formula, period: period, viewStart: viewStart, symbol: series.symbol);
+    final cached = chanCacheLookup(cacheKey);
+    final ChanResult chan;
+    final ChanAnalysis an;
+    if (cached != null) {
+      chan = cached;
+      // 结构在手上，只把「背驰 + 买卖点」这一层丢进后台。
+      an = await ChanRunner.analysis(bars: series.bars, chan: chan);
+    } else {
+      final bundle = await ChanRunner.bundle(
+        series.bars,
+        formula,
+        viewStart: viewStart,
+        symbol: series.symbol,
+        name: series.name,
+      );
+      chan = bundle.chan;
+      chanCacheStore(cacheKey, chan);
+      an = bundle.analysis;
+    }
 
     // ---------- 附加层：全部只读，不改上面的判定 ----------
     final merged = ChanFractal.merge(series.bars);

@@ -14,6 +14,7 @@ import '../../state/settings_store.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import 'assistant_edit_page.dart';
+import '../../core/log.dart';
 
 class AssistantsPage extends StatelessWidget {
   const AssistantsPage({super.key});
@@ -182,7 +183,9 @@ class _AssistantCard extends StatelessWidget {
                   if (a.avatarIsImage) {
                     try {
                       await File(AppPaths.resolve(a.avatar)).delete();
-                    } catch (_) {}
+                    } catch (e, st) {
+                      logCaught(e, st, 'assistants_page._menu');
+                    }
                   }
                   await app.refreshList();
                 },

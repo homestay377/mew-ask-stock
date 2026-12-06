@@ -15,6 +15,7 @@ import '../../state/settings_store.dart';
 import '../../tools/mcp.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../../core/log.dart';
 
 class McpPage extends StatelessWidget {
   const McpPage({super.key});
@@ -138,7 +139,9 @@ class McpPage extends StatelessWidget {
           unawaited(() async {
             try {
               await mcp.ensure(saved);
-            } catch (_) {}
+            } catch (e, st) {
+              logCaught(e, st, 'extensions_pages.mcpEnsure');
+            }
           }());
         }
       }

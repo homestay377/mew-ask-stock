@@ -1,6 +1,7 @@
 import '../ai/message.dart';
 import '../ai/provider_config.dart';
 import '../core/util.dart';
+import '../core/log.dart';
 
 enum RegexScope { user, assistant }
 
@@ -84,7 +85,9 @@ String applyRegexes(String text, List<AssistantRegex> regexes, RegexScope scope,
           return i <= m.groupCount ? (m.group(i) ?? '') : g.group(0)!;
         });
       });
-    } catch (_) {}
+    } catch (e, st) {
+      logCaught(e, st, 'assistant.applyRegexes');
+    }
   }
   return out;
 }
@@ -131,7 +134,9 @@ class LoreEntry {
       if (useRegex) {
         try {
           if (RegExp(k, caseSensitive: caseSensitive).hasMatch(context)) return true;
-        } catch (_) {}
+        } catch (e, st) {
+          logCaught(e, st, 'assistant.triggered');
+        }
       } else if (caseSensitive ? context.contains(k) : context.toLowerCase().contains(k.toLowerCase())) {
         return true;
       }

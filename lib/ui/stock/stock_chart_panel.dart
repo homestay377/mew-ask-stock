@@ -28,6 +28,7 @@ import '../../stock/shape_colors.dart';
 import '../../stock/shape_store.dart';
 import '../../stock/minute.dart';
 import '../../stock/stock_bridge.dart';
+import 'review_log_page.dart';
 import '../../stock/stock_source.dart';
 import '../../stock/watchlist_store.dart';
 import '../../stock/emotion_cycle.dart';
@@ -38,6 +39,7 @@ import 'chart_gesture.dart';
 import 'stock_search_sheet.dart';
 import 'multi_period_view.dart';
 import 'watchlist_drawer.dart';
+import '../../core/log.dart';
 
 /// 主图指标键，顺序与 Eta 的 `MAIN_IND_KEYS` 一致。
 const mainIndKeys = ['MA', 'BOLL', 'CHAN', 'HOLLOW'];
@@ -187,7 +189,9 @@ class StockPanelState extends ChangeNotifier {
         }),
         flush: true,
       );
-    } catch (_) {}
+    } catch (e, st) {
+      logCaught(e, st, 'stock_chart_panel._persist');
+    }
   }
 
   /// 冷启动时按代码补名字。
@@ -427,11 +431,15 @@ class _StockChartPanelState extends State<StockChartPanel> {
             ),
           );
         }
-      } catch (_) {}
+      } catch (e, st) {
+        logCaught(e, st, 'stock_chart_panel._loadBanner');
+      }
       MainlineResult? ml;
       try {
         ml = await MainlineScanner.scan(topSectors: 6);
-      } catch (_) {}
+      } catch (e, st) {
+        logCaught(e, st, 'stock_chart_panel._loadBanner');
+      }
       if (!mounted) return;
       setState(() {
         _emotion = emo;
@@ -602,6 +610,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
                   onAnalyze: _series == null ? null : _askAnalyzeTrend,
                   onCompare: _series == null ? null : () => setState(() => _multiView = true),
                   onScanWatch: _scanWatchlist,
+                  onReview: _openReviewLog,
                   onAsk: widget.onAsk,
                 ),
               Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.35)),
@@ -906,8 +915,9 @@ class _StockChartPanelState extends State<StockChartPanel> {
     final name = s?.name ?? _quote?.name ?? widget.state.symbol;
     await _watch.add(widget.state.symbol, name);
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text('已加入自选：$name'), duration: const Duration(seconds: 2)));
+    ScaffoldMessenger.maybeOf(
+      context,
+    )?.showSnackBar(SnackBar(content: Text('已加入自选：$name'), duration: const Duration(seconds: 2)));
   }
 
   /// 当前关注的那根 K 线：优先十字光标，其次最后一次点选。
@@ -964,6 +974,16 @@ class _StockChartPanelState extends State<StockChartPanel> {
   ///
   /// 自选为空时不发问句——发了模型也只能回一句「没有自选股」，
   /// 不如在本地直接说清楚，少一轮往返。
+  /// 打开复盘账本。面板本身不带 context 依赖，这里只在按钮回调里 push 一次。
+  void _openReviewLog() {
+    final symbol = widget.state.symbol;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => ReviewLogPage(symbol: symbol, title: symbol.isEmpty ? '复盘记录' : '复盘记录 · $symbol'),
+      ),
+    );
+  }
+
   Future<void> _scanWatchlist() async {
     final ask = widget.onAsk;
     if (ask == null) return;
@@ -1451,11 +1471,14 @@ class _PeriodRow extends StatelessWidget {
 ///
 /// 没有实现的动作不放按钮。这里三个都实现了，所以三个都在。
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({this.onAnalyze, this.onCompare, this.onScanWatch, this.onAsk});
+  const _ActionBar({this.onAnalyze, this.onCompare, this.onScanWatch, this.onReview, this.onAsk});
 
   final VoidCallback? onAnalyze;
   final VoidCallback? onCompare;
   final VoidCallback? onScanWatch;
+
+  /// 打开复盘账本。账本是本地只读的，不看网络，所以永远可点。
+  final VoidCallback? onReview;
 
   /// 为 null 表示面板没有接 AI 通道（比如测试环境），此时两个 AI 按钮不可点。
   final void Function(String)? onAsk;
@@ -1477,6 +1500,8 @@ class _ActionBar extends StatelessWidget {
             label: '扫描自选',
             onTap: onAsk == null ? null : onScanWatch,
           ),
+          const SizedBox(width: 6),
+          _btn(scheme, icon: Icons.history_rounded, label: '复盘', onTap: onReview),
         ],
       ),
     );

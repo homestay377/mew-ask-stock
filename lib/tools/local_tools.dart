@@ -9,6 +9,7 @@ import 'calculator.dart';
 import 'cartesian_plot.dart';
 import 'spatial_plot.dart';
 import 'tool.dart';
+import '../core/log.dart';
 
 /// [latex] tells tools whose prompts talk about formulas whether messages
 /// render LaTeX (the display setting).
@@ -70,7 +71,7 @@ List<AppTool> buildLocalTools(Set<LocalTool> enabled, {bool latex = true}) => [
         int? battery;
         try {
           battery = await Battery().batteryLevel;
-        } catch (_) {}
+        } catch (e, st) { logCaught(e, st, 'local_tools.device_info'); }
         return jsonEncode({
           'os': Platform.operatingSystem,
           'os_version': Platform.operatingSystemVersion,

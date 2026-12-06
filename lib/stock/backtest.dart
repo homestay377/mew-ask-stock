@@ -13,6 +13,8 @@
 ///  - 纯计算，不碰任何现有判定
 library;
 
+import 'dart:isolate';
+
 import 'chan_analysis.dart';
 import 'chanlun.dart';
 
@@ -28,6 +30,8 @@ class BtTrade {
     required this.rMultiple,
     required this.isWin,
     required this.reason,
+    required this.mfePct,
+    required this.maePct,
   });
 
   final String kind;
@@ -43,6 +47,18 @@ class BtTrade {
 
   /// 出场原因：`止盈` / `止损` / `到期`。
   final String reason;
+
+  /// 持仓期内顺向最大浮盈（价格百分比，含出场那根）。
+  ///
+  /// 口径与 `review_verify` 的 `mfe` 一致：从入场价算起的最大有利偏移，
+  /// 不含手续费与滑点。回答「这笔曾经浮盈多少、是不是因为拿不住才亏」用它。
+  final double mfePct;
+
+  /// 持仓期内逆向最大浮亏（价格百分比，含出场那根）。
+  ///
+  /// 与 `review_verify` 的 `mae` 一致：从入场价算起的最大不利偏移。
+  /// MAE 明显大于止损缓冲，说明这笔迟早会被扫出去。
+  final double maePct;
 }
 
 /// 回测汇总。
@@ -56,6 +72,8 @@ class BtResult {
     required this.avgR,
     required this.expectancy,
     required this.maxDrawdownR,
+    required this.avgMfePct,
+    required this.avgMaePct,
     required this.sufficient,
     this.note,
   });
@@ -79,6 +97,17 @@ class BtResult {
   /// R 序列累计的最大回撤（以 R 计）。
   final double maxDrawdownR;
 
+  /// 每笔顺向最大浮盈的平均值（价格百分比）。
+  ///
+  /// 和胜率一起看：命中率不低但平均 MFE 只有一两个百分点，说明这类信号肉不多。
+  final double avgMfePct;
+
+  /// 每笔逆向最大浮亏的平均值（价格百分比）。
+  ///
+  /// 明显大于 [Backtester.stopBuffer] 时，代表这些仓位大多先被扫到止损附近才走，
+  /// 也就是「方向对了但拿不住」。
+  final double avgMaePct;
+
   /// 样本是否足够（>= 30）才给结论。
   final bool sufficient;
   final String? note;
@@ -96,6 +125,8 @@ class BtResult {
     if (sufficient) 'avg_r': double.parse(avgR.toStringAsFixed(2)),
     if (sufficient) 'expectancy_r': double.parse(expectancy.toStringAsFixed(2)),
     if (sufficient) 'max_drawdown_r': double.parse(maxDrawdownR.toStringAsFixed(2)),
+    if (sufficient) 'avg_mfe_pct': double.parse(avgMfePct.toStringAsFixed(2)),
+    if (sufficient) 'avg_mae_pct': double.parse(avgMaePct.toStringAsFixed(2)),
     if (note != null) 'note': note,
     'trades': [
       for (final t in trades.take(20))
@@ -109,6 +140,8 @@ class BtResult {
           'r': double.parse(t.rMultiple.toStringAsFixed(2)),
           'win': t.isWin,
           'reason': t.reason,
+          'mfe_pct': double.parse(t.mfePct.toStringAsFixed(2)),
+          'mae_pct': double.parse(t.maePct.toStringAsFixed(2)),
         },
     ],
   };
@@ -157,6 +190,8 @@ class Backtester {
         avgR: 0,
         expectancy: 0,
         maxDrawdownR: 0,
+        avgMfePct: 0,
+        avgMaePct: 0,
         sufficient: false,
         note: '历史数据不足（$n 根），无法回测',
       );
@@ -194,8 +229,13 @@ class Backtester {
       var exitIdx = entryIdx + holdBars;
       var exitPrice = bars[exitIdx].c;
       var reason = '到期';
+      // 窗口内的顺向最大浮盈 / 逆向最大浮亏（含触发那根，与 review_verify 同口径）。
+      var best = entry;
+      var worst = entry;
       for (var k = entryIdx + 1; k <= entryIdx + holdBars && k < n; k++) {
         final b = bars[k];
+        if (b.h > best) best = b.h;
+        if (b.l < worst) worst = b.l;
         if (b.l <= stop) {
           exitIdx = k;
           exitPrice = stop;
@@ -222,12 +262,41 @@ class Backtester {
           rMultiple: r,
           isWin: r > 0,
           reason: reason,
+          mfePct: (best - entry) / entry * 100,
+          maePct: (entry - worst) / entry * 100,
         ),
       );
       lastCoveredUntil = entryIdx + 1;
     }
 
     return _summarize(symbol, kind ?? '全部买点', holdBars, trades);
+  }
+
+  /// 异步回测：整轮窗口回放放进后台 isolate。
+  ///
+  /// 一轮回测 =（800 - 260）/step 个窗口 × 每窗口一次全量画笔，放主线程必然卡界面。
+  /// 整轮丢进 isolate，只把 [BtResult] 搬回来；窗口内直接用 [Chanlun.analyze]，
+  /// 不经过主 isolate 的缓存表——独立堆里也不该共享可变状态。
+  static Future<BtResult> runAsync({
+    required String symbol,
+    required List<Bar> bars,
+    required String formula,
+    String? kind,
+    int step = 5,
+    int holdBars = 20,
+    int minWindow = 260,
+  }) {
+    return Isolate.run(
+      () => run(
+        symbol: symbol,
+        bars: bars,
+        kind: kind,
+        step: step,
+        holdBars: holdBars,
+        minWindow: minWindow,
+        analyze: (window) => Chanlun.analyze(window, formula, symbol: symbol),
+      ),
+    );
   }
 
   static BtResult _summarize(String symbol, String kind, int holdBars, List<BtTrade> trades) {
@@ -241,6 +310,8 @@ class Backtester {
         avgR: 0,
         expectancy: 0,
         maxDrawdownR: 0,
+        avgMfePct: 0,
+        avgMaePct: 0,
         sufficient: false,
         note: '该窗口内没有触发信号',
       );
@@ -260,6 +331,9 @@ class Backtester {
       if (dd > maxDd) maxDd = dd;
     }
 
+    final avgMfe = trades.fold<double>(0, (a, t) => a + t.mfePct) / trades.length;
+    final avgMae = trades.fold<double>(0, (a, t) => a + t.maePct) / trades.length;
+
     final sufficient = trades.length >= minSamples;
     return BtResult(
       symbol: symbol,
@@ -270,6 +344,8 @@ class Backtester {
       avgR: avgR,
       expectancy: avgR,
       maxDrawdownR: maxDd,
+      avgMfePct: avgMfe,
+      avgMaePct: avgMae,
       sufficient: sufficient,
       note: sufficient ? null : '样本 ${trades.length} 条 < $minSamples，统计意义不足，仅供参考',
     );
@@ -287,6 +363,10 @@ String renderBacktest(BtResult r) {
       '期望 ${r.expectancy.toStringAsFixed(2)}R · '
       '平均 ${r.avgR.toStringAsFixed(2)}R · '
       '最大回撤 ${r.maxDrawdownR.toStringAsFixed(2)}R',
+    );
+    b.writeln(
+      '平均浮盈 ${r.avgMfePct.toStringAsFixed(2)}% · 平均浮亏 ${r.avgMaePct.toStringAsFixed(2)}%'
+      '（持仓期内的最大有利/不利偏移）',
     );
     if (r.expectancy <= 0) {
       b.writeln('⚠ 期望为负：这类信号在本股历史上是亏钱的，不要拿它当买入理由。');

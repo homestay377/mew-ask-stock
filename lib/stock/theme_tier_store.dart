@@ -20,6 +20,7 @@ import 'dart:io';
 
 import '../core/paths.dart';
 import 'theme_tags.dart';
+import '../core/log.dart';
 
 class ThemeTierStore {
   ThemeTierStore._();
@@ -71,6 +72,8 @@ class ThemeTierStore {
   static Future<void> reset() async {
     try {
       if (await _file.exists()) await _file.delete();
-    } catch (_) {}
+    } catch (e, st) {
+      logCaught(e, st, 'theme_tier_store.reset');
+    }
   }
 }

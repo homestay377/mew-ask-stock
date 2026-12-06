@@ -8,6 +8,7 @@ import '../core/net.dart';
 import '../core/sse.dart';
 import '../core/util.dart';
 import '../data/models_misc.dart';
+import '../core/log.dart';
 
 class McpTool {
   McpTool(this.name, this.description, this.inputSchema);
@@ -162,7 +163,9 @@ class McpClient {
           timeout: const Duration(seconds: 5),
         );
         await res.stream.drain<void>();
-      } catch (_) {}
+      } catch (e, st) {
+        logCaught(e, st, 'mcp._resetTransport');
+      }
     }
     _sessionId = null;
     _negotiatedVersion = null;

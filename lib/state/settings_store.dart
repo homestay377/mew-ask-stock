@@ -17,6 +17,7 @@ import '../data/models_misc.dart';
 import '../data/proxy_config.dart';
 import '../data/settings.dart';
 import '../data/stock_defaults.dart';
+import '../core/log.dart';
 
 /// Holds [AppSettings] and persists them.
 ///
@@ -51,7 +52,9 @@ class SettingsStore extends ChangeNotifier {
     try {
       final raw = await _secure.read(key: _secretsKey);
       if (raw != null) secrets = asMap(jsonDecode(raw));
-    } catch (_) {}
+    } catch (e, st) {
+      logCaught(e, st, 'settings_store.load');
+    }
     final s = _injectSecrets(AppSettings.fromJson(json), secrets);
     final store = SettingsStore._(await _ensureBuiltinStockKnowledge(s));
     store._applyRuntime();
