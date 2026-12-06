@@ -43,13 +43,21 @@ List<AppTool> buildStockTools({bool enabled = true}) {
   final c = chartToolMap();
   final s = stockToolMap();
   const order = [
-    'market_overview', 'stock_news', 'market_mainline', 'market_emotion',
-    'chart_context', 'stock_kline',
-    'analyze_chan', 'stock_quote', 'stock_levels',
+    'market_overview',
+    'stock_news',
+    'market_mainline',
+    'market_emotion',
+    'chart_context',
+    'stock_kline',
+    'analyze_chan',
+    'stock_quote',
+    'stock_levels',
     'stock_panel_show',
-    'get_fundamental', 'scan_stocks',
+    'get_fundamental',
+    'scan_stocks',
     'chart_annotate',
-    'backtest', 'stock_brief',
+    'backtest',
+    'stock_brief',
   ];
   return [
     for (final name in order)

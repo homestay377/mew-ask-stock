@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+
 import '../core/util.dart';
 import '../stock/emotion_cycle.dart';
 import '../stock/mainline.dart';
@@ -413,4 +414,3 @@ Map<String, AppTool> marketToolMap() {
   ];
   return {for (final t in tools) t.name: t};
 }
-

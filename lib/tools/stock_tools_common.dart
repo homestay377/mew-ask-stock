@@ -154,5 +154,4 @@ final CompanyProfileSource companyProfileSource = CompanyProfileSource();
 
 /// 分析器。公式只读一次（[stockFormula] 内有缓存），这里每次新建实例，
 /// 与原实现 `Future<StockAnalyzer> analyzer() async => StockAnalyzer(...)` 一致。
-Future<StockAnalyzer> stockAnalyzer() async =>
-    StockAnalyzer(source: sharedStockSource, formula: await stockFormula());
+Future<StockAnalyzer> stockAnalyzer() async => StockAnalyzer(source: sharedStockSource, formula: await stockFormula());
