@@ -1,8 +1,11 @@
 name: CI
 
 on:
+  # 任何分支推送都跑：原来只写了 main，而实际开发在 feat/* 上，
+  # 推上去的代码要等开 PR 才第一次被 format/analyze/test 检查，
+  # 等于门禁在真正的开发路径上是缺的。
   push:
-    branches: [main]
+    branches: ['**']
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
     branches: [main]
