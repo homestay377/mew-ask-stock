@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+
 import '../stock/chart_shapes.dart';
 import '../stock/data_quality.dart';
 import '../stock/shape_store.dart';
@@ -378,4 +379,3 @@ Map<String, AppTool> chartToolMap() {
   ];
   return {for (final t in tools) t.name: t};
 }
-
