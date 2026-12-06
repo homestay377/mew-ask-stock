@@ -7,9 +7,9 @@ library;
 
 import 'dart:io';
 
-import '../lib/stock/chanlun.dart';
-import '../lib/stock/review_journal.dart';
-import '../lib/stock/review_verify.dart';
+import 'package:mewhub/stock/chanlun.dart';
+import 'package:mewhub/stock/review_journal.dart';
+import 'package:mewhub/stock/review_verify.dart';
 
 Bar _bar(String t, double o, double h, double l, double c) => Bar(o, h, l, c, t: t);
 

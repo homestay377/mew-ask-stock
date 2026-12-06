@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/stock/chanlun.dart';
+import 'package:mewhub/stock/chanlun.dart';
 import '../tool/truncation_replay_check.dart';
 
 /// 未来数据泄漏门禁：截断回放后，同一 idx 的买卖点必须完全一致。

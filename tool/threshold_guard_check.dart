@@ -10,11 +10,11 @@ library;
 
 import 'dart:io';
 
-import '../lib/stock/backtest.dart';
-import '../lib/stock/chan_analysis.dart';
-import '../lib/stock/key_level_rejection.dart';
-import '../lib/stock/ma_analysis.dart';
-import '../lib/stock/review_verify.dart';
+import 'package:mewhub/stock/backtest.dart';
+import 'package:mewhub/stock/chan_analysis.dart';
+import 'package:mewhub/stock/key_level_rejection.dart';
+import 'package:mewhub/stock/ma_analysis.dart';
+import 'package:mewhub/stock/review_verify.dart';
 
 /// 返回所有被改动的口径；空列表表示全部符合。
 List<String> thresholdViolations() {
