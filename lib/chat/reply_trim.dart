@@ -117,8 +117,7 @@ ReplyTrim trimReplyForCard(String text, {required bool hasCard}) {
     // 「结论：xxx」这种同行写法：**整行都算结论**。
     //
     // 不截到第一句：模型的结论常常是「……但结构已被打掉一半」这样的两句话，
-    // 只留前半句会把真正的判断删掉。长度上限由 [maxConclusionChars] 兜。
-    final firstSentence = firstRest;
+    // 只留前半句会把真正的判断删掉。长度上限由 maxConclusionChars 兜。
     final tail = <String>[];
     var sawContent = false;
     for (var k = i + 1; k < lines.length; k++) {
