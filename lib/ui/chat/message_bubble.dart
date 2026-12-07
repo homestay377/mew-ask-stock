@@ -15,6 +15,7 @@ import '../widgets/common.dart';
 import '../widgets/image_viewer.dart';
 import '../widgets/markdown_view.dart';
 import 'structured_report.dart';
+import '../../chat/reply_trim.dart';
 import 'structured_report_view.dart';
 import '../widgets/motion.dart';
 import '../widgets/streaming_reveal.dart';
@@ -165,6 +166,13 @@ class MessageBubble extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final children = <Widget>[];
     final parts = m.parts;
+    // 本条消息里是否已经有报告卡片（工具返回带 card 时才会画）。
+    //
+    // 有卡片时，正文不再是「数据的载体」，只保留模型该说的结论；
+    // 没有卡片时一个字都不动——否则一句话问答也会被裁。
+    final hasReportCard = parts.any(
+      (p) => p is ToolPart && !p.isError && p.output != null && p.output!.contains('"card"'),
+    );
     final hasVisible = parts.any(
       (p) => switch (p) {
         TextPart(:final text) => text.trim().isNotEmpty,
@@ -189,12 +197,20 @@ class MessageBubble extends StatelessWidget {
         case TextPart(:final text):
           final shown = applyRegexes(text, assistant.regexes, RegexScope.assistant, visual: true);
           if (shown.trim().isEmpty) continue;
-          // 回复完成后先看是不是四段式：是就分块渲染，不是就原样走流式显示。
+          // 回复完成后做两件判断，都只在非流式时做：
           //
-          // 只在非流式时判断，因为流式过程中每来一个字都要重新切分，
-          // 标题会在渲染中途反复跳变；而且模型常常先写「结论」再补后面几段，
-          // 中途判断会把半截内容当成完整报告。
-          final sections = streaming ? null : parseStructuredReport(shown);
+          //  1. 有卡片 → 正文只留结论，其余折叠到可展开区（见 reply_trim.dart）。
+          //     流式过程中不做：模型常先写「结论」再补其它段，中途收缩会让文字反复增删。
+          //  2. 没有卡片 → 看是不是四段式，是就分块渲染，不是就原样走流式显示。
+          //     中途判断会把半截内容当成完整报告。
+          final trim = streaming ? const ReplyTrim(text: '', dropped: '') : trimReplyForCard(shown, hasCard: hasReportCard);
+          final body = trim.trimmed ? trim.text : shown;
+          if (trim.trimmed && body.trim().isEmpty) {
+            // 结论为空就只留折叠入口，不显示空正文。
+            children.add(_FoldedText(dropped: trim.dropped, fontScale: display.fontScale));
+            continue;
+          }
+          final sections = streaming ? null : parseStructuredReport(body);
           if (sections != null) {
             children.add(
               StructuredReportView(
@@ -209,7 +225,7 @@ class MessageBubble extends StatelessWidget {
           } else {
             children.add(
               StreamingReveal(
-                text: shown,
+                text: body,
                 streaming: streaming,
                 latex: display.latex,
                 codeWrap: display.codeWrap,
@@ -218,6 +234,9 @@ class MessageBubble extends StatelessWidget {
                 fontFamily: fontFamilyFor(display.chatFont),
               ),
             );
+          }
+          if (trim.trimmed) {
+            children.add(_FoldedText(dropped: trim.dropped, fontScale: display.fontScale));
           }
         case ToolPart():
           children.add(
@@ -578,6 +597,69 @@ class _DocChip extends StatelessWidget {
               style: Theme.of(context).textTheme.labelMedium,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 被折叠掉的正文。
+///
+/// 卡片已经把数字摆清楚了，模型那段复述就不该占屏；但**不能删**——
+/// 用户要核对模型说了什么时得能点开。默认收起，点一下展开原文。
+class _FoldedText extends StatefulWidget {
+  const _FoldedText({required this.dropped, this.fontScale = 1.0});
+
+  final String dropped;
+  final double fontScale;
+
+  @override
+  State<_FoldedText> createState() => _FoldedTextState();
+}
+
+class _FoldedTextState extends State<_FoldedText> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final s = widget.fontScale;
+    // 估算折叠掉的字数，让用户知道省略了多少。
+    final lines = widget.dropped.split('\n').where((l) => l.trim().isNotEmpty).length;
+    return Padding(
+      padding: EdgeInsets.only(top: 2 * s),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 4 * s),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                    size: 14 * s,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  SizedBox(width: 3 * s),
+                  Text(
+                    _open ? '收起过程说明' : '过程说明已折叠（$lines 行）',
+                    style: TextStyle(fontSize: 10 * s, color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_open)
+            Padding(
+              padding: EdgeInsets.only(left: 2 * s, top: 2 * s),
+              child: Text(
+                widget.dropped,
+                style: TextStyle(fontSize: 11 * s, color: scheme.onSurfaceVariant, height: 1.45),
+              ),
+            ),
         ],
       ),
     );
