@@ -12,6 +12,7 @@ import '../stock/ttl_cache.dart';
 import '../stock/news_signal.dart';
 import '../stock/life_line.dart';
 import '../stock/rotation.dart';
+import '../stock/stage_crosscheck.dart';
 import 'tool.dart';
 import 'stock_tools_common.dart';
 
@@ -293,7 +294,16 @@ Map<String, AppTool> marketToolMap() {
           '· 「掉出榜单」**不等于资金撤离**——归档只记录每天扫描的前 N 个板块，必须如实说明这一点。\n'
           '· 轮动段落里的「支持证据」和「反对证据」都要引用，不要只挑支持的说。\n'
           '· 归档天数少于 5 天时，结论可信度有限，要明说。\n'
-          '· 数据不足时不要硬给结论，直接说「历史归档不足，无法判断轮动」。',
+          '· 数据不足时不要硬给结论，直接说「历史归档不足，无法判断轮动」。\n'
+          '★ `summary` 最后还有「主线阶段 · 双路径对照」一块。它把两条独立路径摆在一起：\n'
+          '· 当日快照（`stage`，单日）：看今天的环比+涨停家数+中军\n'
+          '· 跨日比较（`rotation`，多日）：看这几天排名和占比怎么变\n'
+          '· 「一致」时两条互相印证，可以放心引用。\n'
+          '· 「分歧」时**不是谁错了，是时间跨度不同**。例如当日「加速」但跨日「切换证据增强」，\n'
+          '  说明今天在反弹、多日看在走弱。这种时候必须把两个结论和各自依据都写出来，\n'
+          '  说明分歧在哪，**不要替用户选一个**。\n'
+          '· 「单边有效」时只有一条路径有数据，按 `preference` 的建议采信，并说明另一条为什么没有。\n'
+          '· 归档少于 3 天时跨日路径样本太少，以当日快照为主，并明说这一点。',
       execute: (args) async {
         try {
           final top = (args['top'] is int ? args['top'] as int : 8).clamp(3, 15).toInt();
@@ -304,11 +314,20 @@ Map<String, AppTool> marketToolMap() {
           // 轮动：跨日相对位置比较。数据不足时也会输出，但会明确说明缺什么。
           final rot = RotationAnalyzer.analyze(life);
           final rotText = renderRotation(rot);
+          // 双路径对照：当日快照 vs 跨日比较。只做解释，不产生第三套判定。
+          final cross = StageCrossChecker.check(r, rot);
+          final crossText = renderStageCrossCheck(cross);
           return jsonEncode({
-            'summary': [renderMainline(r), if (lifeText.isNotEmpty) lifeText, rotText].join('\n\n'),
+            'summary': [
+              renderMainline(r),
+              if (lifeText.isNotEmpty) lifeText,
+              rotText,
+              if (crossText.isNotEmpty) crossText,
+            ].join('\n\n'),
             'detail': r.toJson(),
             if (life.isNotEmpty) 'lifeline': [for (final x in life) x.toJson()],
             'rotation': rot.toJson(),
+            if (!cross.isEmpty) 'stage_crosscheck': cross.toJson(),
           });
         } catch (e) {
           return jsonEncode({'error': '$e'});
