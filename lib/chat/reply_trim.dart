@@ -138,14 +138,19 @@ ReplyTrim trimReplyForCard(String text, {required bool hasCard}) {
 
     final kept = body.length <= maxConclusionChars ? body : '${body.substring(0, maxConclusionChars)}…';
 
-    // `dropped` = 除结论之外的全部原文（结论标记行 + 其后被截断的正文）。
+    // `dropped` = 原文里除了 kept 之外的一切。
     //
-    // 不能只放标记行：用户点开「过程说明已折叠」是想看**被删掉的那些内容**，
-    // 只给他一个「## 结论」标题等于什么都没给。
-    final before = lines.sublist(0, i).join('\n').trim();
-    final afterStart = i + 1 + tail.length;
-    final after = afterStart < lines.length ? lines.sublist(afterStart).join('\n').trim() : '';
-    final dropped = [if (before.isNotEmpty) before, lines[i].trim(), if (after.isNotEmpty) after].join('\n\n');
+    // 直接按「保留区之外」拼，而不是逐段推断哪块被删了：
+    // 同行结论时 tail 属于正文、纯标题时 tail 属于结论，两种情形各自判断太容易错。
+    // 这里的做法只有一条规则——kept 之外的都进 dropped，用户点开一定能看到全部原文。
+    // kept 被截断过（带省略号）时，按截断前的前缀定位。
+    final probe = kept.endsWith('…') ? kept.substring(0, kept.length - 1) : kept;
+    final keptStart = raw.indexOf(probe);
+    final droppedParts = <String>[
+      if (keptStart > 0) raw.substring(0, keptStart).trim(),
+      if (keptStart >= 0) raw.substring(keptStart + probe.length).trim(),
+    ].where((e) => e.isNotEmpty);
+    final dropped = droppedParts.join('\n\n');
 
     return ReplyTrim(text: kept, dropped: dropped);
   }
