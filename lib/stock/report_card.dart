@@ -102,8 +102,11 @@ class ReportCard {
   /// 没有任何数据槽位就是空卡，调用方不渲染。
   bool get isEmpty => structure == null && levels == null && plan == null && layers.isEmpty && news == null;
 
-  /// 模型可写部分是否为空。
-  bool get hasModelText => (verdict != null && verdict!.trim().isNotEmpty) || notes.isNotEmpty;
+  /// 结论区是否要出现。
+  ///
+  /// [notesRejected] 也算：模型越权被拒时，用户需要知道「本卡沿用工具数据」，
+  /// 哪怕模型一个字都没写对。
+  bool get hasModelText => (verdict != null && verdict!.trim().isNotEmpty) || notes.isNotEmpty || notesRejected;
 
   Map<String, dynamic> toJson() => {
     if (symbol != null) 'symbol': symbol,
@@ -382,7 +385,9 @@ class PlanSlot {
 
   static PlanSlot fromJson(Map<String, dynamic> m) => PlanSlot(
     summary: _str(m['summary']),
-    grade: _str(m['grade']),
+    // 工具给的 `BuyPlan` 用 `grade_label`（中文档位），卡片 toJson 用 `grade`。
+    // 两个都认，免得从真源 JSON 直读时丢掉档位。
+    grade: _str(m['grade']) ?? _str(m['grade_label']),
     title: _str(m['title']),
     trigger: _num(m['trigger']),
     stop: _num(m['stop']),

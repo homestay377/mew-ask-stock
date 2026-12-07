@@ -18,66 +18,52 @@ void main() {
     );
   }
 
-  ReportCard full() => ReportCard.fromTool(
-    {
-      'symbol': '600000',
-      'name': '浦发银行',
-      'period': 'day',
-      'price': 12.34,
-      'change_pct': -1.23,
-      'as_of': '2026-12-05',
-      'source': '腾讯',
-      'structure': {
-        'type': '盘整',
-        'position': '中枢内',
-        'box': '绿[500-560] ZG=13.10 ZD=11.80（线段级别，跨度 60 根）',
-        'divergence': '顶背驰 13.20（盘整，力度 0.23）',
-        'point': '二买 11.60（未确认）',
-      },
-      'levels': {
-        'last_price': 12.34,
-        'resistances': [
-          {'price': 13.1, 'label': '压力', 'basis': '中枢：绿 ZG', 'strong': true},
-        ],
-        'supports': [
-          {'price': 11.8, 'label': '支撑', 'basis': '均线：MA60'},
-        ],
-      },
-      'plan': {
-        'summary': '等回踩中枢下沿',
-        'grade': '观察',
-        'title': '中枢下沿强势底分型',
-        'trigger': 11.9,
-        'stop': 11.55,
-        'target': 13.1,
-        'level': '日线笔',
-        'invalidation': '收盘跌破 11.55',
-      },
-      'layers': [
-        {
-          'layer': 'market',
-          'label': '市场',
-          'facts': ['两市成交额 18300 亿'],
-          'as_of': '2026-12-05',
-        },
-        {
-          'layer': 'sector',
-          'label': '板块',
-          'facts': ['所属板块 银行', '板块内涨停 1 家'],
-        },
+  ReportCard full() => ReportCard.fromTool({
+    'symbol': '600000',
+    'name': '浦发银行',
+    'period': 'day',
+    'price': 12.34,
+    'change_pct': -1.23,
+    'as_of': '2026-12-05',
+    'source': '腾讯',
+    'structure': {
+      'type': '盘整',
+      'position': '中枢内',
+      'box': '绿[500-560] ZG=13.10 ZD=11.80（线段级别，跨度 60 根）',
+      'divergence': '顶背驰 13.20（盘整，力度 0.23）',
+      'point': '二买 11.60（未确认）',
+    },
+    'levels': {
+      'last_price': 12.34,
+      'resistances': [
+        {'price': 13.1, 'label': '压力', 'basis': '中枢：绿 ZG', 'strong': true},
       ],
-      'news': {
-        'verdict': '在发酵',
-        'direction': '机器人',
-        'support': ['工信部发文（次日 +3.2%）'],
-        'against': ['定增公告（次日 -1.1%）'],
-      },
+      'supports': [
+        {'price': 11.8, 'label': '支撑', 'basis': '均线：MA60'},
+      ],
     },
-    override: {
-      'verdict': '盘整未选择方向，等回踩',
-      'notes': ['消息面与结构方向相反'],
+    'plan': {
+      'summary': '等回踩中枢下沿',
+      'grade': '观察',
+    'grade_label': '观察',
+      'title': '中枢下沿强势底分型',
+      'trigger': 11.9,
+      'stop': 11.55,
+      'target': 13.1,
+      'level': '日线笔',
+      'invalidation': '收盘跌破 11.55',
     },
-  );
+    'layers': [
+      {'layer': 'market', 'label': '市场', 'facts': ['两市成交额 18300 亿'], 'as_of': '2026-12-05'},
+      {'layer': 'sector', 'label': '板块', 'facts': ['所属板块 银行', '板块内涨停 1 家']},
+    ],
+    'news': {
+      'verdict': '在发酵',
+      'direction': '机器人',
+      'support': ['工信部发文（次日 +3.2%）'],
+      'against': ['定增公告（次日 -1.1%）'],
+    },
+  }, override: {'verdict': '盘整未选择方向，等回踩', 'notes': ['消息面与结构方向相反']});
 
   group('数字上屏', () {
     testWidgets('标头显示名称、代码、现价、涨跌幅、截至日', (tester) async {
