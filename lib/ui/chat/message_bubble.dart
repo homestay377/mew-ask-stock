@@ -203,7 +203,9 @@ class MessageBubble extends StatelessWidget {
           //     流式过程中不做：模型常先写「结论」再补其它段，中途收缩会让文字反复增删。
           //  2. 没有卡片 → 看是不是四段式，是就分块渲染，不是就原样走流式显示。
           //     中途判断会把半截内容当成完整报告。
-          final trim = streaming ? const ReplyTrim(text: '', dropped: '') : trimReplyForCard(shown, hasCard: hasReportCard);
+          final trim = streaming
+              ? const ReplyTrim(text: '', dropped: '')
+              : trimReplyForCard(shown, hasCard: hasReportCard);
           final body = trim.trimmed ? trim.text : shown;
           if (trim.trimmed && body.trim().isEmpty) {
             // 结论为空就只留折叠入口，不显示空正文。
