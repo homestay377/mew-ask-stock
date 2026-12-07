@@ -128,11 +128,7 @@ class ReportCard {
   /// [override] 是模型自己给出的 `{verdict, notes}`；只取这两个键，
   /// 其余键一律忽略。如果 [override] 里出现了数据键（说明模型试图改写数据），
   /// [notesRejected] 置真、**整份 override 丢弃**——宁可用工具原文，也不接受被改过的数字。
-  static ReportCard fromTool(
-    Map<String, dynamic> card, {
-    Map<String, dynamic>? override,
-    bool modelMayOverride = true,
-  }) {
+  static ReportCard fromTool(Map<String, dynamic> card, {Map<String, dynamic>? override, bool modelMayOverride = true}) {
     final base = _parse(card);
     if (override == null || !modelMayOverride) return base;
 
@@ -157,7 +153,11 @@ class ReportCard {
 
     final v = _oneLine(override['verdict']);
     final n = _cleanNotes(override['notes']);
-    return _copyWith(base, verdict: v == null ? base.verdict : _clipVerdict(v), notes: n);
+    return _copyWith(
+      base,
+      verdict: v == null ? base.verdict : _clipVerdict(v),
+      notes: n,
+    );
   }
 
   // ------------------------------------------------------------------ 解析
@@ -216,7 +216,13 @@ class ReportCard {
 
 /// 缠论结构槽位。数字全部来自 `ChanAnalysis`，这里不重算。
 class StructureSlot {
-  StructureSlot({this.structureType, this.position, this.box, this.divergence, this.point});
+  StructureSlot({
+    this.structureType,
+    this.position,
+    this.box,
+    this.divergence,
+    this.point,
+  });
 
   /// 走势类型：趋势 / 盘整。
   final String? structureType;
@@ -313,17 +319,7 @@ class LevelItemSlot {
 
 /// 操作建议槽位。保持 `BuyOpportunity` 的纪律：没有止损位就不出现。
 class PlanSlot {
-  PlanSlot({
-    this.summary,
-    this.grade,
-    this.title,
-    this.trigger,
-    this.stop,
-    this.target,
-    this.level,
-    this.invalidation,
-    this.chase = false,
-  });
+  PlanSlot({this.summary, this.grade, this.title, this.trigger, this.stop, this.target, this.level, this.invalidation, this.chase = false});
 
   /// `BuyPlan.summary` —— 工具给出的一句话，不是模型写的。
   final String? summary;
@@ -460,6 +456,174 @@ class NewsSlot {
   );
 }
 
+
+// ---------------------------------------------------------------- 组装器
+
+/// 把工具**已经算好**的 JSON 拼成一张卡片。
+///
+/// 纪律：
+///  - 只搬运，不重算：这里出现的每个数字都来自上游 JSON 的字段，本文件不做任何指标计算。
+///  - 缺什么就不放什么：某一槽位没有数据，对应字段为 null，渲染层整块不画。
+///  - 不写判断：`structureType` / `position` / `grade` 都是上游给的原文，
+///    这里不拼「偏多」「建议买入」这类话——那是模型与界面的事。
+class ReportCardAssembler {
+  const ReportCardAssembler._();
+
+  /// 从 `analyze_chan` / `stock_brief` 的返回组装。
+  ///
+  /// [detail] 是 `analyze_chan` 的 `detail` 块，或 `stock_brief` 的顶层（它把字段平铺）。
+  /// 两种来源字段名一致（`structure_type`、`position`、`boxes`、`points`…），
+  /// 所以共用一份读取逻辑。
+  static ReportCard fromDetail({
+    required Map<String, dynamic> detail,
+    Map<String, dynamic>? plan,
+    Map<String, dynamic>? priceLevels,
+    List<Map<String, dynamic>>? layers,
+    Map<String, dynamic>? newsTriage,
+    Map<String, dynamic>? header,
+  }) {
+    final symbol = _str(detail['symbol']) ?? _str(header?['symbol']);
+    final name = _str(detail['name']) ?? _str(header?['name']);
+    final period = _str(detail['period']) ?? _str(header?['period']);
+
+    // 标头：现价与数据截至日。`last` 里的 `is_intraday` 决定 as_of 是否可信——
+    // 盘中价不是收盘价，但 as_of 仍写当天，由渲染层用 is_intraday 标「盘中」。
+    final last = _asMap(detail['last']);
+    final data = _asMap(detail['data']);
+    final price = last == null ? null : _num(last['close']);
+    final asOf = data == null ? null : _str(data['as_of']);
+
+    // 结构：全部取上游原文。
+    final box = _lastBoxText(detail['boxes']);
+    final div = _lastDivergenceText(detail['divergences']);
+    final point = _lastPointText(detail['points']);
+    final structure = StructureSlot(
+      structureType: _str(detail['structure_type']),
+      position: _str(detail['position']),
+      box: box,
+      divergence: div,
+      point: point,
+    );
+
+    return ReportCard(
+      symbol: symbol,
+      name: name,
+      period: period,
+      price: price,
+      asOf: asOf,
+      source: data == null ? null : _str(data['source']),
+      structure: structure.isEmpty ? null : structure,
+      levels: _levelsFrom(priceLevels),
+      plan: plan == null ? null : PlanSlot.fromPlanJson(plan),
+      layers: _layersFrom(layers),
+      news: _newsOrNull(newsTriage),
+    );
+  }
+
+  // -------------------------------------------------------------- 结构块
+
+  /// 最后一个中枢的原文：`红[388-486] ZG=183.86 ZD=158.95（本级别，跨度 98 根）`。
+  static String? _lastBoxText(Object? raw) {
+    if (raw is! List || raw.isEmpty) return null;
+    final b = _asMap(raw.last);
+    if (b == null) return null;
+    final zg = _num(b['zg']);
+    final zd = _num(b['zd']);
+    if (zg == null || zd == null) return null;
+    final tag = _str(b['tag']) ?? '';
+    final s = _num(b['start']);
+    final e = _num(b['end']);
+    final level = _str(b['level']);
+    final span = (s == null || e == null) ? null : (e - s).round();
+    final buf = StringBuffer();
+    if (tag.isNotEmpty || (s != null && e != null)) {
+      buf.write('$tag[$s-$e] ');
+    }
+    buf.write('ZG=${zg.toStringAsFixed(2)} ZD=${zd.toStringAsFixed(2)}');
+    final extras = <String>[
+      if (level != null) level,
+      if (span != null) '跨度 $span 根',
+    ];
+    if (extras.isNotEmpty) buf.write('（${extras.join('，')}）');
+    return buf.toString();
+  }
+
+  /// 最近一条背驰：`顶背驰 74.10（盘整，力度 0.23）`。
+  static String? _lastDivergenceText(Object? raw) {
+    if (raw is! List || raw.isEmpty) return null;
+    final d = _asMap(raw.last);
+    if (d == null) return null;
+    final label = _str(d['label']);
+    final price = _num(d['price']);
+    if (label == null || price == null) return null;
+    final level = _str(d['level']);
+    final strength = _num(d['strength']);
+    final buf = StringBuffer('$label ${price.toStringAsFixed(2)}');
+    final extras = <String>[
+      if (level != null) level,
+      if (strength != null) '力度 ${strength.toStringAsFixed(2)}',
+    ];
+    if (extras.isNotEmpty) buf.write('（${extras.join('，')}）');
+    return buf.toString();
+  }
+
+  /// 最近一个买卖点：`三买 12.34`；未确认时加「未确认」。
+  static String? _lastPointText(Object? raw) {
+    if (raw is! List || raw.isEmpty) return null;
+    final p = _asMap(raw.last);
+    if (p == null) return null;
+    final kind = _str(p['kind']);
+    final price = _num(p['price']);
+    if (kind == null || price == null) return null;
+    return '$kind ${price.toStringAsFixed(2)}${p['confirmed'] == false ? '（未确认）' : ''}';
+  }
+
+  // -------------------------------------------------------------- 价位块
+
+  static LevelsSlot? _levelsFrom(Map<String, dynamic>? raw) {
+    if (raw == null) return null;
+    final slot = LevelsSlot(
+      lastPrice: _num(raw['last_price']),
+      resistances: _levelItems(raw['resistances']),
+      supports: _levelItems(raw['supports']),
+    );
+    return slot.isEmpty ? null : slot;
+  }
+
+  /// `PriceLevelSheet` 的合并位：`price` / `kind_label` / `basis` / `strong`。
+  static List<LevelItemSlot> _levelItems(Object? raw) {
+    if (raw is! List) return const [];
+    final out = <LevelItemSlot>[];
+    for (final e in raw) {
+      final m = _asMap(e);
+      if (m == null) continue;
+      final price = _num(m['price']);
+      if (price == null) continue;
+      out.add(
+        LevelItemSlot(
+          price: price,
+          label: _str(m['kind_label']) ?? _str(m['source_label']),
+          basis: _str(m['basis']),
+          strong: m['strong'] == true,
+        ),
+      );
+    }
+    return out;
+  }
+
+  // -------------------------------------------------------------- 六层块
+
+  static List<LayerSlot> _layersFrom(List<Map<String, dynamic>>? raw) {
+    if (raw == null) return const [];
+    final out = <LayerSlot>[];
+    for (final m in raw) {
+      final slot = LayerSlot.fromJson(m);
+      if (slot.facts.isNotEmpty) out.add(slot);
+    }
+    return out;
+  }
+}
+
 // -------------------------------------------------------------------- 工具
 
 /// 消息面：全空的块不出现（缺失即沉默）。
@@ -469,8 +633,8 @@ NewsSlot? _newsOrNull(Map<String, dynamic>? m) {
   return n.isEmpty ? null : n;
 }
 
-Map<String, dynamic>? _asMap(Object? v) =>
-    v is Map<String, dynamic> ? v : (v is Map ? v.map((k, v) => MapEntry('$k', v)) : null);
+
+Map<String, dynamic>? _asMap(Object? v) => v is Map<String, dynamic> ? v : (v is Map ? v.map((k, v) => MapEntry('$k', v)) : null);
 
 String? _str(Object? v) {
   if (v == null) return null;
@@ -486,10 +650,7 @@ double? _num(Object? v) {
 
 List<String> _strList(Object? v) {
   if (v is! List) return const [];
-  return [
-    for (final e in v)
-      if (_str(e) != null) _str(e)!,
-  ];
+  return [for (final e in v) if (_str(e) != null) _str(e)!];
 }
 
 /// 压成一行：换行与连续空白折叠，句末标点后不再接内容（只保留第一句）。

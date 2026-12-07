@@ -19,6 +19,7 @@ import '../stock/volume_divergence.dart';
 import '../stock/key_level_rejection.dart';
 import '../stock/news_signal.dart';
 import '../stock/layers_matrix.dart';
+import '../stock/report_card.dart';
 import '../stock/signal_review.dart';
 import '../stock/watchlist_store.dart';
 import '../stock/chan_cache.dart';
@@ -269,6 +270,14 @@ Map<String, AppTool> stockToolMap() {
               payload['news'] = {'error': '$e'};
             }
           }
+          // 卡片：把已算好的 detail 摆进槽位，供界面直接渲染。
+          // 只增不改——旧的 summary / detail 原样保留，模型与旧界面都不受影响。
+          final card = ReportCardAssembler.fromDetail(
+            detail: payload['detail'] as Map<String, dynamic>,
+            plan: r.plan.toJson(),
+            priceLevels: levels.toJson(),
+          );
+          if (!card.isEmpty) payload['card'] = card.toJson();
           return jsonEncode(payload);
         } catch (e) {
           return jsonEncode({'error': '$e'});
@@ -956,6 +965,27 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
           final matrixText = SixLayerMatrix.render(layers);
           if (matrixText.isNotEmpty) out['matrix'] = matrixText;
           out['layers'] = SixLayerMatrix.toJson(layers);
+
+          // 卡片：六层 + 缠论结构 + 消息三栏，全部取已算好的结果。
+          // 只增不改——matrix / layers / chan / news_triage 等旧字段原样保留。
+          final cardDetail = <String, dynamic>{'symbol': six, 'period': period};
+          final ch = out['chan'];
+          if (ch is Map) {
+            cardDetail['structure_type'] = ch['structure_type'];
+            cardDetail['position'] = ch['position'];
+            cardDetail['boxes'] = ch['boxes'];
+            cardDetail['divergences'] = ch['divergences'];
+            cardDetail['points'] = ch['points'];
+            if (ch['last'] is Map) cardDetail['last'] = ch['last'];
+            if (ch['data'] is Map) cardDetail['data'] = ch['data'];
+            if (ch['name'] != null) cardDetail['name'] = ch['name'];
+          }
+          final card = ReportCardAssembler.fromDetail(
+            detail: cardDetail,
+            layers: (out['layers'] as List?)?.cast<Map<String, dynamic>>(),
+            newsTriage: out['news_triage'] is Map ? (out['news_triage'] as Map).cast<String, dynamic>() : null,
+          );
+          if (!card.isEmpty) out['card'] = card.toJson();
 
           if (errors.isNotEmpty) out['errors'] = errors;
           return jsonEncode(out);

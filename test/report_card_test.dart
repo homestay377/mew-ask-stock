@@ -23,18 +23,9 @@ void main() {
     test('六层里事实为空的层被丢弃', () {
       final c = ReportCard.fromTool({
         'layers': [
-          {
-            'layer': 'market',
-            'label': '市场',
-            'facts': ['两市成交额 18300 亿'],
-            'as_of': '2026-12-05',
-          },
+          {'layer': 'market', 'label': '市场', 'facts': ['两市成交额 18300 亿'], 'as_of': '2026-12-05'},
           {'layer': 'sector', 'label': '板块', 'facts': <String>[]},
-          {
-            'layer': 'chan',
-            'label': '缠论',
-            'facts': ['  '],
-          },
+          {'layer': 'chan', 'label': '缠论', 'facts': ['  ']},
         ],
       });
       expect(c.layers.length, 1);
@@ -66,15 +57,7 @@ void main() {
       'plan': {
         'summary': '等回踩中枢下沿',
         'opportunities': [
-          {
-            'grade_label': '观察',
-            'title': '中枢下沿强势底分型',
-            'trigger': 11.90,
-            'stop': 11.55,
-            'target': 13.10,
-            'level': '日线笔',
-            'invalidation': '收盘跌破 11.55',
-          },
+          {'grade_label': '观察', 'title': '中枢下沿强势底分型', 'trigger': 11.90, 'stop': 11.55, 'target': 13.10, 'level': '日线笔', 'invalidation': '收盘跌破 11.55'},
         ],
       },
     };
@@ -97,7 +80,10 @@ void main() {
     });
 
     test('模型改写 price → 整份 override 作废，数据保持工具原值', () {
-      final c = ReportCard.fromTool(toolCard, override: {'price': 99.99, 'verdict': '要涨了'});
+      final c = ReportCard.fromTool(
+        toolCard,
+        override: {'price': 99.99, 'verdict': '要涨了'},
+      );
       expect(c.notesRejected, isTrue);
       expect(c.price, 12.34);
       expect(c.verdict, isNull, reason: '作废是整份作废，连 verdict 也不采纳');
@@ -105,12 +91,8 @@ void main() {
 
     test('模型改写嵌套数据（structure/plan/layers）同样作废', () {
       for (final bad in [
-        {
-          'structure': {'box': 'ZG=20 ZD=19'},
-        },
-        {
-          'plan': {'summary': '满仓'},
-        },
+        {'structure': {'box': 'ZG=20 ZD=19'}},
+        {'plan': {'summary': '满仓'}},
         {'levels': <String, dynamic>{}},
         {'layers': <dynamic>[]},
         {'news': <String, dynamic>{}},
@@ -152,7 +134,11 @@ void main() {
     });
 
     test('modelMayOverride=false 时忽略 override', () {
-      final c = ReportCard.fromTool(toolCard, override: {'verdict': '不该出现'}, modelMayOverride: false);
+      final c = ReportCard.fromTool(
+        toolCard,
+        override: {'verdict': '不该出现'},
+        modelMayOverride: false,
+      );
       expect(c.verdict, isNull);
       expect(c.notesRejected, isFalse);
     });
@@ -174,7 +160,11 @@ void main() {
             'invalidation': '收盘跌破 11.55',
             'chase': false,
           },
-          {'grade': 'watch', 'grade_label': '观察', 'title': '第二条不该上卡'},
+          {
+            'grade': 'watch',
+            'grade_label': '观察',
+            'title': '第二条不该上卡',
+          },
         ],
       });
       expect(plan!.grade, '可买');
@@ -202,10 +192,121 @@ void main() {
     });
 
     test('没有任何消息时不出现消息块', () {
-      final c = ReportCard.fromTool({
-        'news': {'support': <String>[], 'against': <String>[], 'pending': <String>[]},
-      });
+      final c = ReportCard.fromTool({'news': {'support': <String>[], 'against': <String>[], 'pending': <String>[]}});
       expect(c.news, isNull);
+      expect(c.isEmpty, isTrue);
+    });
+  });
+
+  group('组装器：只搬运上游 JSON，不重算', () {
+    Map<String, dynamic> detail() => {
+      'symbol': '600000',
+      'name': '浦发银行',
+      'period': 'day',
+      'data': {'source': '腾讯', 'as_of': '2026-12-05'},
+      'last': {'close': 12.34, 'is_intraday': false},
+      'structure_type': '盘整',
+      'position': '中枢内',
+      'boxes': [
+        {'tag': '红', 'start': 388, 'end': 486, 'zg': 183.86, 'zd': 158.95, 'level': '本级别', 'height': 24.91},
+        {'tag': '绿', 'start': 500, 'end': 560, 'zg': 13.10, 'zd': 11.80, 'level': '线段级别'},
+      ],
+      'divergences': [
+        {'label': '顶背驰', 'price': 13.2, 'level': '盘整', 'strength': 0.23},
+      ],
+      'points': [
+        {'kind': '三买', 'price': 11.95, 'confirmed': true},
+        {'kind': '二买', 'price': 11.60, 'confirmed': false},
+      ],
+    };
+
+    test('标头取 last.close 与 data.as_of，不改精度', () {
+      final c = ReportCardAssembler.fromDetail(detail: detail());
+      expect(c.symbol, '600000');
+      expect(c.price, 12.34);
+      expect(c.asOf, '2026-12-05');
+      expect(c.source, '腾讯');
+    });
+
+    test('结构块取最后一个中枢，带级别与跨度', () {
+      final c = ReportCardAssembler.fromDetail(detail: detail());
+      final s = c.structure!;
+      expect(s.structureType, '盘整');
+      expect(s.position, '中枢内');
+      expect(s.box, '绿[500-560] ZG=13.10 ZD=11.80（线段级别，跨度 60 根）');
+    });
+
+    test('背驰与买卖点取最后一条，未确认要标出来', () {
+      final c = ReportCardAssembler.fromDetail(detail: detail());
+      expect(c.structure!.divergence, '顶背驰 13.20（盘整，力度 0.23）');
+      expect(c.structure!.point, '二买 11.60（未确认）');
+    });
+
+    test('没有中枢/背驰/买卖点时对应字段为 null，不出空串', () {
+      final c = ReportCardAssembler.fromDetail(detail: {'structure_type': '无中枢', 'boxes': <dynamic>[]});
+      expect(c.structure!.box, isNull);
+      expect(c.structure!.divergence, isNull);
+      expect(c.structure!.point, isNull);
+      expect(c.structure!.structureType, '无中枢');
+    });
+
+    test('价位块读 PriceLevelSheet 的合并位，无价位的脏行丢弃', () {
+      final c = ReportCardAssembler.fromDetail(
+        detail: detail(),
+        priceLevels: {
+          'last_price': 12.34,
+          'resistances': [
+            {'price': 13.1, 'kind_label': '压力', 'basis': '中枢：绿[500-560] ZG', 'strong': true},
+            {'kind_label': '压力', 'basis': '没有价格的脏行'},
+          ],
+          'supports': [
+            {'price': 11.8, 'kind_label': '支撑', 'basis': '均线：MA60'},
+          ],
+        },
+      );
+      expect(c.levels!.resistances.length, 1);
+      expect(c.levels!.resistances.single.strong, isTrue);
+      expect(c.levels!.supports.single.basis, '均线：MA60');
+    });
+
+    test('六层矩阵的层原样搬运，空层丢弃', () {
+      final c = ReportCardAssembler.fromDetail(
+        detail: detail(),
+        layers: [
+          {'layer': 'market', 'label': '市场', 'facts': ['两市成交额 18300 亿'], 'as_of': '2026-12-05'},
+          {'layer': 'sector', 'label': '板块', 'facts': <String>[]},
+        ],
+      );
+      expect(c.layers.length, 1);
+      expect(c.layers.single.label, '市场');
+    });
+
+    test('plan 走 BuyPlan JSON，取第一条机会', () {
+      final c = ReportCardAssembler.fromDetail(
+        detail: detail(),
+        plan: {
+          'summary': '等回踩中枢下沿',
+          'opportunities': [
+            {
+              'grade_label': '观察',
+              'title': '中枢下沿强势底分型',
+              'trigger': 11.90,
+              'stop': 11.55,
+              'target': 13.10,
+              'level': '日线笔',
+              'invalidation': '收盘跌破 11.55',
+              'chase': true,
+            },
+          ],
+        },
+      );
+      expect(c.plan!.grade, '观察');
+      expect(c.plan!.stop, 11.55);
+      expect(c.plan!.chase, isTrue);
+    });
+
+    test('只有标头没有槽位时仍是空卡', () {
+      final c = ReportCardAssembler.fromDetail(detail: {'symbol': '600000', 'last': {'close': 12.34}});
       expect(c.isEmpty, isTrue);
     });
   });
