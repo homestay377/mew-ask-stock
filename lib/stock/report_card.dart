@@ -638,8 +638,8 @@ class ReportCardAssembler {
 PlanSlot? _planOrNull(Map<String, dynamic>? m) {
   if (m == null) return null;
   final nested = PlanSlot.fromPlanJson(m);
-  if (nested != null && nested.title != null) return nested;
   final flat = PlanSlot.fromJson(m);
+  // 扁平形态没有嵌套机会（title 为空）时就是一份空计划，这时以嵌套为准。
   if (flat.isEmpty) return nested;
   // 两者都有内容时，以嵌套的机会为准，但用扁平里更完整的字段补空缺。
   if (nested == null) return flat;
