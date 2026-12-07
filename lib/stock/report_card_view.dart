@@ -28,8 +28,6 @@
 /// 免得「失效条件」看起来像「跌了」。
 library;
 
-import 'dart:ui' show FontFeature;
-
 import 'package:flutter/material.dart';
 
 import '../../stock/report_card.dart';
