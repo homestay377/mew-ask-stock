@@ -41,7 +41,8 @@ class ReplyTrim {
 }
 
 /// 结论标记。顺序即优先级：越靠前的越可能是真正的结论标题。
-const _conclusionMarkers = <RegExp>[
+// RegExp 不是编译期常量，所以这里只能是 final。
+final _conclusionMarkers = <RegExp>[
   RegExp(r'^#{1,6}\s*结论\s*$', multiLine: true),
   RegExp(r'^\*\*结论\*\*\s*$', multiLine: true),
   RegExp(r'^【结论】\s*$', multiLine: true),

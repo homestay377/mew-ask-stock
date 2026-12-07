@@ -79,7 +79,7 @@ void main() {
     });
 
     test('结论区本身过长时截断并加省略号', () {
-      final huge = '## 结论\n' + List.filled(400, '这').join();
+      final huge = '## 结论\n${List.filled(400, '这').join()}';
       final r = trimReplyForCard(huge, hasCard: true);
       expect(r.text.length, maxConclusionChars + 1);
       expect(r.text.endsWith('…'), isTrue);
@@ -95,7 +95,7 @@ void main() {
     });
 
     test('结论标题下面是空的 → 不采纳，原样返回', () {
-      final r = trimReplyForCard('## 结论\n\n\n' + List.filled(40, '别的内容。').join(), hasCard: true);
+      final r = trimReplyForCard('## 结论\n\n\n${List.filled(40, '别的内容。').join()}', hasCard: true);
       expect(r.trimmed, isFalse);
     });
   });
