@@ -290,10 +290,7 @@ Map<String, AppTool> stockToolMap() {
             plan: r.plan.toJson(),
             priceLevels: levels.toJson(),
           );
-          final ordered = <String, dynamic>{
-            if (!card.isEmpty) 'card': card.toJson(),
-            ...payload,
-          };
+          final ordered = <String, dynamic>{if (!card.isEmpty) 'card': card.toJson(), ...payload};
           return jsonEncode(ordered);
         } catch (e) {
           return jsonEncode({'error': '$e'});

@@ -132,9 +132,7 @@ ReplyTrim trimReplyForCard(String text, {required bool hasCard}) {
     final rest = tail.join('\n').trim();
     // 同行写了内容时，后面的段落不再并入结论区——那已经是正文了。
     // 同行没写内容（纯标题）时，结论区 = 标题下方第一个段落。
-    final body = firstRest.isNotEmpty
-        ? firstRest
-        : [if (rest.isNotEmpty) rest].join('\n');
+    final body = firstRest.isNotEmpty ? firstRest : [if (rest.isNotEmpty) rest].join('\n');
     // 标题下面直接是空行/另一个标题 → 这份回复没写结论，不做收缩。
     // 继续找下一个标记会把「## 证据」之类当成结论，那是错的。
     if (body.isEmpty) break;
