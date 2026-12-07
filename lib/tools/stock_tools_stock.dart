@@ -4,7 +4,6 @@
 library;
 
 import 'dart:convert';
-
 import '../core/util.dart';
 import '../stock/chanlun.dart';
 import '../stock/data_quality.dart';
@@ -49,10 +48,8 @@ Map<String, AppTool> stockToolMap() {
         ),
         'with_fundamental': boolProp('同时返回基本面（公司概况/主营/财报/估值），默认 false'),
         'with_news': boolProp('同时返回消息面（公告/研报/相关快讯/异动），默认 false'),
-        'with_history': boolProp(
-          '同时与上次分析比较（结构/位置/条件是否触发），默认 false。'
-          '第一次分析没有历史，会如实说明',
-        ),
+        'with_history': boolProp('同时与上次分析比较（结构/位置/条件是否触发），默认 false。'
+            '第一次分析没有历史，会如实说明'),
       }),
       promptHint:
           '返回四块，按这个顺序读：\n'
@@ -181,10 +178,14 @@ Map<String, AppTool> stockToolMap() {
             } else if (prev.period != r.series.period) {
               // 周期不同不能比：日线的结构和周线的结构不是一个东西
               historyNote =
-                  '上次分析的是${_periodLabel(prev.period)}（${prev.dataAsOf}），'
-                  '本次是${_periodLabel(r.series.period)}，周期不同不做比较';
+                  '上次分析的是${periodLabel(prev.period)}（${prev.dataAsOf}），'
+                  '本次是${periodLabel(r.series.period)}，周期不同不做比较';
             } else {
-              final cur = ResearchStore.fromAnalysis(series: r.series, analysis: r.analysis, plan: r.plan);
+              final cur = ResearchStore.fromAnalysis(
+                series: r.series,
+                analysis: r.analysis,
+                plan: r.plan,
+              );
               final d = ResearchStore.diff(prev, cur);
               historyText = renderNoteDiff(d);
               historyJson = d.toJson();
@@ -967,3 +968,4 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
   ];
   return {for (final t in tools) t.name: t};
 }
+

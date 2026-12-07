@@ -216,7 +216,6 @@ class VolumeDivergenceScanner {
           prevDate: _date(bars[prev]),
           curDate: _date(bars[cur]),
           metric: metric,
-          metric: metric,
         ),
       );
     }
@@ -249,6 +248,7 @@ class VolumeDivergenceScanner {
           volumeChangePct: (cv - pv) / pv * 100,
           prevDate: _date(bars[prev]),
           curDate: _date(bars[cur]),
+          metric: metric,
         ),
       );
     }
