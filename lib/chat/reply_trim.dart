@@ -14,18 +14,22 @@
 ///
 /// ## 「结论区」的认定
 ///
-/// 按顺序找第一个命中的标记，取它**之后**的全部内容：
+/// **逐行**找第一个结论标记行，取它之后（同行冒号后面的内容也算）的全部文字。
+/// 逐行判断而不是用一条正则跨行匹配：`^...$` 在 `multiLine` 下对
+/// 行尾空白和 CRLF 的处理很容易出错，而这里只要认「这一行是不是结论标题」。
 ///
-///  1. `## 结论` / `**结论**` / `结论：` 这类小标题
-///  2. `【结论】`
-///  3. 兜底：整段不足 [shortReplyChars] 字就直接保留（短回复本来就是结论）
-///
-/// 找不到结论标记、又很长 → 返回 null，表示「这段收缩不了」，
-/// 由调用方决定是折叠还是原样显示（**不擅自删用户看得见的字**）。
+/// 找不到结论标记、又很长 → 原样返回，**不擅自删用户看得见的字**。
 library;
 
 /// 正文不超过这个长度时，认为它本身就是结论，不收缩。
 const shortReplyChars = 160;
+
+/// 结论区最多保留多少字。
+///
+/// 一句话结论 60 字以内（见 `ReportCard` 的 `maxVerdictChars`），
+/// 加上至多三条补充，120 字足够；给到 300 是留出「模型写成两段」的余地，
+/// 再多就说明它又在复述卡片里的东西了。
+const maxConclusionChars = 300;
 
 /// 收缩结果。
 class ReplyTrim {
@@ -40,14 +44,59 @@ class ReplyTrim {
   bool get trimmed => dropped.isNotEmpty;
 }
 
-/// 结论标记。顺序即优先级：越靠前的越可能是真正的结论标题。
-// RegExp 不是编译期常量，所以这里只能是 final。
-final _conclusionMarkers = <RegExp>[
-  RegExp(r'^#{1,6}\s*结论\s*$', multiLine: true),
-  RegExp(r'^\*\*结论\*\*\s*$', multiLine: true),
-  RegExp(r'^【结论】\s*$', multiLine: true),
-  RegExp(r'^结论[:：]\s*', multiLine: true),
-];
+/// 判断一行是不是「结论」标题，返回冒号后同行内容的起始下标；不是则返回 null。
+///
+/// 认这几种写法（前后允许空白与 Markdown 强调符）：
+///
+///   `## 结论`   `### 结论`   `**结论**`   `【结论】`   `结论：xxx`
+int? _conclusionHeadEnd(String line) {
+  var t = line.trim();
+  if (t.isEmpty) return null;
+
+  // 去掉行首的 Markdown 标题井号
+  t = t.replaceFirst(RegExp(r'^#{1,6}\s*'), '');
+
+  // 去掉包裹的强调符：**结论** / __结论__ / *结论*
+  t = t.replaceFirst(RegExp(r'^(\*\*|__|\*|_)'), '');
+  t = t.replaceFirst(RegExp(r'(\*\*|__|\*|_)$'), '');
+  t = t.trim();
+
+  // 【结论】
+  if (t == '【结论】') return line.length;
+
+  // 结论：xxx / 结论:xxx
+  final colon = RegExp(r'^结论\s*[:：]\s*');
+  final m = colon.firstMatch(t);
+  if (m != null) {
+    final inline = t.substring(m.end).trim();
+    if (inline.isEmpty) return line.length;
+    // 同行有内容：从这一行里该内容的位置开始算
+    final idx = line.indexOf(inline);
+    return idx >= 0 ? idx : line.length;
+  }
+
+  // 纯标题「结论」
+  if (t == '结论') return line.length;
+  return null;
+}
+
+/// 取第一句（到第一个句号/问号/感叹号为止，含标点）。
+String _firstSentence(String text) {
+  final m = RegExp(r'^.*?[。！？!?]').firstMatch(text);
+  return (m == null ? text : m.group(0)!).trim();
+}
+
+/// 这一行是不是一个（非结论的）小标题，用于截断结论区。
+///
+/// 认 Markdown 井号标题、加粗整行、方括号整行，以及「词：」这种极短的行。
+bool _isHeadingLine(String line) {
+  final t = line.trim();
+  if (t.isEmpty) return false;
+  if (RegExp(r'^#{1,6}\s+').hasMatch(t)) return true;
+  if (RegExp(r'^\*\*[^*]{1,12}\*\*\s*$').hasMatch(t)) return true;
+  if (RegExp(r'^【[^】]{1,12}】\s*$').hasMatch(t)) return true;
+  return false;
+}
 
 /// 有卡片时收缩正文。
 ///
@@ -58,23 +107,37 @@ ReplyTrim trimReplyForCard(String text, {required bool hasCard}) {
   if (!hasCard || raw.isEmpty) return ReplyTrim(text: text, dropped: '');
   if (raw.length <= shortReplyChars) return ReplyTrim(text: raw, dropped: '');
 
-  for (final re in _conclusionMarkers) {
-    final m = re.firstMatch(raw);
-    if (m == null) continue;
-    final body = raw.substring(m.end).trim();
-    if (body.isEmpty) continue;
-    // 结论区如果还是很长，说明模型把全部内容都塞进了「结论」标题下面，
-    // 那就只留前 [maxConclusionChars] 字，其余折叠。
+  final lines = raw.split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    final end = _conclusionHeadEnd(lines[i]);
+    if (end == null) continue;
+
+    // 结论区 = 本行冒号后的内容 + 之后的行，直到**下一个标题**为止。
+    //
+    // 必须在下一个标题处截断：模型常写成「## 结论 / ## 图表证据 / ## 风险」，
+    // 若把之后全部保留，等于什么都没删。
+    final firstRest = lines[i].length > end ? lines[i].substring(end).trim() : '';
+    // 「结论：xxx」这种同行写法：冒号后如果已经是一整段话，就只取第一句。
+    // 一行里塞满内容说明模型把正文写在了同一行，不能整行当成结论。
+    final firstSentence = firstRest.isEmpty ? '' : _firstSentence(firstRest);
+    final tail = <String>[];
+    for (var k = i + 1; k < lines.length; k++) {
+      if (_isHeadingLine(lines[k])) break;
+      tail.add(lines[k]);
+    }
+    final rest = tail.join('\n').trim();
+    // 同行写了内容时，后面的段落不再并入结论区——那已经是正文了。
+    final body = firstSentence.isNotEmpty
+        ? firstSentence
+        : [if (firstRest.isNotEmpty) firstRest, if (rest.isNotEmpty) rest].join('\n');
+    // 标题下面直接是空行/另一个标题 → 这份回复没写结论，不做收缩。
+    // 继续找下一个标记会把「## 证据」之类当成结论，那是错的。
+    if (body.isEmpty) break;
+
+    final dropped = lines.sublist(0, i + 1).join('\n').trim();
     final kept = body.length <= maxConclusionChars ? body : '${body.substring(0, maxConclusionChars)}…';
-    return ReplyTrim(text: kept, dropped: raw.substring(0, m.end).trim());
+    return ReplyTrim(text: kept, dropped: dropped);
   }
 
   return ReplyTrim(text: raw, dropped: '');
 }
-
-/// 结论区最多保留多少字。
-///
-/// 一句话结论 60 字以内（见 `ReportCard` 的 `maxVerdictChars`），
-/// 加上至多三条补充，120 字足够；给到 300 是留出「模型写成两段」的余地，
-/// 再多就说明它又在复述卡片里的东西了。
-const maxConclusionChars = 300;
