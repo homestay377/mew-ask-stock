@@ -120,8 +120,13 @@ ReplyTrim trimReplyForCard(String text, {required bool hasCard}) {
     // 一行里塞满内容说明模型把正文写在了同一行，不能整行当成结论。
     final firstSentence = firstRest.isEmpty ? '' : _firstSentence(firstRest);
     final tail = <String>[];
+    var sawContent = false;
     for (var k = i + 1; k < lines.length; k++) {
       if (_isHeadingLine(lines[k])) break;
+      // 标题行之后**先遇到空行**：说明这份回复没写结论，后面是正文，
+      // 不能把正文当成结论区（那等于什么都没收缩）。
+      if (!sawContent && lines[k].trim().isEmpty) break;
+      if (lines[k].trim().isNotEmpty) sawContent = true;
       tail.add(lines[k]);
     }
     final rest = tail.join('\n').trim();
