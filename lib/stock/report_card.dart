@@ -539,8 +539,9 @@ class ReportCardAssembler {
     final level = _str(b['level']);
     final span = (s == null || e == null) ? null : (e - s).round();
     final buf = StringBuffer();
+    // 索引是 K 线序号（整数），不能按 double 渲染成 500.0。
     if (tag.isNotEmpty || (s != null && e != null)) {
-      buf.write('$tag[$s-$e] ');
+      buf.write('$tag[${s?.round()}-${e?.round()}] ');
     }
     buf.write('ZG=${zg.toStringAsFixed(2)} ZD=${zd.toStringAsFixed(2)}');
     final extras = <String>[?level, if (span != null) '跨度 $span 根'];
