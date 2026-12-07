@@ -154,8 +154,7 @@ final CompanyProfileSource companyProfileSource = CompanyProfileSource();
 
 /// 分析器。公式只读一次（[stockFormula] 内有缓存），这里每次新建实例，
 /// 与原实现 `Future<StockAnalyzer> analyzer() async => StockAnalyzer(...)` 一致。
-Future<StockAnalyzer> stockAnalyzer() async =>
-    StockAnalyzer(source: sharedStockSource, formula: await stockFormula());
+Future<StockAnalyzer> stockAnalyzer() async => StockAnalyzer(source: sharedStockSource, formula: await stockFormula());
 
 /// 周期代码 → 中文名。工具层与档案比较都用它，避免两处各写一份。
 String periodLabel(String p) => switch (p) {
