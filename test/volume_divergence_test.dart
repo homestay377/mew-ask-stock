@@ -166,7 +166,8 @@ void main() {
         for (var i = 0; i < 10; i++) bar(11.0, 1000),
       ];
       final text = renderVolumeDivergence(VolumeDivergenceScanner.scan(bars));
-      expect(text, contains('【量价背离】'));
+      // 标题带量能口径（成交量 / 成交额），两者不能混称，所以断言的是前缀。
+      expect(text, contains('【量价背离 · 按'));
       expect(text, contains('顶背离'));
       expect(text, contains('概率提示'));
       expect(text, contains('不构成买卖指令'));
