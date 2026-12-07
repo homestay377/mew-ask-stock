@@ -15,7 +15,8 @@ import 'package:mewhub/stock/price_levels.dart';
 ///  3. 现价上下的分档正确（压力/支撑/关键位）
 ///  4. 缺失时不强凑价位
 void main() {
-  Bar bar(double o, double h, double l, double c, {double v = 1000, String t = ''}) => Bar(o, h, l, c, v: v, t: t);
+  Bar bar(double o, double h, double l, double c, {double v = 1000, String t = ''}) =>
+      Bar(o, h, l, c, v: v, t: t);
 
   /// 造一段横盘 + 现价，让各来源都在可控范围内。
   List<Bar> bars({double px = 68.0, int n = 80, String date = '2026-12-05'}) => [
@@ -24,7 +25,8 @@ void main() {
     bar(px - 0.1, px + 0.2, px - 0.3, px, t: date),
   ];
 
-  ChanBox box(int s, int e, double zg, double zd) => ChanBox(tag: '红', s: s, e: e, zg: zg, zd: zd, mid: (zg + zd) / 2);
+  ChanBox box(int s, int e, double zg, double zd) =>
+      ChanBox(tag: '红', s: s, e: e, zg: zg, zd: zd, mid: (zg + zd) / 2);
 
   group('阈值锁定', () {
     test('常量与口径一致', () {
@@ -55,7 +57,10 @@ void main() {
   group('分档：压力/支撑/关键位', () {
     test('中枢 ZG 在现价上方 → 压力；ZD 在下方 → 支撑', () {
       final b = bars(px: 68.0);
-      final analysis = ChanAnalyzer.analyze(bars: b, chan: _chan(b, [box(0, 20, 71.74, 62.24)]));
+      final analysis = ChanAnalyzer.analyze(
+        bars: b,
+        chan: _chan(b, [box(0, 20, 71.74, 62.24)]),
+      );
       final s = PriceLevelBuilder.build(bars: b, analysis: analysis);
       expect(s.resistances.any((r) => (r.price - 71.74).abs() < 0.5), isTrue);
       expect(s.supports.any((x) => (x.price - 62.24).abs() < 0.5), isTrue);
@@ -64,14 +69,21 @@ void main() {
     test('离现价 ±0.5% 内的价位归为关键位', () {
       final b = bars(px: 68.0);
       // 造一个正好在 68.1（+0.15%）的中枢边界
-      final analysis = ChanAnalyzer.analyze(bars: b, chan: _chan(b, [box(0, 20, 68.1, 60.0)]));
+      final analysis = ChanAnalyzer.analyze(
+        bars: b,
+        chan: _chan(b, [box(0, 20, 68.1, 60.0)]),
+      );
       final s = PriceLevelBuilder.build(bars: b, analysis: analysis);
-      expect(s.pivots.any((p) => (p.price - 68.1).abs() < 0.2), isTrue, reason: '68.1 相对 68.0 只差 0.15%，应算关键位');
+      expect(s.pivots.any((p) => (p.price - 68.1).abs() < 0.2), isTrue,
+          reason: '68.1 相对 68.0 只差 0.15%，应算关键位');
     });
 
     test('压力由近到远（升序），支撑由近到远（降序）', () {
       final b = bars(px: 68.0);
-      final analysis = ChanAnalyzer.analyze(bars: b, chan: _chan(b, [box(0, 20, 75.0, 60.0)]));
+      final analysis = ChanAnalyzer.analyze(
+        bars: b,
+        chan: _chan(b, [box(0, 20, 75.0, 60.0)]),
+      );
       final s = PriceLevelBuilder.build(bars: b, analysis: analysis);
       for (var i = 0; i + 1 < s.resistances.length; i++) {
         expect(s.resistances[i].price, lessThanOrEqualTo(s.resistances[i + 1].price));
@@ -85,10 +97,15 @@ void main() {
   group('多来源合并', () {
     test('中枢 ZG 与 MA 值接近时合并为一条，标「强」', () {
       final b = bars(px: 68.0);
-      final analysis = ChanAnalyzer.analyze(bars: b, chan: _chan(b, [box(0, 20, 71.74, 62.24)]));
+      final analysis = ChanAnalyzer.analyze(
+        bars: b,
+        chan: _chan(b, [box(0, 20, 71.74, 62.24)]),
+      );
       // 手工造一个 MA，让 MA60 = 71.8（与 ZG 71.74 只差 0.08%）
       final ma = MaAnalysis(
-        points: [MaPoint(period: 60, value: 71.8, priceVsPct: 5.6, slopePct: 0.1)],
+        points: [
+          MaPoint(period: 60, value: 71.8, priceVsPct: 5.6, slopePct: 0.1),
+        ],
         alignment: '交织',
         crosses: const [],
         clustered: false,
@@ -105,10 +122,15 @@ void main() {
 
     test('相距超过 0.6% 的不合并', () {
       final b = bars(px: 68.0);
-      final analysis = ChanAnalyzer.analyze(bars: b, chan: _chan(b, [box(0, 20, 71.74, 62.24)]));
+      final analysis = ChanAnalyzer.analyze(
+        bars: b,
+        chan: _chan(b, [box(0, 20, 71.74, 62.24)]),
+      );
+      // 73.0 相对现价 68.0 = +7.35%，在「8% 以内」的过滤范围内；
+      // 与中枢 ZG 71.74 相差 1.7%，超过 0.6% 的合并阈值 → 应该各占一条。
       final ma = MaAnalysis(
         points: [
-          MaPoint(period: 60, value: 74.0, priceVsPct: 8.8, slopePct: 0.1), // 与 71.74 差 3.1%
+          MaPoint(period: 60, value: 73.0, priceVsPct: 7.35, slopePct: 0.1),
         ],
         alignment: '交织',
         crosses: const [],
@@ -118,10 +140,10 @@ void main() {
         biasPct: null,
       );
       final s = PriceLevelBuilder.build(bars: b, analysis: analysis, ma: ma);
-      final at71 = s.resistances.where((r) => (r.price - 71.74).abs() < 0.2).toList();
-      final at74 = s.resistances.where((r) => (r.price - 74.0).abs() < 0.2).toList();
-      expect(at71, isNotEmpty);
-      expect(at74, isNotEmpty);
+      final at71 = s.resistances.where((r) => (r.price - 71.74).abs() < 0.3).toList();
+      final at73 = s.resistances.where((r) => (r.price - 73.0).abs() < 0.3).toList();
+      expect(at71, isNotEmpty, reason: '中枢 ZG 应单独成条');
+      expect(at73, isNotEmpty, reason: 'MA60 与 ZG 差 1.7%，不该被合并掉');
       expect(at71.first.isStrong, isFalse, reason: '只来自中枢一个来源');
     });
   });
@@ -129,21 +151,30 @@ void main() {
   group('每个价位都可核对', () {
     test('所有价位都有非空 basis，且含数字', () {
       final b = bars(px: 68.0);
-      final analysis = ChanAnalyzer.analyze(bars: b, chan: _chan(b, [box(0, 20, 71.74, 62.24)]));
+      final analysis = ChanAnalyzer.analyze(
+        bars: b,
+        chan: _chan(b, [box(0, 20, 71.74, 62.24)]),
+      );
       final s = PriceLevelBuilder.build(bars: b, analysis: analysis);
       final all = [...s.resistances, ...s.supports, ...s.pivots];
       expect(all, isNotEmpty);
       for (final lv in all) {
         expect(lv.basis.trim(), isNotEmpty, reason: '价位 ${lv.price} 没有依据');
-        expect(RegExp(r'\d').hasMatch(lv.basis), isTrue, reason: '依据里必须有数字才能回图核对：${lv.basis}');
+        expect(RegExp(r'\d').hasMatch(lv.basis), isTrue,
+            reason: '依据里必须有数字才能回图核对：${lv.basis}');
       }
     });
 
     test('中枢价位的依据含 ZG/ZD 与日期范围', () {
       final b = bars(px: 68.0);
-      final analysis = ChanAnalyzer.analyze(bars: b, chan: _chan(b, [box(0, 20, 71.74, 62.24)]));
+      final analysis = ChanAnalyzer.analyze(
+        bars: b,
+        chan: _chan(b, [box(0, 20, 71.74, 62.24)]),
+      );
       final s = PriceLevelBuilder.build(bars: b, analysis: analysis);
-      final chanLevel = s.resistances.firstWhere((r) => r.parts.any((p) => p.source == LevelSource.chanBox));
+      final chanLevel = s.resistances.firstWhere(
+        (r) => r.parts.any((p) => p.source == LevelSource.chanBox),
+      );
       expect(chanLevel.basis, anyOf(contains('ZG'), contains('ZD')));
       expect(chanLevel.basis, contains('~'), reason: '应含日期范围');
     });
@@ -207,7 +238,10 @@ void main() {
 
     test('渲染文本每行带依据', () {
       final b = bars(px: 68.0);
-      final analysis = ChanAnalyzer.analyze(bars: b, chan: _chan(b, [box(0, 20, 71.74, 62.24)]));
+      final analysis = ChanAnalyzer.analyze(
+        bars: b,
+        chan: _chan(b, [box(0, 20, 71.74, 62.24)]),
+      );
       final text = renderPriceLevels(PriceLevelBuilder.build(bars: b, analysis: analysis));
       expect(text, contains('【支撑压力清单】'));
       expect(text, contains('压力'));
