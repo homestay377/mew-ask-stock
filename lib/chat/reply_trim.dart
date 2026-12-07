@@ -145,11 +145,7 @@ ReplyTrim trimReplyForCard(String text, {required bool hasCard}) {
     final before = lines.sublist(0, i).join('\n').trim();
     final afterStart = i + 1 + tail.length;
     final after = afterStart < lines.length ? lines.sublist(afterStart).join('\n').trim() : '';
-    final dropped = [
-      if (before.isNotEmpty) before,
-      lines[i].trim(),
-      if (after.isNotEmpty) after,
-    ].join('\n\n');
+    final dropped = [if (before.isNotEmpty) before, lines[i].trim(), if (after.isNotEmpty) after].join('\n\n');
 
     return ReplyTrim(text: kept, dropped: dropped);
   }
