@@ -287,10 +287,7 @@ class _ToolCardState extends State<ToolCard> {
               if (reportCard != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-                  child: ReportCardView(
-                    key: ValueKey('card-${p.callId}-${p.output.hashCode}'),
-                    card: reportCard,
-                  ),
+                  child: ReportCardView(key: ValueKey('card-${p.callId}-${p.output.hashCode}'), card: reportCard),
                 ),
               if (p.pending) _approvalBar(context),
               AnimatedSize(

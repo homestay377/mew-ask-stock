@@ -68,26 +68,14 @@ class ReportCardView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _header(scheme, s),
-          if (card.structure != null) ...[
-            SizedBox(height: 8 * s),
-            _structure(card.structure!, scheme, s),
-          ],
+          if (card.structure != null) ...[SizedBox(height: 8 * s), _structure(card.structure!, scheme, s)],
           if (card.levels != null && !card.levels!.isEmpty) ...[
             SizedBox(height: 8 * s),
             _levels(card.levels!, scheme, s),
           ],
-          if (card.plan != null && !card.plan!.isEmpty) ...[
-            SizedBox(height: 8 * s),
-            _plan(card.plan!, scheme, s),
-          ],
-          if (card.layers.isNotEmpty) ...[
-            SizedBox(height: 8 * s),
-            _layers(scheme, s),
-          ],
-          if (card.news != null) ...[
-            SizedBox(height: 8 * s),
-            _news(card.news!, scheme, s),
-          ],
+          if (card.plan != null && !card.plan!.isEmpty) ...[SizedBox(height: 8 * s), _plan(card.plan!, scheme, s)],
+          if (card.layers.isNotEmpty) ...[SizedBox(height: 8 * s), _layers(scheme, s)],
+          if (card.news != null) ...[SizedBox(height: 8 * s), _news(card.news!, scheme, s)],
           // 模型可写部分放在最后：结论是「读完格子之后的一句话」，
           // 放最上面会让用户先读结论再找依据，和扫读顺序相反。
           if (card.hasModelText) ...[
@@ -143,22 +131,20 @@ class ReportCardView extends StatelessWidget {
                   if (card.symbol != null)
                     Text(
                       card.symbol!,
-                      style: TextStyle(fontSize: 11 * s, color: scheme.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]),
+                      style: TextStyle(
+                        fontSize: 11 * s,
+                        color: scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  if (card.period != null) ...[
-                    SizedBox(width: 5 * s),
-                    _pill(card.period!, scheme, s),
-                  ],
+                  if (card.period != null) ...[SizedBox(width: 5 * s), _pill(card.period!, scheme, s)],
                 ],
               ),
               if (card.asOf != null || card.source != null)
                 Padding(
                   padding: EdgeInsets.only(top: 2 * s),
                   child: Text(
-                    [
-                      if (card.asOf != null) '截至 ${card.asOf}',
-                      if (card.source != null) card.source!,
-                    ].join(' · '),
+                    [if (card.asOf != null) '截至 ${card.asOf}', if (card.source != null) card.source!].join(' · '),
                     style: TextStyle(fontSize: 9.5 * s, color: scheme.onSurfaceVariant),
                   ),
                 ),
@@ -195,7 +181,10 @@ class ReportCardView extends StatelessWidget {
       color: scheme.secondaryContainer.withValues(alpha: 0.55),
       borderRadius: BorderRadius.circular(3 * s),
     ),
-    child: Text(text, style: TextStyle(fontSize: 9 * s, color: scheme.onSecondaryContainer, fontWeight: FontWeight.w600)),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 9 * s, color: scheme.onSecondaryContainer, fontWeight: FontWeight.w600),
+    ),
   );
 
   // ------------------------------------------------------------------ 结构
@@ -213,23 +202,14 @@ class ReportCardView extends StatelessWidget {
       if (st.point != null) ('买卖点', st.point!, null),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
-    return _block(
-      '结构',
-      scheme,
-      s,
-      [
-        for (final r in rows)
-          _kv(r.$1, r.$2, scheme, s, valueColor: r.$3),
-      ],
-    );
+    return _block('结构', scheme, s, [for (final r in rows) _kv(r.$1, r.$2, scheme, s, valueColor: r.$3)]);
   }
 
   // ------------------------------------------------------------------ 价位
 
   Widget _levels(LevelsSlot lv, ColorScheme scheme, double s) {
     return _block('关键价位', scheme, s, [
-      if (lv.resistances.isNotEmpty)
-        _levelRow('压力', lv.resistances, _cResist, scheme, s),
+      if (lv.resistances.isNotEmpty) _levelRow('压力', lv.resistances, _cResist, scheme, s),
       if (lv.supports.isNotEmpty) _levelRow('支撑', lv.supports, _cSupport, scheme, s),
     ]);
   }
@@ -242,7 +222,10 @@ class ReportCardView extends StatelessWidget {
         children: [
           SizedBox(
             width: 26 * s,
-            child: Text(label, style: TextStyle(fontSize: 9.5 * s, color: color, fontWeight: FontWeight.w600)),
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 9.5 * s, color: color, fontWeight: FontWeight.w600),
+            ),
           ),
           Expanded(
             child: Wrap(
@@ -296,7 +279,10 @@ class ReportCardView extends StatelessWidget {
     final rows = <Widget>[];
     if (p.summary != null) {
       rows.add(
-        Text(p.summary!, style: TextStyle(fontSize: 11.5 * s, color: scheme.onSurface, height: 1.35)),
+        Text(
+          p.summary!,
+          style: TextStyle(fontSize: 11.5 * s, color: scheme.onSurface, height: 1.35),
+        ),
       );
     }
     if (p.title != null) {
@@ -307,7 +293,10 @@ class ReportCardView extends StatelessWidget {
             children: [
               if (p.grade != null) ...[_gradeChip(p.grade!, scheme, s), SizedBox(width: 5 * s)],
               Expanded(
-                child: Text(p.title!, style: TextStyle(fontSize: 11 * s, color: scheme.onSurfaceVariant)),
+                child: Text(
+                  p.title!,
+                  style: TextStyle(fontSize: 11 * s, color: scheme.onSurfaceVariant),
+                ),
               ),
             ],
           ),
@@ -332,10 +321,7 @@ class ReportCardView extends StatelessWidget {
         Padding(
           padding: EdgeInsets.only(top: 4 * s),
           child: Text(
-            [
-              if (p.level != null) '级别 ${p.level}',
-              if (p.invalidation != null) p.invalidation!,
-            ].join(' · '),
+            [if (p.level != null) '级别 ${p.level}', if (p.invalidation != null) p.invalidation!].join(' · '),
             style: TextStyle(fontSize: 9.5 * s, color: scheme.onSurfaceVariant, height: 1.3),
           ),
         ),
@@ -370,18 +356,21 @@ class ReportCardView extends StatelessWidget {
     };
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 4 * s, vertical: 1 * s),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(3 * s),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(3 * s)),
+      child: Text(
+        grade,
+        style: TextStyle(fontSize: 9.5 * s, color: color, fontWeight: FontWeight.w700),
       ),
-      child: Text(grade, style: TextStyle(fontSize: 9.5 * s, color: color, fontWeight: FontWeight.w700)),
     );
   }
 
   Widget _num(String label, double v, Color color, ColorScheme scheme, double s) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text(label, style: TextStyle(fontSize: 9 * s, color: color, fontWeight: FontWeight.w600)),
+      Text(
+        label,
+        style: TextStyle(fontSize: 9 * s, color: color, fontWeight: FontWeight.w600),
+      ),
       SizedBox(width: 3 * s),
       Text(
         v.toStringAsFixed(2),
@@ -436,7 +425,10 @@ class ReportCardView extends StatelessWidget {
           children: [
             SizedBox(
               width: 26 * s,
-              child: Text(label, style: TextStyle(fontSize: 9.5 * s, color: color, fontWeight: FontWeight.w600)),
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 9.5 * s, color: color, fontWeight: FontWeight.w600),
+              ),
             ),
             Expanded(
               child: Column(
@@ -550,7 +542,10 @@ class ReportCardView extends StatelessWidget {
       children: [
         SizedBox(
           width: 32 * s,
-          child: Text(k, style: TextStyle(fontSize: 9.5 * s, color: scheme.onSurfaceVariant)),
+          child: Text(
+            k,
+            style: TextStyle(fontSize: 9.5 * s, color: scheme.onSurfaceVariant),
+          ),
         ),
         Expanded(
           child: Text(
