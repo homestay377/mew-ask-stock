@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert';
+
 import '../core/util.dart';
 import '../stock/chanlun.dart';
 import '../stock/data_quality.dart';
@@ -927,4 +928,3 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
   ];
   return {for (final t in tools) t.name: t};
 }
-

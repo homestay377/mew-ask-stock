@@ -70,13 +70,7 @@ enum LevelSource {
 
 /// 一个价位。
 class PriceLevel {
-  PriceLevel({
-    required this.price,
-    required this.kind,
-    required this.source,
-    required this.basis,
-    this.weight = 1,
-  });
+  PriceLevel({required this.price, required this.kind, required this.source, required this.basis, this.weight = 1});
 
   /// 价位（保留 2 位）。
   final double price;
@@ -229,9 +223,7 @@ class PriceLevelBuilder {
     // ---------------------------------------------------------------- 1. 中枢边界
     if (analysis != null && analysis.boxes.isNotEmpty) {
       // 只取最近 3 个中枢：更早的已经离现价太远
-      final recent = analysis.boxes.length > 3
-          ? analysis.boxes.sublist(analysis.boxes.length - 3)
-          : analysis.boxes;
+      final recent = analysis.boxes.length > 3 ? analysis.boxes.sublist(analysis.boxes.length - 3) : analysis.boxes;
       for (final b in recent) {
         final from = _dateAt(bars, b.s);
         final to = _dateAt(bars, b.e);
@@ -369,13 +361,7 @@ class PriceLevelBuilder {
     for (final lv in raw) {
       // 重新按现价判定 kind（前面已判过，这里兜底）
       final kind = _kindOf(lv.price, price);
-      final fixed = PriceLevel(
-        price: lv.price,
-        kind: kind,
-        source: lv.source,
-        basis: lv.basis,
-        weight: lv.weight,
-      );
+      final fixed = PriceLevel(price: lv.price, kind: kind, source: lv.source, basis: lv.basis, weight: lv.weight);
       switch (kind) {
         case LevelKind.pivot:
           pivots.add(MergedLevel(price: fixed.price, kind: kind, parts: [fixed]));
