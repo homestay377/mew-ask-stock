@@ -191,7 +191,16 @@ class StageCrossChecker {
     final bullish = {'启动', '发酵', '加速'};
     final bearish = {'分歧', '退潮'};
     final rotBullish = {RotationState.continuing, RotationState.watching};
-    final rotBearish = {RotationState.switching, RotationState.broadMarket};
+    final rotBearish = {RotationState.switching};
+
+    // ★ `broadMarket`（全市场普涨）**不属于任何一侧**。
+    //
+    //   它说的是「所有板块都在涨，不宜归因单一主线」，本身不含方向。
+    //   把它塞进「看跌」会导致两个结论都反了：
+    //     · 当日「加速」+ 普涨 → 被判成分歧（实际一致：都在涨）
+    //     · 当日「退潮」+ 普涨 → 被判成一致（实际分歧：这个板块跑输大盘）
+    //   所以它单独处理：普涨时，板块当日走强算一致，走弱算分歧（跑输大盘）。
+    final isBroadMarket = rotState == RotationState.broadMarket;
 
     final dayBull = headStage != null && bullish.contains(headStage);
     final dayBear = headStage != null && bearish.contains(headStage);
@@ -199,7 +208,29 @@ class StageCrossChecker {
     final rotBear = rotBearish.contains(rotState);
 
     StageAgreement agreement;
-    if ((dayBull && rotBull) || (dayBear && rotBear)) {
+    if (isBroadMarket) {
+      // 全市场普涨：方向来自市场，不是这个板块自己。
+      // 板块当日也走强 → 一致；板块当日走弱 → 它跑输了大盘，是真分歧。
+      if (dayBull) {
+        agreement = StageAgreement.consistent;
+        notes.add(
+          '两条路径方向一致：全市场在放量（不是某条主线独占资金），'
+          '这个板块当日也在走强（${headStage ?? '—'}），是普涨里的顺势板块',
+        );
+      } else if (dayBear) {
+        agreement = StageAgreement.divergent;
+        notes.add(
+          '**分歧**：全市场在放量，但这个板块当日是「${headStage ?? '—'}」——'
+          '它跑输了大盘，不是普涨的受益方。这种板块要单独看，别当成主线',
+        );
+      } else {
+        agreement = StageAgreement.divergent;
+        notes.add(
+          '全市场在放量，但这个板块当日阶段是「${headStage ?? '—'}」，'
+          '不属于明确的强弱两侧，需要看它自己的成交额占比变化',
+        );
+      }
+    } else if ((dayBull && rotBull) || (dayBear && rotBear)) {
       agreement = StageAgreement.consistent;
       notes.add('两条路径方向一致，可以互相印证');
     } else if (dayBull && rotBear) {
