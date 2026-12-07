@@ -71,11 +71,18 @@ void main() {
       expect(r.text, startsWith('中枢内震荡'));
     });
 
-    test('短回复本来就只是结论，不收缩', () {
+    test('一句话回复没有结论标记 → 原样返回，不删字', () {
       const short = '盘整未选择方向，等回踩 11.80。';
       final r = trimReplyForCard(short, hasCard: true);
       expect(r.text, short);
       expect(r.trimmed, isFalse);
+    });
+
+    test('短的但带结论标记 → 仍然只留结论（短不等于已是结论）', () {
+      const short = '**结论**\n中枢下沿获支撑。\n\n**证据**\nZG 13.10。';
+      final r = trimReplyForCard(short, hasCard: true);
+      expect(r.text, '中枢下沿获支撑。');
+      expect(r.trimmed, isTrue);
     });
 
     test('结论区本身过长时截断并加省略号', () {

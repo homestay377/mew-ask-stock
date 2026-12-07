@@ -21,9 +21,6 @@
 /// 找不到结论标记、又很长 → 原样返回，**不擅自删用户看得见的字**。
 library;
 
-/// 正文不超过这个长度时，认为它本身就是结论，不收缩。
-const shortReplyChars = 160;
-
 /// 结论区最多保留多少字。
 ///
 /// 一句话结论 60 字以内（见 `ReportCard` 的 `maxVerdictChars`），
@@ -105,7 +102,9 @@ bool _isHeadingLine(String line) {
 ReplyTrim trimReplyForCard(String text, {required bool hasCard}) {
   final raw = text.trim();
   if (!hasCard || raw.isEmpty) return ReplyTrim(text: text, dropped: '');
-  if (raw.length <= shortReplyChars) return ReplyTrim(text: raw, dropped: '');
+
+  // 短回复**不跳过收缩**：一段 40 字的四段式小报告照样该只留结论。
+  // 唯一的安全线是「找不到结论标记」——那时原样返回，一个字不删。
 
   final lines = raw.split('\n');
   for (var i = 0; i < lines.length; i++) {
