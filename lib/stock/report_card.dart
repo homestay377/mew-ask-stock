@@ -191,7 +191,7 @@ class ReportCard {
       verdict: _clipVerdictOrNull(_oneLine(c['verdict'])),
       structure: struct == null ? null : StructureSlot.fromJson(struct),
       levels: lv == null ? null : LevelsSlot.fromJson(lv),
-      plan: pl == null ? null : (PlanSlot.fromPlanJson(pl) ?? PlanSlot.fromJson(pl)),
+      plan: _planOrNull(pl),
       layers: layers,
       news: _newsOrNull(nw),
       notes: _cleanNotes(c['notes']),
@@ -628,6 +628,33 @@ class ReportCardAssembler {
 }
 
 // -------------------------------------------------------------------- 工具
+
+/// 计划槽位：两种来源都支持。
+///
+///  - `BuyPlan.toJson()`：`{summary, opportunities: [...]}`（工具直出）
+///  - 卡片自己的扁平形态：`{summary, grade, title, trigger, stop, ...}`（已落库的历史卡）
+///
+/// 先读嵌套，嵌套没有机会就退回扁平——不能因为形态不同就把档位丢掉。
+PlanSlot? _planOrNull(Map<String, dynamic>? m) {
+  if (m == null) return null;
+  final nested = PlanSlot.fromPlanJson(m);
+  if (nested != null && nested.title != null) return nested;
+  final flat = PlanSlot.fromJson(m);
+  if (flat.isEmpty) return nested;
+  // 两者都有内容时，以嵌套的机会为准，但用扁平里更完整的字段补空缺。
+  if (nested == null) return flat;
+  return PlanSlot(
+    summary: nested.summary ?? flat.summary,
+    grade: nested.grade ?? flat.grade,
+    title: nested.title ?? flat.title,
+    trigger: nested.trigger ?? flat.trigger,
+    stop: nested.stop ?? flat.stop,
+    target: nested.target ?? flat.target,
+    level: nested.level ?? flat.level,
+    invalidation: nested.invalidation ?? flat.invalidation,
+    chase: nested.chase || flat.chase,
+  );
+}
 
 /// 消息面：全空的块不出现（缺失即沉默）。
 NewsSlot? _newsOrNull(Map<String, dynamic>? m) {
