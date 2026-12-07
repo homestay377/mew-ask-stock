@@ -91,24 +91,22 @@ void main() {
 
   group('单边有效', () {
     test('当日「加速」+ 跨日「市场整体影响」→ 一致（都在涨，普涨不是看跌）', () {
-    final c = StageCrossChecker.check(
-      mainline([sector('甲', stage: '加速', share: 15)]),
-      rotation(RotationState.broadMarket, covered: 5),
-    );
-    expect(c.agreement, StageAgreement.consistent,
-        reason: '全市场普涨 + 板块当日走强 = 一致；普涨不属于看跌一侧');
-  });
+      final c = StageCrossChecker.check(
+        mainline([sector('甲', stage: '加速', share: 15)]),
+        rotation(RotationState.broadMarket, covered: 5),
+      );
+      expect(c.agreement, StageAgreement.consistent, reason: '全市场普涨 + 板块当日走强 = 一致；普涨不属于看跌一侧');
+    });
 
-  test('当日「退潮」+ 跨日「市场整体影响」→ 分歧（板块跑输大盘）', () {
-    final c = StageCrossChecker.check(
-      mainline([sector('甲', stage: '退潮', share: 15)]),
-      rotation(RotationState.broadMarket, covered: 5),
-    );
-    expect(c.agreement, StageAgreement.divergent,
-        reason: '全市场在放量而这个板块在退，是真分歧，不能说成一致');
-  });
+    test('当日「退潮」+ 跨日「市场整体影响」→ 分歧（板块跑输大盘）', () {
+      final c = StageCrossChecker.check(
+        mainline([sector('甲', stage: '退潮', share: 15)]),
+        rotation(RotationState.broadMarket, covered: 5),
+      );
+      expect(c.agreement, StageAgreement.divergent, reason: '全市场在放量而这个板块在退，是真分歧，不能说成一致');
+    });
 
-  test('只有当日快照（归档不足）→ partial，优先当日', () {
+    test('只有当日快照（归档不足）→ partial，优先当日', () {
       final c = StageCrossChecker.check(
         mainline([sector('甲', stage: '发酵', share: 15)]),
         rotation(RotationState.insufficient, covered: 1),
@@ -141,10 +139,7 @@ void main() {
     });
 
     test('空结果渲染为空串（缺失即沉默）', () {
-      final c = StageCrossChecker.check(
-        mainline(const []),
-        rotation(RotationState.insufficient, covered: 0),
-      );
+      final c = StageCrossChecker.check(mainline(const []), rotation(RotationState.insufficient, covered: 0));
       expect(renderStageCrossCheck(c), '');
     });
   });
@@ -206,10 +201,7 @@ void main() {
   group('不产生第三套判定', () {
     test('单日阶段原样透传，不做任何改写', () {
       final c = StageCrossChecker.check(
-        mainline([
-          sector('甲', stage: '加速', share: 15),
-          sector('乙', stage: '分歧', share: 10),
-        ]),
+        mainline([sector('甲', stage: '加速', share: 15), sector('乙', stage: '分歧', share: 10)]),
         rotation(RotationState.continuing),
       );
       expect(c.singleDayStages['甲'], '加速');

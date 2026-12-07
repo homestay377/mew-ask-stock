@@ -166,10 +166,7 @@ class StageCrossChecker {
         agreement: StageAgreement.partial,
         singleDayStages: const {},
         rotationState: rotState,
-        notes: [
-          '当日快照没有阶段判定（可能扫描失败）',
-          '跨日比较：${rotState.label}',
-        ],
+        notes: ['当日快照没有阶段判定（可能扫描失败）', '跨日比较：${rotState.label}'],
         preference: StagePreference.rotation,
         coveredDays: covered,
       );
@@ -180,9 +177,7 @@ class StageCrossChecker {
     final head = _headSector(mainline);
     final headStage = head == null ? null : singleDay[head];
 
-    notes.add(
-      '当日快照（单日）：${singleDay.entries.map((e) => '${e.key} ${e.value}').take(3).join('、')}',
-    );
+    notes.add('当日快照（单日）：${singleDay.entries.map((e) => '${e.key} ${e.value}').take(3).join('、')}');
     notes.add('跨日比较（$covered 天）：${rotState.label}');
 
     // 一致性判定：当日「加速/发酵」+ 跨日「延续」= 一致
