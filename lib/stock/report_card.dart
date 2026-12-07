@@ -543,7 +543,7 @@ class ReportCardAssembler {
       buf.write('$tag[$s-$e] ');
     }
     buf.write('ZG=${zg.toStringAsFixed(2)} ZD=${zd.toStringAsFixed(2)}');
-    final extras = <String>[if (level != null) level, if (span != null) '跨度 $span 根'];
+    final extras = <String>[?level, if (span != null) '跨度 $span 根'];
     if (extras.isNotEmpty) buf.write('（${extras.join('，')}）');
     return buf.toString();
   }
@@ -559,7 +559,7 @@ class ReportCardAssembler {
     final level = _str(d['level']);
     final strength = _num(d['strength']);
     final buf = StringBuffer('$label ${price.toStringAsFixed(2)}');
-    final extras = <String>[if (level != null) level, if (strength != null) '力度 ${strength.toStringAsFixed(2)}'];
+    final extras = <String>[?level, if (strength != null) '力度 ${strength.toStringAsFixed(2)}'];
     if (extras.isNotEmpty) buf.write('（${extras.join('，')}）');
     return buf.toString();
   }
