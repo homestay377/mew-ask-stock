@@ -14,6 +14,8 @@ import '../widgets/cartesian_plot_view.dart';
 import '../widgets/spatial_plot_view.dart';
 import '../widgets/code_block.dart';
 import '../widgets/motion.dart';
+import '../../stock/report_card_view.dart';
+import '../../stock/report_card.dart';
 
 String toolLabel(String name) {
   if (name.startsWith('mcp__')) {
@@ -101,6 +103,33 @@ class _ToolCardState extends State<ToolCard> {
     return _cachedPlot;
   }
 
+  /// 报告卡片：工具返回里带 `card` 就把它画出来。
+  ///
+  /// 和 plot 同一套缓存策略——按 (name, output) 判等，
+  /// 流式过程中同一个 payload 不重复解码。
+  (String?, ReportCard?)? _cardKey;
+
+  ReportCard? _cardOf(ToolPart part) {
+    final source = part.output;
+    if (source == null || part.isError || part.approval == ToolApproval.denied) return null;
+    if (_cardKey != null && _cardKey!.$1 == source) return _cardKey!.$2;
+    ReportCard? card;
+    try {
+      final j = jsonDecode(source);
+      if (j is Map<String, dynamic>) {
+        final raw = j['card'];
+        if (raw is Map<String, dynamic> && raw.isNotEmpty) {
+          card = ReportCard.fromTool(raw);
+          if (card.isEmpty) card = null;
+        }
+      }
+    } catch (_) {
+      card = null;
+    }
+    _cardKey = (source, card);
+    return card;
+  }
+
   // Cache failures as well: rebuilding a malformed history entry must not
   // resurrect a previous plot or keep decoding the same payload while streaming.
   static _PlotResult _decodePlot(ToolPart part, String source) {
@@ -162,6 +191,7 @@ class _ToolCardState extends State<ToolCard> {
     final running = !p.executed && p.approval != ToolApproval.pending;
     final summary = _summary();
     final (plane: plot, space: spatial, error: plotError) = _plotResult(p);
+    final reportCard = _cardOf(p);
     final title = Text.rich(
       TextSpan(
         children: [
@@ -249,6 +279,17 @@ class _ToolCardState extends State<ToolCard> {
                     key: ValueKey('spatial-${p.callId}-${p.output}'),
                     plot: spatial,
                     showHeader: false,
+                  ),
+                ),
+              // 报告卡片：数据来自工具返回，模型无法改写。
+              // 常驻显示而不是折叠——这是这一屏真正要给用户看的东西；
+              // 原始 JSON 仍在下面的展开区，需要核对时点开。
+              if (reportCard != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+                  child: ReportCardView(
+                    key: ValueKey('card-${p.callId}-${p.output.hashCode}'),
+                    card: reportCard,
                   ),
                 ),
               if (p.pending) _approvalBar(context),
