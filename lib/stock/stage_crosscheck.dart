@@ -141,7 +141,7 @@ class StageCrossChecker {
         agreement: StageAgreement.insufficient,
         singleDayStages: const {},
         rotationState: null,
-        notes: ['当日快照没有可用的阶段判定', '跨日归档不足 ${minDaysForRotation} 天，无法比较'],
+        notes: ['当日快照没有可用的阶段判定', '跨日归档不足 $minDaysForRotation 天，无法比较'],
         preference: StagePreference.none,
         coveredDays: covered,
       );
@@ -176,6 +176,9 @@ class StageCrossChecker {
     final notes = <String>[];
     final head = _headSector(mainline);
     final headStage = head == null ? null : singleDay[head];
+    // 供下面的字符串插值用：headStage 在这些分支里已确认为非空，
+    // 直接写 $headStage 会让 Dart 判成「可空插值」，所以先取一个非空副本。
+    final stageText = headStage ?? '—';
 
     notes.add('当日快照（单日）：${singleDay.entries.map((e) => '${e.key} ${e.value}').take(3).join('、')}');
     notes.add('跨日比较（$covered 天）：${rotState.label}');
@@ -210,18 +213,18 @@ class StageCrossChecker {
         agreement = StageAgreement.consistent;
         notes.add(
           '两条路径方向一致：全市场在放量（不是某条主线独占资金），'
-          '这个板块当日也在走强（${headStage ?? '—'}），是普涨里的顺势板块',
+          '这个板块当日也在走强（$stageText），是普涨里的顺势板块',
         );
       } else if (dayBear) {
         agreement = StageAgreement.divergent;
         notes.add(
-          '**分歧**：全市场在放量，但这个板块当日是「${headStage ?? '—'}」——'
+          '**分歧**：全市场在放量，但这个板块当日是「$stageText」——'
           '它跑输了大盘，不是普涨的受益方。这种板块要单独看，别当成主线',
         );
       } else {
         agreement = StageAgreement.divergent;
         notes.add(
-          '全市场在放量，但这个板块当日阶段是「${headStage ?? '—'}」，'
+          '全市场在放量，但这个板块当日阶段是「$stageText」，'
           '不属于明确的强弱两侧，需要看它自己的成交额占比变化',
         );
       }
@@ -231,14 +234,14 @@ class StageCrossChecker {
     } else if (dayBull && rotBear) {
       agreement = StageAgreement.divergent;
       notes.add(
-        '**分歧**：当日快照说「${headStage ?? '—'}」（今天在走强），'
+        '**分歧**：当日快照说「$stageText」（今天在走强），'
         '但跨日比较说「${rotState.label}」（多日看在走弱或换方向）。'
         '这种情况常见于「一日反弹但趋势还在退」，不要只看今天。',
       );
     } else if (dayBear && rotBull) {
       agreement = StageAgreement.divergent;
       notes.add(
-        '**分歧**：当日快照说「${headStage ?? '—'}」（今天在退），'
+        '**分歧**：当日快照说「$stageText」（今天在退），'
         '但跨日比较说「${rotState.label}」（多日看在延续）。'
         '常见于「主升途中的一次分歧」，要看是不是能重新转一致。',
       );
@@ -251,7 +254,7 @@ class StageCrossChecker {
     StagePreference pref;
     if (covered < minDaysForRotation) {
       pref = StagePreference.singleDay;
-      notes.add('归档只有 $covered 天（<${minDaysForRotation}），跨日路径的样本太少，建议以当日快照为主');
+      notes.add('归档只有 $covered 天（<$minDaysForRotation），跨日路径的样本太少，建议以当日快照为主');
     } else if (agreement == StageAgreement.consistent) {
       pref = StagePreference.both;
       notes.add('样本足够且方向一致，两条都可以引用');
