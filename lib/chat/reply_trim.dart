@@ -136,8 +136,21 @@ ReplyTrim trimReplyForCard(String text, {required bool hasCard}) {
     // 继续找下一个标记会把「## 证据」之类当成结论，那是错的。
     if (body.isEmpty) break;
 
-    final dropped = lines.sublist(0, i + 1).join('\n').trim();
     final kept = body.length <= maxConclusionChars ? body : '${body.substring(0, maxConclusionChars)}…';
+
+    // `dropped` = 除结论之外的全部原文（结论标记行 + 其后被截断的正文）。
+    //
+    // 不能只放标记行：用户点开「过程说明已折叠」是想看**被删掉的那些内容**，
+    // 只给他一个「## 结论」标题等于什么都没给。
+    final before = lines.sublist(0, i).join('\n').trim();
+    final afterStart = i + 1 + tail.length;
+    final after = afterStart < lines.length ? lines.sublist(afterStart).join('\n').trim() : '';
+    final dropped = [
+      if (before.isNotEmpty) before,
+      lines[i].trim(),
+      if (after.isNotEmpty) after,
+    ].join('\n\n');
+
     return ReplyTrim(text: kept, dropped: dropped);
   }
 
