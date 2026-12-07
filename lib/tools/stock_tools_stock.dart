@@ -4,7 +4,6 @@
 library;
 
 import 'dart:convert';
-
 import '../core/util.dart';
 import '../stock/chanlun.dart';
 import '../stock/data_quality.dart';
@@ -13,6 +12,7 @@ import '../stock/mainline.dart';
 import '../stock/backtest.dart';
 import '../stock/ma_analysis.dart';
 import '../stock/price_levels.dart';
+import '../stock/research_note.dart';
 import '../stock/price_action.dart';
 import '../stock/volume_divergence.dart';
 import '../stock/key_level_rejection.dart';
@@ -48,6 +48,8 @@ Map<String, AppTool> stockToolMap() {
         ),
         'with_fundamental': boolProp('同时返回基本面（公司概况/主营/财报/估值），默认 false'),
         'with_news': boolProp('同时返回消息面（公告/研报/相关快讯/异动），默认 false'),
+        'with_history': boolProp('同时与上次分析比较（结构/位置/条件是否触发），默认 false。'
+            '第一次分析没有历史，会如实说明'),
       }),
       promptHint:
           '返回四块，按这个顺序读：\n'
@@ -118,6 +120,12 @@ Map<String, AppTool> stockToolMap() {
           '· 强度只表示「几个依据重合」，**不代表价格一定在此转向**，不要说成「铁底」「必破」；\n'
           '· 引用时带上 basis 里的来源与数字，用户要能回图核对；\n'
           '· `notes` 里会说明缺哪类依据（例如没有中枢），如实转述，不要补一个整数关口。\n'
+          '5.8) `history_diff`（仅 with_history=true 时出现）：与**上次分析**的事实比较。\n'
+          '· 五类：`triggered`（条件已触发）/`strengthened`（强化）/`weakened`（削弱）/`new_uncertainty`（新增不确定）/`unchanged`（未变）；\n'
+          '· `triggered` 里带【成立】【失效】【达标】，按**收盘价**判定，盘中价不算；\n'
+          '· `has_change=false` 时明说「无实质变化」，不要编造变化；\n'
+          '· `history_note` 说明为什么没比较（第一次分析 / 周期不同），如实转述；\n'
+          '· 这是**事实快照的差异**，不是买卖建议，不要说成「上次说对了/错了」。\n'
           '6) `candles` / `patterns` / `weak_to_strong`：证据层。引用时带具体名字与依据，'
           '不要只说「出现了看涨形态」。`weak_to_strong.ok=false` 时把 `gate_failed` 说出来。\n'
           '6.5) `detail.signal_review`：图上历史买卖点的**事后检验**（之后 20 根的最高/最低/收盘）。'
@@ -156,6 +164,35 @@ Map<String, AppTool> stockToolMap() {
             patterns: r.patterns,
           );
           final levelsText = renderPriceLevels(levels);
+
+          // 与上次比较：只在 with_history=true 时读档案。
+          // 读档案是本地文件操作，不产生网络请求，所以默认也可以开；
+          // 但默认关是为了不给第一次使用的用户塞一句「没有历史」。
+          String? historyText;
+          Map<String, dynamic>? historyJson;
+          String? historyNote;
+          if (args['with_history'] == true) {
+            final prev = await ResearchStore.latest(r.series.symbol);
+            if (prev == null) {
+              historyNote = '这是第一次分析 ${r.series.name}，没有可比较的历史';
+            } else if (prev.period != r.series.period) {
+              // 周期不同不能比：日线的结构和周线的结构不是一个东西
+              historyNote =
+                  '上次分析的是${_periodLabel(prev.period)}（${prev.dataAsOf}），'
+                  '本次是${_periodLabel(r.series.period)}，周期不同不做比较';
+            } else {
+              final cur = ResearchStore.fromAnalysis(
+                series: r.series,
+                analysis: r.analysis,
+                plan: r.plan,
+              );
+              final d = ResearchStore.diff(prev, cur);
+              historyText = renderNoteDiff(d);
+              historyJson = d.toJson();
+              // 写入本次档案：只在成功比较后写，避免第一次就写脏
+              await ResearchStore.append(cur);
+            }
+          }
           // 量价背离：与缠论背驰并列的证据层，不是替代品。
           final volDiv = r.volumeDivergence;
           final volDivText = renderVolumeDivergence(volDiv);
@@ -177,6 +214,7 @@ Map<String, AppTool> stockToolMap() {
             r.summary,
             if (maText.isNotEmpty) maText,
             if (levelsText.isNotEmpty) levelsText,
+            if (historyText != null) historyText,
             if (volDivText.isNotEmpty) volDivText,
             if (paText.isNotEmpty) paText,
             if (rejText.isNotEmpty) rejText,
@@ -189,6 +227,8 @@ Map<String, AppTool> stockToolMap() {
               ...r.toJson(),
               'ma': ma.toJson(),
               if (!levels.isEmpty) 'price_levels': levels.toJson(),
+              if (historyJson != null) 'history_diff': historyJson,
+              if (historyNote != null) 'history_note': historyNote,
               if (volDiv.isNotEmpty) 'volume_divergence': [for (final x in volDiv) x.toJson()],
               if (!paView.isEmpty || paView.cycle != PaCycle.unclear) 'price_action': paView.toJson(),
               'key_rejection': [for (final x in rej) x.toJson()],
@@ -928,3 +968,4 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
   ];
   return {for (final t in tools) t.name: t};
 }
+

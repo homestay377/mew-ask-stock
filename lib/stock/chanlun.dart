@@ -15,7 +15,18 @@ import 'tdx_formula.dart';
 
 /// 单根 K 线。
 class Bar {
-  Bar(this.o, this.h, this.l, this.c, {this.v = 0.0, this.t = ''});
+  Bar(this.o, this.h, this.l, this.c, {this.v = 0.0, this.t = '', this.amount = 0.0});
+
+  /// 成交额（元）。**0 表示该源没有提供**，不是「成交额为 0」。
+  ///
+  /// 三个源的 K 线接口口径不同：
+  ///  - 东财 `f57`：有成交额（元）
+  ///  - 腾讯 `ifzq`：只有 6 个字段（日期+OHLC+量），**没有成交额**
+  ///  - 新浪：只有 volume，**没有成交额**
+  ///
+  /// 所以量价类判断（如 `volume_divergence`）必须在「有成交额」和「只有成交量」
+  /// 两种口径下都能工作，并如实标注用的是哪一种——不能拿成交量冒充成交额。
+  final double amount;
 
   final double o;
   final double h;

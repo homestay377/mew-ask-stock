@@ -32,6 +32,18 @@ library;
 import 'chanlun.dart';
 import 'data_quality.dart';
 
+/// 量能口径。**必须如实标注**，不能拿成交量冒充成交额。
+enum VolumeMetric {
+  /// 成交额（元）。东财 K 线带这个字段。
+  amount('成交额'),
+
+  /// 成交量（股）。腾讯/新浪 K 线只有这个。
+  volume('成交量');
+
+  const VolumeMetric(this.label);
+  final String label;
+}
+
 /// 背离方向。
 enum VolumeDivergenceKind {
   /// 价格新高、量能未跟上。看跌含义（但只是提示，不是断言）。
@@ -58,6 +70,7 @@ class VolumeDivergence {
     required this.volumeChangePct,
     required this.prevDate,
     required this.curDate,
+    required this.metric,
   });
 
   final VolumeDivergenceKind kind;
@@ -83,6 +96,12 @@ class VolumeDivergence {
   final String prevDate;
   final String curDate;
 
+  /// 这次比较用的是成交额还是成交量。
+  ///
+  /// 三个源的 K 线口径不同（东财有成交额，腾讯/新浪没有），
+  /// 引用结论时必须带上这个字段，否则用户不知道数字是哪种口径。
+  final VolumeMetric metric;
+
   /// 背离强度：价格与量能变化方向相反的程度。
   ///
   /// 用 `|价格变化%| × |量能变化%|` 的几何平均再做归一，落在 0~1。
@@ -99,6 +118,8 @@ class VolumeDivergence {
   Map<String, dynamic> toJson() => {
     'kind': kind.name,
     'label': kind.label,
+    'metric': metric.name,
+    'metric_label': metric.label,
     'prev_date': prevDate,
     'prev_price': _r(prevPrice),
     'prev_volume': _r(prevVolume),
@@ -161,6 +182,9 @@ class VolumeDivergenceScanner {
       lows.add(i);
     }
 
+    // 口径在 scan 入口定一次，整批用同一个，避免同一份结果里混两种口径。
+    final metric = _metricOf(bars);
+
     final out = <VolumeDivergence>[];
 
     // ---- 顶背离：两个高点，后面的更高但量能更低 ----
@@ -173,8 +197,8 @@ class VolumeDivergenceScanner {
       final cp = bars[cur].h;
       if (cp <= pp + priceTolerance) continue;
 
-      final pv = _volumeBase(bars, prev);
-      final cv = _volumeBase(bars, cur);
+      final pv = _volumeBase(bars, prev, metric);
+      final cv = _volumeBase(bars, cur, metric);
       if (pv <= 0 || cv <= 0) continue;
       if (cv >= pv) continue; // 量能跟上了，不是背离
 
@@ -191,6 +215,8 @@ class VolumeDivergenceScanner {
           volumeChangePct: (cv - pv) / pv * 100,
           prevDate: _date(bars[prev]),
           curDate: _date(bars[cur]),
+          metric: metric,
+          metric: metric,
         ),
       );
     }
@@ -205,8 +231,8 @@ class VolumeDivergenceScanner {
       final cp = bars[cur].l;
       if (cp >= pp - priceTolerance) continue;
 
-      final pv = _volumeBase(bars, prev);
-      final cv = _volumeBase(bars, cur);
+      final pv = _volumeBase(bars, prev, metric);
+      final cv = _volumeBase(bars, cur, metric);
       if (pv <= 0 || cv <= 0) continue;
       if (cv >= pv) continue;
 
@@ -237,18 +263,34 @@ class VolumeDivergenceScanner {
   ///
   /// 用平均而不是单根：一字板、放量长阳这种单日异动会把单根量放大几倍，
   /// 用它做基准会把「其实在放量」判成「缩量」。
-  static double _volumeBase(List<Bar> bars, int idx) {
+  static double _volumeBase(List<Bar> bars, int idx, VolumeMetric metric) {
     final from = idx - volumeWindow < 0 ? 0 : idx - volumeWindow;
     final to = idx + volumeWindow >= bars.length ? bars.length - 1 : idx + volumeWindow;
     var sum = 0.0;
     var cnt = 0;
     for (var i = from; i <= to; i++) {
-      final v = bars[i].v;
+      final v = metric == VolumeMetric.amount ? bars[i].amount : bars[i].v;
       if (!v.isFinite || v <= 0) continue;
       sum += v;
       cnt++;
     }
     return cnt == 0 ? 0 : sum / cnt;
+  }
+
+  /// 判断这批 K 线该用哪个口径。
+  ///
+  /// **成交额优先**：它不受股本变化影响（除权、增发会让成交量口径漂移），
+  /// 高低价股之间也可比。只有全部 K 线都没有成交额时才退回成交量。
+  ///
+  /// 判据是「有没有足够多的根带成交额」，不是「最后一根有没有」——
+  /// 缓存里可能混着老数据（老缓存没有 amount 字段）。
+  static VolumeMetric _metricOf(List<Bar> bars) {
+    var withAmount = 0;
+    for (final b in bars) {
+      if (b.amount > 0) withAmount++;
+    }
+    // 过半有成交额才用成交额：混着老数据时宁可退回成交量，也不要一半一半。
+    return withAmount * 2 >= bars.length ? VolumeMetric.amount : VolumeMetric.volume;
   }
 
   static bool _isPivotHigh(List<Bar> bars, int i, int w) {
@@ -276,16 +318,26 @@ class VolumeDivergenceScanner {
 String renderVolumeDivergence(List<VolumeDivergence> list) {
   if (list.isEmpty) return '';
   final b = StringBuffer();
-  b.writeln('【量价背离】');
+  // 口径必须写在标题上：成交额和成交量是两个东西，不能混着引用。
+  final metric = list.first.metric;
+  b.writeln('【量价背离 · 按${metric.label}】');
   for (final d in list) {
     final sign = d.volumeChangePct >= 0 ? '+' : '';
     b.writeln(
-      '${d.kind.label}：${d.prevDate} ${_p(d.prevPrice)}（量 ${_fmtVol(d.prevVolume)}）'
-      ' → ${d.curDate} ${_p(d.curPrice)}（量 ${_fmtVol(d.curVolume)}）',
+      '${d.kind.label}：${d.prevDate} ${_p(d.prevPrice)}'
+      '（${metric.label} ${_fmtMetric(d.prevVolume, metric)}）'
+      ' → ${d.curDate} ${_p(d.curPrice)}（${metric.label} ${_fmtMetric(d.curVolume, metric)}）',
     );
     b.writeln(
-      '  价格 ${_pct(d.priceChangePct)}，量能 $sign${d.volumeChangePct.toStringAsFixed(1)}%'
-      '，显著度 ${(d.strength * 100).toStringAsFixed(0)}%',
+      '  价格 ${_pct(d.priceChangePct)}，${metric.label} $sign'
+      '${d.volumeChangePct.toStringAsFixed(1)}%，'
+      '显著度 ${(d.strength * 100).toStringAsFixed(0)}%',
+    );
+  }
+  if (metric == VolumeMetric.volume) {
+    b.writeln(
+      '⚠ 本次用的是**成交量**（股），不是成交额：当前数据源不提供成交额。'
+      '成交量受股本变化影响，除权/增发后会漂，跨期比较要打折看。',
     );
   }
   b.writeln('说明：量价背离是概率提示，需结合结构与后续放量确认；不构成买卖指令。');
@@ -295,9 +347,20 @@ String renderVolumeDivergence(List<VolumeDivergence> list) {
 String _p(double v) => v.toStringAsFixed(2);
 String _pct(double v) => '${v >= 0 ? '+' : ''}${v.toStringAsFixed(1)}%';
 
-String _fmtVol(double v) {
+/// 按口径格式化量能。
+///
+/// 成交额是「元」，习惯说「亿」；成交量是「股」，习惯说「万手」。
+/// 混用会让「1.2 亿」到底是钱还是股说不清。
+String _fmtMetric(double v, VolumeMetric metric) {
   if (!v.isFinite || v <= 0) return '—';
-  if (v >= 100000000) return '${(v / 100000000).toStringAsFixed(2)}亿';
-  if (v >= 10000) return '${(v / 10000).toStringAsFixed(1)}万';
-  return v.toStringAsFixed(0);
+  if (metric == VolumeMetric.amount) {
+    // 元 → 亿 / 万
+    if (v >= 100000000) return '${(v / 100000000).toStringAsFixed(2)}亿';
+    if (v >= 10000) return '${(v / 10000).toStringAsFixed(0)}万';
+    return v.toStringAsFixed(0);
+  }
+  // 股 → 万手（1 手 = 100 股）
+  final hands = v / 100;
+  if (hands >= 10000) return '${(hands / 10000).toStringAsFixed(1)}万手';
+  return '${hands.toStringAsFixed(0)}手';
 }

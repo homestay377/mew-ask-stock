@@ -145,7 +145,10 @@ CleanBars cleanBars(List<Bar> input, {required String period}) {
 
     // 成交量：负值/NaN 归零（停牌日本来就是 0，不算错误）
     final v = (!b.v.isFinite || b.v < 0) ? 0.0 : b.v;
-    clean.add(Bar(o, h, l, c, v: v, t: b.t));
+    // 成交额：同样归零。0 的语义是「该源没提供」，不是「成交额为 0」，
+    // 下游用之前必须自己判 amount > 0。
+    final amt = (!b.amount.isFinite || b.amount < 0) ? 0.0 : b.amount;
+    clean.add(Bar(o, h, l, c, v: v, t: b.t, amount: amt));
   }
 
   return CleanBars(bars: clean, dropped: dropped, duplicates: duplicates, reordered: reordered, fixed: fixed);

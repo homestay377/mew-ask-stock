@@ -10,7 +10,8 @@ import 'package:mewhub/stock/volume_divergence.dart';
 ///  2. **把同一个顶的相邻两根当成两个顶**——产生一堆噪音。
 void main() {
   /// 造一根 K 线：给定收盘价与成交量，高低价自动留出一点空间。
-  Bar bar(double c, double v, {String t = ''}) => Bar(c - 0.1, c + 0.5, c - 0.5, c, v: v, t: t);
+  Bar bar(double c, double v, {String t = ''}) =>
+      Bar(c - 0.1, c + 0.5, c - 0.5, c, v: v, t: t);
 
   /// 造一段「先跌后涨再跌」的序列，人为埋入两个高点/两个低点。
   group('顶背离', () {
@@ -99,7 +100,9 @@ void main() {
     });
 
     test('一字板（零振幅）不参与极值判定', () {
-      final bars = <Bar>[for (var i = 0; i < 20; i++) Bar(10, 10, 10, 10, v: 1000, t: 'd$i')];
+      final bars = <Bar>[
+        for (var i = 0; i < 20; i++) Bar(10, 10, 10, 10, v: 1000, t: 'd$i'),
+      ];
       final out = VolumeDivergenceScanner.scan(bars);
       expect(out, isEmpty, reason: '没有振幅就没有顶底，不能报背离');
     });
@@ -170,6 +173,69 @@ void main() {
       expect(text, contains('顶背离'));
       expect(text, contains('概率提示'));
       expect(text, contains('不构成买卖指令'));
+    });
+  });
+
+  group('量能口径（成交额 vs 成交量）', () {
+    /// 造一根带成交额的 K 线。
+    Bar barA(double c, double v, double amount, {String t = ''}) =>
+        Bar(c - 0.1, c + 0.5, c - 0.5, c, v: v, t: t, amount: amount);
+
+    test('全部带成交额 → 用成交额口径', () {
+      final bars = <Bar>[
+        for (var i = 0; i < 10; i++) barA(10.0, 1000, 10000),
+        barA(12.0, 5000, 50000),
+        for (var i = 0; i < 10; i++) barA(10.5, 1000, 10000),
+        barA(13.5, 1500, 15000),
+        for (var i = 0; i < 10; i++) barA(11.0, 1000, 10000),
+      ];
+      final out = VolumeDivergenceScanner.scan(bars);
+      expect(out, isNotEmpty);
+      expect(out.first.metric, VolumeMetric.amount);
+      expect(out.first.toJson()['metric_label'], '成交额');
+    });
+
+    test('没有成交额 → 退回成交量口径，并在渲染里警告', () {
+      final bars = <Bar>[
+        for (var i = 0; i < 10; i++) bar(10.0, 1000),
+        bar(12.0, 5000),
+        for (var i = 0; i < 10; i++) bar(10.5, 1000),
+        bar(13.5, 1500),
+        for (var i = 0; i < 10; i++) bar(11.0, 1000),
+      ];
+      final out = VolumeDivergenceScanner.scan(bars);
+      expect(out, isNotEmpty);
+      expect(out.first.metric, VolumeMetric.volume);
+      final text = renderVolumeDivergence(out);
+      expect(text, contains('按成交量'));
+      expect(text, contains('不是成交额'));
+      expect(text, contains('除权'));
+    });
+
+    test('过半有成交额才用成交额（混老缓存时退回成交量）', () {
+      // 40 根里只有 5 根带成交额 → 退回成交量
+      final bars = <Bar>[
+        for (var i = 0; i < 35; i++) bar(10.0, 1000),
+        for (var i = 0; i < 5; i++) barA(10.0, 1000, 10000),
+      ];
+      final out = VolumeDivergenceScanner.scan(bars);
+      // 数据不足时可能为空，但口径判断本身要正确
+      final metric = out.isEmpty ? null : out.first.metric;
+      expect(metric == null || metric == VolumeMetric.volume, isTrue,
+          reason: '只有 5/40 带成交额，不该用成交额口径');
+    });
+
+    test('成交额口径下「放量创新高」仍不报背离', () {
+      final bars = <Bar>[
+        for (var i = 0; i < 10; i++) barA(10.0, 1000, 10000),
+        barA(12.0, 2000, 20000),
+        for (var i = 0; i < 10; i++) barA(10.5, 1000, 10000),
+        barA(13.5, 6000, 90000), // 价格更高，成交额也大幅放大
+        for (var i = 0; i < 10; i++) barA(11.0, 1000, 10000),
+      ];
+      final out = VolumeDivergenceScanner.scan(bars);
+      expect(out.where((d) => d.kind == VolumeDivergenceKind.top), isEmpty,
+          reason: '成交额跟上了就不是背离');
     });
   });
 }

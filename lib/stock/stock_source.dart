@@ -139,7 +139,7 @@ class KlineSeries {
     'fetchedAt': fetchedAt.toUtc().toIso8601String(),
     if (fallbackReason != null) 'fallbackReason': fallbackReason,
     'bars': [
-      for (final b in bars) [b.t, b.o, b.h, b.l, b.c, b.v],
+      for (final b in bars) [b.t, b.o, b.h, b.l, b.c, b.v, b.amount],
     ],
   };
 
@@ -149,13 +149,16 @@ class KlineSeries {
     final bars = <Bar>[];
     for (final r in rows) {
       if (r is! List || r.length < 6) continue;
+      // 第 7 位是成交额；老缓存只有 6 位，读出来是 0（= 未提供），
+      // 不能当成「成交额为 0」——量价判断会因此退回成交量口径。
       double? d(Object? v) => v is num ? v.toDouble() : double.tryParse('$v');
       final o = d(r[1]);
       final h = d(r[2]);
       final l = d(r[3]);
       final c = d(r[4]);
       if (o == null || h == null || l == null || c == null) continue;
-      bars.add(Bar(o, h, l, c, v: d(r[5]) ?? 0, t: '${r[0]}'));
+      final amt = r.length > 6 ? (d(r[6]) ?? 0.0) : 0.0;
+      bars.add(Bar(o, h, l, c, v: d(r[5]) ?? 0, t: '${r[0]}', amount: amt));
     }
     if (bars.isEmpty) return null;
     return KlineSeries(
@@ -572,7 +575,7 @@ class StockSource {
     final num = code.substring(2);
     final url =
         'https://push2his.eastmoney.com/api/qt/stock/kline/get'
-        '?secid=$market.$num&fields1=f1,f2&fields2=f51,f52,f53,f54,f55,f56'
+        '?secid=$market.$num&fields1=f1,f2&fields2=f51,f52,f53,f54,f55,f56,f57'
         '&klt=$klt&fqt=1&end=20500101&lmt=$count';
 
     final body = await _text(url, referer: 'https://quote.eastmoney.com/');
@@ -594,12 +597,14 @@ class StockSource {
       final h = _d(f[3]);
       final l = _d(f[4]);
       final v = _d(f[5]);
+      // f57 = 成交额（元）。东财是唯一带成交额的 K 线源。
+      final amt = f.length > 6 ? (_d(f[6]) ?? 0.0) : 0.0;
       if (o == null || c == null || h == null || l == null) continue;
       // ★ 必须丢掉负价/零价：前复权会把早期价格算成负数
       //   （实测 sh600036 周线 1245 根里 605 根负价），
       //   负价上算出来的笔和中枢没有意义。腾讯那边一直有这层过滤，东财漏了。
       if (o <= 0 || c <= 0 || h <= 0 || l <= 0) continue;
-      bars.add(Bar(o, h, l, c, v: v ?? 0, t: f[0]));
+      bars.add(Bar(o, h, l, c, v: v ?? 0, t: f[0], amount: amt));
     }
     if (bars.isEmpty) throw StockDataError('东财 K 线解析后为空');
 
@@ -672,6 +677,8 @@ class StockSource {
       final h = _d(r[3]);
       final l = _d(r[4]);
       final v = r.length > 5 ? _d(r[5]) : 0.0;
+      // 腾讯 ifzq 的 K 线只有 6 个字段（日期+OHLC+量），没有成交额。
+      // 这里留 0（= 未提供），下游必须判 amount > 0 才知道能不能用。
       if (o == null || c == null || h == null || l == null) continue;
       // ★ 前复权会把早期价格算成负数：实测 sh600036 周线 2014-05-30 是 -6.051
       //   （累计分红超过当时股价）。负价格上算出来的笔和中枢没有意义，
@@ -729,6 +736,7 @@ class StockSource {
       final c = _d(e['close']);
       // 新浪的量是「股」，腾讯是「手」，统一除以 100 好让指标口径一致
       final v = (_d(e['volume']) ?? 0) / 100;
+      // 新浪 getKLineData 不返回成交额，留 0（= 未提供）。
       if (o == null || h == null || l == null || c == null) continue;
       // ★ 同样必须丢掉负价/零价：停牌日会给 0，前复权早期会给负数，
       //   两者进指标都会让 high<low 或除零，直接把整列算废。
