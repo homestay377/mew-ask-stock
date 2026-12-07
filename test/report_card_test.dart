@@ -23,9 +23,18 @@ void main() {
     test('六层里事实为空的层被丢弃', () {
       final c = ReportCard.fromTool({
         'layers': [
-          {'layer': 'market', 'label': '市场', 'facts': ['两市成交额 18300 亿'], 'as_of': '2026-12-05'},
+          {
+            'layer': 'market',
+            'label': '市场',
+            'facts': ['两市成交额 18300 亿'],
+            'as_of': '2026-12-05',
+          },
           {'layer': 'sector', 'label': '板块', 'facts': <String>[]},
-          {'layer': 'chan', 'label': '缠论', 'facts': ['  ']},
+          {
+            'layer': 'chan',
+            'label': '缠论',
+            'facts': ['  '],
+          },
         ],
       });
       expect(c.layers.length, 1);
@@ -57,7 +66,15 @@ void main() {
       'plan': {
         'summary': '等回踩中枢下沿',
         'opportunities': [
-          {'grade_label': '观察', 'title': '中枢下沿强势底分型', 'trigger': 11.90, 'stop': 11.55, 'target': 13.10, 'level': '日线笔', 'invalidation': '收盘跌破 11.55'},
+          {
+            'grade_label': '观察',
+            'title': '中枢下沿强势底分型',
+            'trigger': 11.90,
+            'stop': 11.55,
+            'target': 13.10,
+            'level': '日线笔',
+            'invalidation': '收盘跌破 11.55',
+          },
         ],
       },
     };
@@ -80,10 +97,7 @@ void main() {
     });
 
     test('模型改写 price → 整份 override 作废，数据保持工具原值', () {
-      final c = ReportCard.fromTool(
-        toolCard,
-        override: {'price': 99.99, 'verdict': '要涨了'},
-      );
+      final c = ReportCard.fromTool(toolCard, override: {'price': 99.99, 'verdict': '要涨了'});
       expect(c.notesRejected, isTrue);
       expect(c.price, 12.34);
       expect(c.verdict, isNull, reason: '作废是整份作废，连 verdict 也不采纳');
@@ -91,8 +105,12 @@ void main() {
 
     test('模型改写嵌套数据（structure/plan/layers）同样作废', () {
       for (final bad in [
-        {'structure': {'box': 'ZG=20 ZD=19'}},
-        {'plan': {'summary': '满仓'}},
+        {
+          'structure': {'box': 'ZG=20 ZD=19'},
+        },
+        {
+          'plan': {'summary': '满仓'},
+        },
         {'levels': <String, dynamic>{}},
         {'layers': <dynamic>[]},
         {'news': <String, dynamic>{}},
@@ -134,11 +152,7 @@ void main() {
     });
 
     test('modelMayOverride=false 时忽略 override', () {
-      final c = ReportCard.fromTool(
-        toolCard,
-        override: {'verdict': '不该出现'},
-        modelMayOverride: false,
-      );
+      final c = ReportCard.fromTool(toolCard, override: {'verdict': '不该出现'}, modelMayOverride: false);
       expect(c.verdict, isNull);
       expect(c.notesRejected, isFalse);
     });
@@ -160,11 +174,7 @@ void main() {
             'invalidation': '收盘跌破 11.55',
             'chase': false,
           },
-          {
-            'grade': 'watch',
-            'grade_label': '观察',
-            'title': '第二条不该上卡',
-          },
+          {'grade': 'watch', 'grade_label': '观察', 'title': '第二条不该上卡'},
         ],
       });
       expect(plan!.grade, '可买');
@@ -192,7 +202,9 @@ void main() {
     });
 
     test('没有任何消息时不出现消息块', () {
-      final c = ReportCard.fromTool({'news': {'support': <String>[], 'against': <String>[], 'pending': <String>[]}});
+      final c = ReportCard.fromTool({
+        'news': {'support': <String>[], 'against': <String>[], 'pending': <String>[]},
+      });
       expect(c.news, isNull);
       expect(c.isEmpty, isTrue);
     });
