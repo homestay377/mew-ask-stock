@@ -4,7 +4,6 @@
 library;
 
 import 'dart:convert';
-
 import '../core/util.dart';
 import '../stock/chanlun.dart';
 import '../stock/data_quality.dart';
@@ -12,6 +11,7 @@ import '../stock/company_profile.dart';
 import '../stock/mainline.dart';
 import '../stock/backtest.dart';
 import '../stock/ma_analysis.dart';
+import '../stock/price_levels.dart';
 import '../stock/price_action.dart';
 import '../stock/volume_divergence.dart';
 import '../stock/key_level_rejection.dart';
@@ -110,6 +110,13 @@ Map<String, AppTool> stockToolMap() {
           '  引用时必须说明所在背景与计数依据，单独一个 H2 不构成入场理由。\n'
           '· 价格行为与缠论结论相反时（例如缠论三买但突破无跟进），**两个都写出来**，'
           '  说明这是分歧，不要替用户选一个。\n'
+          '5.7) `price_levels`：支撑/压力清单，每个价位都带 basis（从哪来、怎么算）。'
+          '**这是已经组装好的表，不要再自己从 K 线里找支撑压力**。\n'
+          '· `resistances` / `supports` / `pivots` 已按现价分好档，且按远近排序；\n'
+          '· `strong=true` 表示 ≥2 个独立来源（中枢/均线/形态/前高低/成交密集）指向同一位置；\n'
+          '· 强度只表示「几个依据重合」，**不代表价格一定在此转向**，不要说成「铁底」「必破」；\n'
+          '· 引用时带上 basis 里的来源与数字，用户要能回图核对；\n'
+          '· `notes` 里会说明缺哪类依据（例如没有中枢），如实转述，不要补一个整数关口。\n'
           '6) `candles` / `patterns` / `weak_to_strong`：证据层。引用时带具体名字与依据，'
           '不要只说「出现了看涨形态」。`weak_to_strong.ok=false` 时把 `gate_failed` 说出来。\n'
           '6.5) `detail.signal_review`：图上历史买卖点的**事后检验**（之后 20 根的最高/最低/收盘）。'
@@ -140,6 +147,14 @@ Map<String, AppTool> stockToolMap() {
           final r = await az.analyze(symbol, period: period, useCache: true);
           final ma = MaAnalyzer.analyze(r.series.bars);
           final maText = renderMa(ma);
+          // 支撑/压力清单：把中枢/均线/形态/前高低组装成一张可核对的表。
+          final levels = PriceLevelBuilder.build(
+            bars: r.series.bars,
+            analysis: r.analysis,
+            ma: ma,
+            patterns: r.patterns,
+          );
+          final levelsText = renderPriceLevels(levels);
           // 量价背离：与缠论背驰并列的证据层，不是替代品。
           final volDiv = r.volumeDivergence;
           final volDivText = renderVolumeDivergence(volDiv);
@@ -160,6 +175,7 @@ Map<String, AppTool> stockToolMap() {
           final blocks = <String>[
             r.summary,
             if (maText.isNotEmpty) maText,
+            if (levelsText.isNotEmpty) levelsText,
             if (volDivText.isNotEmpty) volDivText,
             if (paText.isNotEmpty) paText,
             if (rejText.isNotEmpty) rejText,
@@ -171,6 +187,7 @@ Map<String, AppTool> stockToolMap() {
             'detail': {
               ...r.toJson(),
               'ma': ma.toJson(),
+              if (!levels.isEmpty) 'price_levels': levels.toJson(),
               if (volDiv.isNotEmpty) 'volume_divergence': [for (final x in volDiv) x.toJson()],
               if (!paView.isEmpty || paView.cycle != PaCycle.unclear) 'price_action': paView.toJson(),
               'key_rejection': [for (final x in rej) x.toJson()],
@@ -910,3 +927,4 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
   ];
   return {for (final t in tools) t.name: t};
 }
+
