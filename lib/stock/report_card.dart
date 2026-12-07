@@ -128,7 +128,11 @@ class ReportCard {
   /// [override] 是模型自己给出的 `{verdict, notes}`；只取这两个键，
   /// 其余键一律忽略。如果 [override] 里出现了数据键（说明模型试图改写数据），
   /// [notesRejected] 置真、**整份 override 丢弃**——宁可用工具原文，也不接受被改过的数字。
-  static ReportCard fromTool(Map<String, dynamic> card, {Map<String, dynamic>? override, bool modelMayOverride = true}) {
+  static ReportCard fromTool(
+    Map<String, dynamic> card, {
+    Map<String, dynamic>? override,
+    bool modelMayOverride = true,
+  }) {
     final base = _parse(card);
     if (override == null || !modelMayOverride) return base;
 
@@ -153,11 +157,7 @@ class ReportCard {
 
     final v = _oneLine(override['verdict']);
     final n = _cleanNotes(override['notes']);
-    return _copyWith(
-      base,
-      verdict: v == null ? base.verdict : _clipVerdict(v),
-      notes: n,
-    );
+    return _copyWith(base, verdict: v == null ? base.verdict : _clipVerdict(v), notes: n);
   }
 
   // ------------------------------------------------------------------ 解析
@@ -216,13 +216,7 @@ class ReportCard {
 
 /// 缠论结构槽位。数字全部来自 `ChanAnalysis`，这里不重算。
 class StructureSlot {
-  StructureSlot({
-    this.structureType,
-    this.position,
-    this.box,
-    this.divergence,
-    this.point,
-  });
+  StructureSlot({this.structureType, this.position, this.box, this.divergence, this.point});
 
   /// 走势类型：趋势 / 盘整。
   final String? structureType;
@@ -319,7 +313,17 @@ class LevelItemSlot {
 
 /// 操作建议槽位。保持 `BuyOpportunity` 的纪律：没有止损位就不出现。
 class PlanSlot {
-  PlanSlot({this.summary, this.grade, this.title, this.trigger, this.stop, this.target, this.level, this.invalidation, this.chase = false});
+  PlanSlot({
+    this.summary,
+    this.grade,
+    this.title,
+    this.trigger,
+    this.stop,
+    this.target,
+    this.level,
+    this.invalidation,
+    this.chase = false,
+  });
 
   /// `BuyPlan.summary` —— 工具给出的一句话，不是模型写的。
   final String? summary;
@@ -465,8 +469,8 @@ NewsSlot? _newsOrNull(Map<String, dynamic>? m) {
   return n.isEmpty ? null : n;
 }
 
-
-Map<String, dynamic>? _asMap(Object? v) => v is Map<String, dynamic> ? v : (v is Map ? v.map((k, v) => MapEntry('$k', v)) : null);
+Map<String, dynamic>? _asMap(Object? v) =>
+    v is Map<String, dynamic> ? v : (v is Map ? v.map((k, v) => MapEntry('$k', v)) : null);
 
 String? _str(Object? v) {
   if (v == null) return null;
@@ -482,7 +486,10 @@ double? _num(Object? v) {
 
 List<String> _strList(Object? v) {
   if (v is! List) return const [];
-  return [for (final e in v) if (_str(e) != null) _str(e)!];
+  return [
+    for (final e in v)
+      if (_str(e) != null) _str(e)!,
+  ];
 }
 
 /// 压成一行：换行与连续空白折叠，句末标点后不再接内容（只保留第一句）。
