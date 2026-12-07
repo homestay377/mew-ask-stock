@@ -281,14 +281,20 @@ Map<String, AppTool> stockToolMap() {
             }
           }
           // 卡片：把已算好的 detail 摆进槽位，供界面直接渲染。
-          // 只增不改——旧的 summary / detail 原样保留，模型与旧界面都不受影响。
+          //
+          // ★ 必须放在 payload **最前面**：发往模型的工具结果超过 12000 字符会被
+          //   裁到前 9000（见 `tool_output_clip.dart`），JSON 末尾的字段必被砍掉。
+          //   卡片排最后曾导致「界面上有卡片、模型却看不到」——模型只能照抄 summary 长文。
           final card = ReportCardAssembler.fromDetail(
             detail: payload['detail'] as Map<String, dynamic>,
             plan: r.plan.toJson(),
             priceLevels: levels.toJson(),
           );
-          if (!card.isEmpty) payload['card'] = card.toJson();
-          return jsonEncode(payload);
+          final ordered = <String, dynamic>{
+            if (!card.isEmpty) 'card': card.toJson(),
+            ...payload,
+          };
+          return jsonEncode(ordered);
         } catch (e) {
           return jsonEncode({'error': '$e'});
         }
@@ -998,10 +1004,10 @@ symbols 留空 = 自动扫描自选股（盘前/盘后巡检）；传了代码 =
             layers: (out['layers'] as List?)?.cast<Map<String, dynamic>>(),
             newsTriage: out['news_triage'] is Map ? (out['news_triage'] as Map).cast<String, dynamic>() : null,
           );
-          if (!card.isEmpty) out['card'] = card.toJson();
 
           if (errors.isNotEmpty) out['errors'] = errors;
-          return jsonEncode(out);
+          // ★ 卡片放最前：模型拿到的工具结果会被裁到前 9000 字符，末尾字段必丢。
+          return jsonEncode({if (!card.isEmpty) 'card': card.toJson(), ...out});
         } catch (e) {
           return jsonEncode({'error': '$e'});
         }

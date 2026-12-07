@@ -68,7 +68,10 @@ void main() {
     test('「结论：」同行写法也认', () {
       final r = trimReplyForCard('''结论：中枢内震荡，等回踩。
 补充说明一大堆，关于均线排列、量能变化、消息面发酵、基本面估值等等。''', hasCard: true);
-      expect(r.text, startsWith('中枢内震荡'));
+      // 同行结论整行保留，后面那段没有标题的正文被折叠。
+      expect(r.text, '中枢内震荡，等回踩。');
+      expect(r.trimmed, isTrue);
+      expect(r.dropped, contains('补充说明一大堆'));
     });
 
     test('一句话回复没有结论标记 → 原样返回，不删字', () {
@@ -104,6 +107,27 @@ void main() {
     test('结论标题下面是空的 → 不采纳，原样返回', () {
       final r = trimReplyForCard('## 结论\n\n\n${List.filled(40, '别的内容。').join()}', hasCard: true);
       expect(r.trimmed, isFalse);
+    });
+  });
+
+  group('真实形态：模型照抄 summary 的长文', () {
+    test('四段式长文被收缩成结论，且原结论完整保留', () {
+      final real = '**结论**：按重叠率粗略判断，当前处于「通道」周期；周线是下降趋势，'
+          '且价格位于周线中枢下方；日线处于下跌趋势中的中枢（31.18–36.82）内部。'
+          '**买点成立，但反弹结构已被打掉一半。**\n\n'
+          '**图表证据**\n\n① 缠论（日线，2026-12-07 收 32.95）：本级别中枢 31.18–36.82，'
+          '12-03 最高冲到 38.18，站上 ZG 36.82，但 12-04 直接以实体 3.19 的大阴线收回中枢内。\n\n'
+          '② 价格行为：周期为通道，最近 60 根重叠率 32%，首尾收盘变化 -34.4%。\n\n'
+          '**关键位置**\n- 压力：33.60（MA10）→ 35.30（MA5）\n- 支撑：32.70（MA20）→ 31.18（ZD）\n\n'
+          '**条件与风险**\n- 失效条件：收盘跌破 29.13，则一买底背驰、二买同时作废。';
+      final r = trimReplyForCard(real, hasCard: true);
+      expect(r.trimmed, isTrue);
+      expect(r.text, contains('通道'));
+      expect(r.text, contains('买点成立'));
+      // 证据与风险段必须被折叠掉
+      expect(r.text, isNot(contains('重叠率 32%')));
+      expect(r.text, isNot(contains('MA10')));
+      expect(r.dropped, contains('图表证据'));
     });
   });
 }

@@ -53,9 +53,13 @@ int? _conclusionHeadEnd(String line) {
   // 去掉行首的 Markdown 标题井号
   t = t.replaceFirst(RegExp(r'^#{1,6}\s*'), '');
 
-  // 去掉包裹的强调符：**结论** / __结论__ / *结论*
-  t = t.replaceFirst(RegExp(r'^(\*\*|__|\*|_)'), '');
-  t = t.replaceFirst(RegExp(r'(\*\*|__|\*|_)$'), '');
+  // 去掉包裹在「结论」两字上的强调符：**结论**：xxx / __结论__：xxx
+  //
+  // 必须先剥关键词两侧的强调符，再剥整行包裹——
+  // `**结论**：内容` 里结尾的 `**` 夹在中间，按「整行结尾」是剥不到的。
+  t = t.replaceFirst(RegExp(r'^(\*\*|__|\*|_)\s*结论\s*(\*\*|__|\*|_)?'), '结论');
+  // 整行被强调包住的：**结论**
+  t = t.replaceFirst(RegExp(r'^(\*\*|__|\*|_)([^*_]+)(\*\*|__|\*|_)$'), r'$2');
   t = t.trim();
 
   // 【结论】
@@ -75,12 +79,6 @@ int? _conclusionHeadEnd(String line) {
   // 纯标题「结论」
   if (t == '结论') return line.length;
   return null;
-}
-
-/// 取第一句（到第一个句号/问号/感叹号为止，含标点）。
-String _firstSentence(String text) {
-  final m = RegExp(r'^.*?[。！？!?]').firstMatch(text);
-  return (m == null ? text : m.group(0)!).trim();
 }
 
 /// 这一行是不是一个（非结论的）小标题，用于截断结论区。
@@ -116,9 +114,11 @@ ReplyTrim trimReplyForCard(String text, {required bool hasCard}) {
     // 必须在下一个标题处截断：模型常写成「## 结论 / ## 图表证据 / ## 风险」，
     // 若把之后全部保留，等于什么都没删。
     final firstRest = lines[i].length > end ? lines[i].substring(end).trim() : '';
-    // 「结论：xxx」这种同行写法：冒号后如果已经是一整段话，就只取第一句。
-    // 一行里塞满内容说明模型把正文写在了同一行，不能整行当成结论。
-    final firstSentence = firstRest.isEmpty ? '' : _firstSentence(firstRest);
+    // 「结论：xxx」这种同行写法：**整行都算结论**。
+    //
+    // 不截到第一句：模型的结论常常是「……但结构已被打掉一半」这样的两句话，
+    // 只留前半句会把真正的判断删掉。长度上限由 [maxConclusionChars] 兜。
+    final firstSentence = firstRest;
     final tail = <String>[];
     var sawContent = false;
     for (var k = i + 1; k < lines.length; k++) {
@@ -131,9 +131,10 @@ ReplyTrim trimReplyForCard(String text, {required bool hasCard}) {
     }
     final rest = tail.join('\n').trim();
     // 同行写了内容时，后面的段落不再并入结论区——那已经是正文了。
-    final body = firstSentence.isNotEmpty
-        ? firstSentence
-        : [if (firstRest.isNotEmpty) firstRest, if (rest.isNotEmpty) rest].join('\n');
+    // 同行没写内容（纯标题）时，结论区 = 标题下方第一个段落。
+    final body = firstRest.isNotEmpty
+        ? firstRest
+        : [if (rest.isNotEmpty) rest].join('\n');
     // 标题下面直接是空行/另一个标题 → 这份回复没写结论，不做收缩。
     // 继续找下一个标记会把「## 证据」之类当成结论，那是错的。
     if (body.isEmpty) break;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -170,9 +171,9 @@ class MessageBubble extends StatelessWidget {
     //
     // 有卡片时，正文不再是「数据的载体」，只保留模型该说的结论；
     // 没有卡片时一个字都不动——否则一句话问答也会被裁。
-    final hasReportCard = parts.any(
-      (p) => p is ToolPart && !p.isError && p.output != null && p.output!.contains('"card"'),
-    );
+    // 用解析而不是字符串匹配：`"card"` 可能出现在 summary 文本里（造成误判），
+    // 也可能因为转义/空格导致匹配不到（造成漏判）。两者都不该发生。
+    final hasReportCard = parts.any(_toolPartHasCard);
     final hasVisible = parts.any(
       (p) => switch (p) {
         TextPart(:final text) => text.trim().isNotEmpty,
@@ -203,9 +204,7 @@ class MessageBubble extends StatelessWidget {
           //     流式过程中不做：模型常先写「结论」再补其它段，中途收缩会让文字反复增删。
           //  2. 没有卡片 → 看是不是四段式，是就分块渲染，不是就原样走流式显示。
           //     中途判断会把半截内容当成完整报告。
-          final trim = streaming
-              ? const ReplyTrim(text: '', dropped: '')
-              : trimReplyForCard(shown, hasCard: hasReportCard);
+          final trim = streaming ? const ReplyTrim(text: '', dropped: '') : trimReplyForCard(shown, hasCard: hasReportCard);
           final body = trim.trimmed ? trim.text : shown;
           if (trim.trimmed && body.trim().isEmpty) {
             // 结论为空就只留折叠入口，不显示空正文。
@@ -609,6 +608,25 @@ class _DocChip extends StatelessWidget {
 ///
 /// 卡片已经把数字摆清楚了，模型那段复述就不该占屏；但**不能删**——
 /// 用户要核对模型说了什么时得能点开。默认收起，点一下展开原文。
+/// 这个工具结果里是否有可渲染的卡片。
+///
+/// 判定基于**解析后的 JSON 结构**，不做字符串包含匹配：
+///  - 字符串匹配会漏（键名带空格、转义不同）
+///  - 也会误判（正文里恰好出现 "card" 这个词）
+bool _toolPartHasCard(Part part) {
+  if (part is! ToolPart || part.isError) return false;
+  final out = part.output;
+  if (out == null || out.isEmpty) return false;
+  try {
+    final j = jsonDecode(out);
+    if (j is! Map) return false;
+    final c = j['card'];
+    return c is Map && c.isNotEmpty;
+  } catch (_) {
+    return false;
+  }
+}
+
 class _FoldedText extends StatefulWidget {
   const _FoldedText({required this.dropped, this.fontScale = 1.0});
 
