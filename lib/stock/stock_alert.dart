@@ -562,12 +562,15 @@ class AlertEngine {
 /// **一律按四舍五入到分**，和交易所口径一致。用 `toStringAsFixed(2)` 会
 /// 出现「10.05 算成 10.04」这类偏差。
 double? _limitRatio(String code) {
-  if (code.startsWith('30') || code.startsWith('68')) return 0.20;
+  if (code.startsWith('30') || code.startsWith('68')) {
+    return 0.20;
+  }
   if (code.startsWith('43') ||
       code.startsWith('83') ||
       code.startsWith('87') ||
-      code.startsWith('92'))
+      code.startsWith('92')) {
     return 0.30;
+  }
   if (code.startsWith('60') || code.startsWith('00')) {
     return 0.10;
   }
