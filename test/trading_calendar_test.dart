@@ -530,6 +530,15 @@ void _runnerTests() {
       await AlertEngine.instance.load(force: true);
       await AlertEngine.instance.clearAll();
       AlertRunner.instance.stop();
+      // ★ 必须清掉交易日历缓存：前面「交易日历」那组测试往缓存里塞过
+      //   {'2026-12-08'}，不清的话 runner 判 '2026-12-09' 不是交易日，
+      //   会在「休市跳过」那一步直接返回，测不到送达与记账。
+      //   flutter_test 的 setUp 是按组隔离的，别指望别的组替你清。
+      TradingCalendar.clearCache();
+      // ★ 显式声明 2026-12-09 是交易日，不依赖「isTradingDay 返回 null 时
+      //   evaluate 会继续评估」这个隐式行为。否则前面那组测试往缓存里塞的
+      //   交易日集合会让这里判成 false，runner 在「休市跳过」就返回了。
+      TradingCalendar.setDayLoader((_) async => ['2026-12-08', '2026-12-09']);
       // 固定成「盘中」：否则晚上跑测试会在「休市跳过」那一步就返回，
       // 测不到后面的取数/送达逻辑。
       AlertRunner.instance.setSessionLoader(
@@ -545,6 +554,7 @@ void _runnerTests() {
       AlertRunner.instance.setDeliver(null);
       AlertRunner.instance.setQuoteLoader(null);
       AlertRunner.instance.setSessionLoader(null);
+      TradingCalendar.clearCache();
       try {
         dir.deleteSync(recursive: true);
       } catch (_) {}
