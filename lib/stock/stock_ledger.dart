@@ -306,13 +306,11 @@ class StockLedger {
     final cls = m['closed'];
     _positions = [
       if (pos is List)
-        for (final e in pos)
-          if (Position.fromJson(e) case final p?) p,
+        for (final e in pos) ?Position.fromJson(e),
     ];
     _closed = [
       if (cls is List)
-        for (final e in cls)
-          if (ClosedPosition.fromJson(e) case final c?) c,
+        for (final e in cls) ?ClosedPosition.fromJson(e),
     ];
     _loaded = true;
   }

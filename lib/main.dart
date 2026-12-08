@@ -9,6 +9,7 @@ import 'core/attachments.dart';
 import 'core/paths.dart';
 import 'data/database.dart';
 import 'state/app_state.dart';
+import 'state/notifications.dart';
 import 'state/settings_store.dart';
 import 'state/tts.dart';
 import 'stock/alert_runner.dart';

@@ -568,7 +568,9 @@ double? _limitRatio(String code) {
       code.startsWith('87') ||
       code.startsWith('92'))
     return 0.30;
-  if (code.startsWith('60') || code.startsWith('00')) return 0.10;
+  if (code.startsWith('60') || code.startsWith('00')) {
+    return 0.10;
+  }
   return null;
 }
 

@@ -340,8 +340,9 @@ near_limit_up（距涨停%内）、near_limit_down（距跌停%内）。
               return jsonEncode({'error': 'code 必须是 6 位数字（带前导零）'});
             }
             final kind = AlertKind.byId('${args['kind'] ?? ''}');
-            if (kind == null)
+            if (kind == null) {
               return jsonEncode({'error': 'kind 不认识，见工具说明里的可选值'});
+            }
             var th = numOf(args['threshold']) ?? 0.0;
             // 成本类：threshold 忽略，但为了 id 稳定取 0
             if (kind.needsCost) th = 0;

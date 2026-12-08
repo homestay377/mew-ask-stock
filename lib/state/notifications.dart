@@ -28,14 +28,16 @@ class Notifier {
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
-    if (android != null)
+    if (android != null) {
       return await android.requestNotificationsPermission() ?? false;
+    }
     final ios = _plugin
         .resolvePlatformSpecificImplementation<
           IOSFlutterLocalNotificationsPlugin
         >();
-    if (ios != null)
+    if (ios != null) {
       return await ios.requestPermissions(alert: true, sound: true) ?? false;
+    }
     return false;
   }
 
