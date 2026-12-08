@@ -24,10 +24,18 @@ class Notifier {
 
   static Future<bool> requestPermission() async {
     await init();
-    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    if (android != null) return await android.requestNotificationsPermission() ?? false;
-    final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
-    if (ios != null) return await ios.requestPermissions(alert: true, sound: true) ?? false;
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null)
+      return await android.requestNotificationsPermission() ?? false;
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    if (ios != null)
+      return await ios.requestPermissions(alert: true, sound: true) ?? false;
     return false;
   }
 
@@ -53,7 +61,10 @@ class Notifier {
             icon: '@drawable/ic_stat_mewhub',
             color: accent,
           ),
-          iOS: const DarwinNotificationDetails(presentAlert: false, presentBanner: false),
+          iOS: const DarwinNotificationDetails(
+            presentAlert: false,
+            presentBanner: false,
+          ),
         ),
       );
     } catch (_) {}
@@ -65,7 +76,11 @@ class Notifier {
   /// 共用 channel 就做不到。id 用秒级时间戳，保证多条预警不会互相覆盖。
   /// 返回是否真的发出去了。发失败返回 false，让上层**不要记账**——
   /// 否则这条预警今天再也不会提醒，等于静默丢掉一件该提醒的事。
-  static Future<bool> showAlert(String title, String body, {required Color accent}) async {
+  static Future<bool> showAlert(
+    String title,
+    String body, {
+    required Color accent,
+  }) async {
     try {
       await init();
       await _plugin.show(
@@ -82,7 +97,10 @@ class Notifier {
             icon: '@drawable/ic_stat_mewhub',
             color: accent,
           ),
-          iOS: const DarwinNotificationDetails(presentAlert: true, presentBanner: true),
+          iOS: const DarwinNotificationDetails(
+            presentAlert: true,
+            presentBanner: true,
+          ),
         ),
       );
       return true;
@@ -92,6 +110,6 @@ class Notifier {
     }
   }
 
-  static int _notificationId(String conversationId) =>
-      conversationId.codeUnits.fold<int>(0, (hash, unit) => (hash * 31 + unit) & 0x7fffffff);
+  static int _notificationId(String conversationId) => conversationId.codeUnits
+      .fold<int>(0, (hash, unit) => (hash * 31 + unit) & 0x7fffffff);
 }

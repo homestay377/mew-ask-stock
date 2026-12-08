@@ -28,11 +28,15 @@ Future<void> main() async {
   configureAndroidImagePicker();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
-    mewSystemUiOverlayStyle(WidgetsBinding.instance.platformDispatcher.platformBrightness),
+    mewSystemUiOverlayStyle(
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    ),
   );
 
   // 缠论公式原文供 K 线面板与工具共用；面板只画中枢，不跑完整分析。
-  setStockFormulaLoader(() => rootBundle.loadString('assets/stock/chan_formula.txt'));
+  setStockFormulaLoader(
+    () => rootBundle.loadString('assets/stock/chan_formula.txt'),
+  );
   // 让 AI 的工具能驱动 K 线面板（stock_panel_show）。
   installStockPanelBridge();
 
@@ -85,8 +89,12 @@ Future<void> main() async {
   AlertRunner.instance.setDeliver((hits) async {
     if (hits.isEmpty) return false;
     final first = hits.first;
-    final title = hits.length == 1 ? '${first.rule.name} ${first.rule.kind.label}' : '${hits.length} 条预警触发';
-    final body = hits.length == 1 ? first.reason : hits.map((h) => '${h.rule.name} ${h.reason}').join('；');
+    final title = hits.length == 1
+        ? '${first.rule.name} ${first.rule.kind.label}'
+        : '${hits.length} 条预警触发';
+    final body = hits.length == 1
+        ? first.reason
+        : hits.map((h) => '${h.rule.name} ${h.reason}').join('；');
     return Notifier.showAlert(title, body, accent: const Color(0xFFD9534F));
   });
   // 启用 K 线磁盘缓存：冷启动先显示上次的图，再后台刷新。
