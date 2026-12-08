@@ -13,6 +13,7 @@
 /// stock_tools_market.dart   市场类：指数/板块/涨停/两融/龙虎榜/主线/情绪
 /// stock_tools_chart.dart    图表类：面板上下文/K线/切标的/图上标注
 /// stock_tools_stock.dart    个股类：缠论/快照/多级别/基本面/扫描/回测/六层全景
+/// stock_tools_position.dart 持仓类：台账读写/复盘/交易时段/预警管理
 /// ```
 ///
 /// **工具定义逐字未改**：名称、描述、参数、提示词、执行逻辑全部原样搬移，
@@ -22,6 +23,7 @@ library;
 import 'tool.dart';
 import 'stock_tools_chart.dart';
 import 'stock_tools_market.dart';
+import 'stock_tools_position.dart';
 import 'stock_tools_stock.dart';
 
 /// 构造股票工具集。
@@ -42,6 +44,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
   final m = marketToolMap();
   final c = chartToolMap();
   final s = stockToolMap();
+  final p = positionToolMap();
   const order = [
     'market_overview',
     'stock_news',
@@ -58,10 +61,19 @@ List<AppTool> buildStockTools({bool enabled = true}) {
     'chart_annotate',
     'backtest',
     'stock_brief',
+    // 持仓与预警放在最后：它们是「分析完之后要做的动作」，
+    // 排在一堆分析工具后面更符合使用顺序，也不会挤掉原有工具的选择倾向。
+    'session_status',
+    'ledger_view',
+    'ledger_open',
+    'ledger_reduce',
+    'ledger_close',
+    'ledger_review',
+    'alert_manage',
   ];
   final out = <AppTool>[];
   for (final name in order) {
-    final t = m[name] ?? c[name] ?? s[name];
+    final t = m[name] ?? c[name] ?? s[name] ?? p[name];
     if (t != null) out.add(t);
   }
   return out;
