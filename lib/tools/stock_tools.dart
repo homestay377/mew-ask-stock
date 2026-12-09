@@ -14,6 +14,7 @@
 /// stock_tools_chart.dart    图表类：面板上下文/K线/切标的/图上标注
 /// stock_tools_stock.dart    个股类：缠论/快照/多级别/基本面/扫描/回测/六层全景
 /// stock_tools_position.dart 持仓类：台账读写/复盘/交易时段/预警管理
+/// stock_tools_screen.dart   选股类：全市场粗筛/公式选股/公式库
 /// ```
 ///
 /// **工具定义逐字未改**：名称、描述、参数、提示词、执行逻辑全部原样搬移，
@@ -24,6 +25,7 @@ import 'tool.dart';
 import 'stock_tools_chart.dart';
 import 'stock_tools_market.dart';
 import 'stock_tools_position.dart';
+import 'stock_tools_screen.dart';
 import 'stock_tools_stock.dart';
 
 /// 构造股票工具集。
@@ -45,6 +47,7 @@ List<AppTool> buildStockTools({bool enabled = true}) {
   final c = chartToolMap();
   final s = stockToolMap();
   final p = positionToolMap();
+  final sc = screenToolMap();
   const order = [
     'market_overview',
     'stock_news',
@@ -70,10 +73,15 @@ List<AppTool> buildStockTools({bool enabled = true}) {
     'ledger_close',
     'ledger_review',
     'alert_manage',
+    // 选股工具：从「分析我给的」扩到「从全市场找」。
+    // 放在最后是因为它们最慢（一次十几秒），不适合排在前面抢模型的注意力。
+    'screen_market',
+    'screen_formula',
+    'formula_presets',
   ];
   final out = <AppTool>[];
   for (final name in order) {
-    final t = m[name] ?? c[name] ?? s[name] ?? p[name];
+    final t = m[name] ?? c[name] ?? s[name] ?? p[name] ?? sc[name];
     if (t != null) out.add(t);
   }
   return out;

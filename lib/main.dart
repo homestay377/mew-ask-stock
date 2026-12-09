@@ -14,6 +14,7 @@ import 'state/settings_store.dart';
 import 'state/tts.dart';
 import 'stock/alert_runner.dart';
 import 'stock/life_line.dart';
+import 'stock/market_funnel.dart';
 import 'stock/stock_alert.dart';
 import 'stock/stock_ledger.dart';
 import 'stock/stock_source.dart';
@@ -63,6 +64,8 @@ Future<void> main() async {
   });
   StockLedger.setSupportDir(() => AppPaths.support.path);
   AlertEngine.setSupportDir(() => AppPaths.support.path);
+  // 全市场快照落盘：一次扫描约 15 秒，落盘后冷启动/切会话都能秒开。
+  MarketFunnel.cacheDir = AppPaths.support.path;
 
   // 预警循环：把「评估」和「送达」接起来。
   //
