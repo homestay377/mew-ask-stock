@@ -94,22 +94,11 @@ class StockPanelState extends ChangeNotifier {
   }
 
   /// 主图指标开关。MA 默认开。
-  final Map<String, bool> mainOn = {
-    'MA': true,
-    'BOLL': false,
-    'CHAN': true,
-    'HOLLOW': false,
-  };
+  final Map<String, bool> mainOn = {'MA': true, 'BOLL': false, 'CHAN': true, 'HOLLOW': false};
 
   /// 缠论图层细分开关（笔/中枢/背驰/买卖点/分型）。
   /// 总开关是 mainOn['CHAN']，这里只在其打开时生效。
-  final Map<String, bool> chanLayers = {
-    'PEN': true,
-    'BOX': true,
-    'DIV': true,
-    'POINT': true,
-    'FRACTAL': false,
-  };
+  final Map<String, bool> chanLayers = {'PEN': true, 'BOX': true, 'DIV': true, 'POINT': true, 'FRACTAL': false};
 
   bool isLayerOn(String k) => chanLayers[k] ?? false;
 
@@ -326,13 +315,7 @@ void installStockPanelBridge() {
 }
 
 class StockChartPanel extends StatefulWidget {
-  const StockChartPanel({
-    super.key,
-    required this.state,
-    this.source,
-    this.onAsk,
-    this.maxHeight = 380,
-  });
+  const StockChartPanel({super.key, required this.state, this.source, this.onAsk, this.maxHeight = 380});
 
   final StockPanelState state;
 
@@ -429,9 +412,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
   Future<void> _loadBanner() async {
     if (_bannerTried) return;
     _bannerTried = true;
-    if (WidgetsBinding.instance.runtimeType.toString() !=
-        'WidgetsFlutterBinding')
-      return;
+    if (WidgetsBinding.instance.runtimeType.toString() != 'WidgetsFlutterBinding') return;
     try {
       final m = MarketSource();
       EmotionFacts? emo;
@@ -532,13 +513,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
         if (!mounted || _lastKey != key) return;
         // 走共享缓存：和 analyze_chan 用的是同一份结果，
         // 避免「图上画的中枢」和「模型说的中枢」是两次独立计算。
-        ch = analyzeShared(
-          s.bars,
-          formula,
-          period: s.period,
-          symbol: s.symbol,
-          name: s.name,
-        );
+        ch = analyzeShared(s.bars, formula, period: s.period, symbol: s.symbol, name: s.name);
       }
       if (!mounted || _lastKey != key) return;
       _viewport.reset(s.bars.length);
@@ -577,15 +552,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
     if (_chan == null) {
       _formula().then((f) {
         if (!mounted) return;
-        setState(
-          () => _chan = analyzeShared(
-            s.bars,
-            f,
-            period: s.period,
-            symbol: s.symbol,
-            name: s.name,
-          ),
-        );
+        setState(() => _chan = analyzeShared(s.bars, f, period: s.period, symbol: s.symbol, name: s.name));
       });
     }
   }
@@ -617,17 +584,12 @@ class _StockChartPanelState extends State<StockChartPanel> {
         children: [
           Column(
             children: [
-              _PanelDragHandle(
-                onDrag: (dy) =>
-                    widget.state.setHeight(height - dy, min: 160, max: maxH),
-              ),
+              _PanelDragHandle(onDrag: (dy) => widget.state.setHeight(height - dy, min: 160, max: maxH)),
               _PeriodRow(
                 state: widget.state,
                 onCollapse: widget.state.collapse,
                 onAskBar: _canAsk ? _askAboutFocus : null,
-                onAskStructure: (_canAsk && _chanHitAt(_focusIdx) != null)
-                    ? _askAboutStructure
-                    : null,
+                onAskStructure: (_canAsk && _chanHitAt(_focusIdx) != null) ? _askAboutStructure : null,
                 onClearShapes: _shapes.isEmpty ? null : _clearShapes,
                 onSearch: _openSearch,
                 onAddToWatch: _addCurrentToWatch,
@@ -635,33 +597,19 @@ class _StockChartPanelState extends State<StockChartPanel> {
                 watchlistActive: _drawerOpen,
               ),
               if (_quote != null || _focusBar != null)
-                _QuoteBar(
-                  quote: _quote,
-                  focusBar: _focusBar,
-                  focusDate: _focusDate,
-                ),
-              if (_emotion != null || _mainline != null)
-                _MarketBanner(emotion: _emotion, mainline: _mainline),
+                _QuoteBar(quote: _quote, focusBar: _focusBar, focusDate: _focusDate),
+              if (_emotion != null || _mainline != null) _MarketBanner(emotion: _emotion, mainline: _mainline),
               if (_dataNoticeText() != null) _dataNotice(scheme),
-              _IndBar(
-                state: widget.state,
-                onChange: _syncChan,
-                onAskIndicator: _askAboutIndicator,
-              ),
+              _IndBar(state: widget.state, onChange: _syncChan, onAskIndicator: _askAboutIndicator),
               if (!_multiView)
                 _ActionBar(
                   onAnalyze: _series == null ? null : _askAnalyzeTrend,
-                  onCompare: _series == null
-                      ? null
-                      : () => setState(() => _multiView = true),
+                  onCompare: _series == null ? null : () => setState(() => _multiView = true),
                   onScanWatch: _scanWatchlist,
                   onScreener: () => setState(() => _screenerOpen = true),
                   onAsk: widget.onAsk,
                 ),
-              Divider(
-                height: 1,
-                color: scheme.outlineVariant.withValues(alpha: 0.35),
-              ),
+              Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.35)),
               Expanded(child: _buildBody(scheme)),
             ],
           ),
@@ -699,13 +647,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
     if (!mounted || _lastKey != key) return;
     ChanResult? ch;
     if (widget.state.showChan) {
-      ch = analyzeShared(
-        fresh.bars,
-        await _formula(),
-        period: fresh.period,
-        symbol: fresh.symbol,
-        name: fresh.name,
-      );
+      ch = analyzeShared(fresh.bars, await _formula(), period: fresh.period, symbol: fresh.symbol, name: fresh.name);
     }
     if (!mounted || _lastKey != key) return;
     setState(() {
@@ -769,11 +711,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 3),
       child: Row(
         children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: 11,
-            color: scheme.onSurfaceVariant,
-          ),
+          Icon(Icons.info_outline_rounded, size: 11, color: scheme.onSurfaceVariant),
           const SizedBox(width: 3),
           Expanded(
             child: Text(
@@ -797,9 +735,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
 
     final s = _series;
     if (s == null || s.bars.isEmpty) return;
-    final idx = _focusIdx >= 0 && _focusIdx < s.bars.length
-        ? _focusIdx
-        : s.bars.length - 1;
+    final idx = _focusIdx >= 0 && _focusIdx < s.bars.length ? _focusIdx : s.bars.length - 1;
     final bar = s.bars[idx];
     final label = _periodLabels[widget.state.period] ?? widget.state.period;
 
@@ -826,9 +762,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
           );
         }
         if (ch.unknownFunctions.isNotEmpty) {
-          buf.write(
-            '注意公式有未实现函数（${ch.unknownFunctions.take(3).join('、')}），结构可能不完整。',
-          );
+          buf.write('注意公式有未实现函数（${ch.unknownFunctions.take(3).join('、')}），结构可能不完整。');
         }
       }
       buf.write('\n现在这个结构说明什么？');
@@ -837,21 +771,10 @@ class _StockChartPanelState extends State<StockChartPanel> {
     }
 
     // 其余指标：算出这一根的具体值
-    final subs = <String>[
-      if (key == 'VOL' || key == 'MACD' || key == 'KDJ' || key == 'RSI') key,
-    ];
-    final ind = indicatorValuesAt(
-      s.bars,
-      idx,
-      includeMa: key == 'MA',
-      includeBoll: key == 'BOLL',
-      subs: subs,
-    );
+    final subs = <String>[if (key == 'VOL' || key == 'MACD' || key == 'KDJ' || key == 'RSI') key];
+    final ind = indicatorValuesAt(s.bars, idx, includeMa: key == 'MA', includeBoll: key == 'BOLL', subs: subs);
 
-    final paramKeys = <String>[
-      if (key == 'VOL') 'VOLMA',
-      if (key != 'VOL') key,
-    ];
+    final paramKeys = <String>[if (key == 'VOL') 'VOLMA', if (key != 'VOL') key];
     final params = indicatorParamLine(paramKeys);
 
     buf
@@ -912,13 +835,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
 
     IndicatorValues? ind;
     if (hasCursor) {
-      ind = indicatorValuesAt(
-        s.bars,
-        idx,
-        includeMa: st.showMA,
-        includeBoll: st.showBoll,
-        subs: subs,
-      );
+      ind = indicatorValuesAt(s.bars, idx, includeMa: st.showMA, includeBoll: st.showBoll, subs: subs);
     }
 
     final warnings = <String>[];
@@ -1004,12 +921,8 @@ class _StockChartPanelState extends State<StockChartPanel> {
     final name = s?.name ?? _quote?.name ?? widget.state.symbol;
     await _watch.add(widget.state.symbol, name);
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        content: Text('已加入自选：$name'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text('已加入自选：$name'), duration: const Duration(seconds: 2)));
   }
 
   /// 当前关注的那根 K 线：优先十字光标，其次最后一次点选。
@@ -1034,8 +947,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
   bool get _canAsk => _focusBar != null;
 
   /// 当前面板的周期中文名，拼问句用。
-  String get _periodLabel =>
-      _periodLabels[widget.state.period] ?? widget.state.period;
+  String get _periodLabel => _periodLabels[widget.state.period] ?? widget.state.period;
 
   /// 「分析走势」：把当前标的与周期交给 AI，走和手动输入同一条路径。
   ///
@@ -1128,10 +1040,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
 
     for (final p in ch.points) {
       if (p.idx == idx) {
-        return _ChanHit(
-          '买卖点 ${p.label}',
-          '${p.label} @${p.price.toStringAsFixed(2)}，判定依据：${p.reason}',
-        );
+        return _ChanHit('买卖点 ${p.label}', '${p.label} @${p.price.toStringAsFixed(2)}，判定依据：${p.reason}');
       }
     }
     for (final sig in ch.signals) {
@@ -1149,9 +1058,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
     if (box != null) {
       final span = box.e - box.s;
       final third = span <= 0 ? 1 : (span ~/ 3).clamp(1, 9999);
-      final seg = idx < box.s + third
-          ? '左段（刚进中枢）'
-          : (idx > box.e - third ? '右段（接近离开）' : '中段');
+      final seg = idx < box.s + third ? '左段（刚进中枢）' : (idx > box.e - third ? '右段（接近离开）' : '中段');
       return _ChanHit(
         '中枢 ${box.tag}',
         '${box.tag}[${box.s}-${box.e}]，ZG=${box.zg.toStringAsFixed(2)}，ZD=${box.zd.toStringAsFixed(2)}，'
@@ -1161,10 +1068,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
 
     for (final pen in ch.pens) {
       if (pen.idx == idx) {
-        return _ChanHit(
-          '笔端点',
-          '${pen.type} @${pen.price.toStringAsFixed(2)}（第 ${pen.idx} 根）',
-        );
+        return _ChanHit('笔端点', '${pen.type} @${pen.price.toStringAsFixed(2)}（第 ${pen.idx} 根）');
       }
     }
     return null;
@@ -1216,13 +1120,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
       );
     }
     if (_loading) {
-      return const Center(
-        child: SizedBox(
-          width: 22,
-          height: 22,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      );
+      return const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)));
     }
     final err = _error;
     if (err != null) {
@@ -1241,10 +1139,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
       final m = _minute;
       if (m == null || m.points.isEmpty) {
         return Center(
-          child: Text(
-            '暂无分时数据',
-            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-          ),
+          child: Text('暂无分时数据', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
         );
       }
       return _MinuteCanvas(series: m, scheme: scheme);
@@ -1253,10 +1148,7 @@ class _StockChartPanelState extends State<StockChartPanel> {
     final s = _series;
     if (s == null || s.bars.isEmpty) {
       return Center(
-        child: Text(
-          '暂无数据',
-          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-        ),
+        child: Text('暂无数据', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
       );
     }
 
@@ -1348,40 +1240,22 @@ class _CollapsedBar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             child: Row(
               children: [
-                Icon(
-                  Icons.candlestick_chart_rounded,
-                  size: 18,
-                  color: scheme.primary,
-                ),
+                Icon(Icons.candlestick_chart_rounded, size: 18, color: scheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   // 优先显示股票名称；拿不到名字才退回代码。
                   _displayLabel(state),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                  ),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurface),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   _periodLabels[state.period] ?? state.period,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
                 ),
                 const Spacer(),
-                Text(
-                  '展开 K 线',
-                  style: TextStyle(fontSize: 12, color: scheme.primary),
-                ),
+                Text('展开 K 线', style: TextStyle(fontSize: 12, color: scheme.primary)),
                 const SizedBox(width: 4),
-                Icon(
-                  Icons.keyboard_arrow_up_rounded,
-                  size: 18,
-                  color: scheme.primary,
-                ),
+                Icon(Icons.keyboard_arrow_up_rounded, size: 18, color: scheme.primary),
               ],
             ),
           ),
@@ -1484,16 +1358,10 @@ class _PeriodRow extends StatelessWidget {
                 margin: const EdgeInsets.only(right: 4),
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: watchlistActive
-                      ? scheme.primary.withValues(alpha: 0.16)
-                      : Colors.transparent,
+                  color: watchlistActive ? scheme.primary.withValues(alpha: 0.16) : Colors.transparent,
                   borderRadius: BorderRadius.circular(7),
                 ),
-                child: Icon(
-                  Icons.star_outline_rounded,
-                  size: 15,
-                  color: scheme.primary,
-                ),
+                child: Icon(Icons.star_outline_rounded, size: 15, color: scheme.primary),
               ),
             ),
           Expanded(
@@ -1502,11 +1370,7 @@ class _PeriodRow extends StatelessWidget {
               child: Row(
                 children: [
                   for (final e in _periodLabels.entries)
-                    _Chip(
-                      label: e.value,
-                      selected: state.period == e.key,
-                      onTap: () => state.setPeriod(e.key),
-                    ),
+                    _Chip(label: e.value, selected: state.period == e.key, onTap: () => state.setPeriod(e.key)),
                 ],
               ),
             ),
@@ -1524,16 +1388,9 @@ class _PeriodRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.insights_rounded,
-                      size: 12,
-                      color: scheme.tertiary,
-                    ),
+                    Icon(Icons.insights_rounded, size: 12, color: scheme.tertiary),
                     const SizedBox(width: 3),
-                    Text(
-                      '问结构',
-                      style: TextStyle(fontSize: 11, color: scheme.tertiary),
-                    ),
+                    Text('问结构', style: TextStyle(fontSize: 11, color: scheme.tertiary)),
                   ],
                 ),
               ),
@@ -1551,16 +1408,9 @@ class _PeriodRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.chat_bubble_outline_rounded,
-                      size: 12,
-                      color: scheme.primary,
-                    ),
+                    Icon(Icons.chat_bubble_outline_rounded, size: 12, color: scheme.primary),
                     const SizedBox(width: 3),
-                    Text(
-                      '问这根',
-                      style: TextStyle(fontSize: 11, color: scheme.primary),
-                    ),
+                    Text('问这根', style: TextStyle(fontSize: 11, color: scheme.primary)),
                   ],
                 ),
               ),
@@ -1570,11 +1420,7 @@ class _PeriodRow extends StatelessWidget {
               onTap: onClearShapes,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Icon(
-                  Icons.layers_clear_rounded,
-                  size: 17,
-                  color: scheme.onSurfaceVariant,
-                ),
+                child: Icon(Icons.layers_clear_rounded, size: 17, color: scheme.onSurfaceVariant),
               ),
             ),
           if (onAddToWatch != null)
@@ -1582,11 +1428,7 @@ class _PeriodRow extends StatelessWidget {
               onTap: onAddToWatch,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Icon(
-                  Icons.add_circle_outline_rounded,
-                  size: 17,
-                  color: scheme.onSurfaceVariant,
-                ),
+                child: Icon(Icons.add_circle_outline_rounded, size: 17, color: scheme.onSurfaceVariant),
               ),
             ),
           if (onSearch != null)
@@ -1594,22 +1436,14 @@ class _PeriodRow extends StatelessWidget {
               onTap: onSearch,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Icon(
-                  Icons.search_rounded,
-                  size: 17,
-                  color: scheme.onSurfaceVariant,
-                ),
+                child: Icon(Icons.search_rounded, size: 17, color: scheme.onSurfaceVariant),
               ),
             ),
           IconButton(
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             padding: EdgeInsets.zero,
-            icon: Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 20,
-              color: scheme.onSurfaceVariant,
-            ),
+            icon: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: scheme.onSurfaceVariant),
             onPressed: onCollapse,
             tooltip: '收起',
           ),
@@ -1632,13 +1466,7 @@ class _PeriodRow extends StatelessWidget {
 ///
 /// 没有实现的动作不放按钮。这里三个都实现了，所以三个都在。
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({
-    this.onAnalyze,
-    this.onCompare,
-    this.onScanWatch,
-    this.onScreener,
-    this.onAsk,
-  });
+  const _ActionBar({this.onAnalyze, this.onCompare, this.onScanWatch, this.onScreener, this.onAsk});
 
   final VoidCallback? onAnalyze;
   final VoidCallback? onCompare;
@@ -1657,20 +1485,9 @@ class _ActionBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
       child: Row(
         children: [
-          _btn(
-            scheme,
-            icon: Icons.insights_rounded,
-            label: '分析走势',
-            onTap: onAsk == null ? null : onAnalyze,
-          ),
+          _btn(scheme, icon: Icons.insights_rounded, label: '分析走势', onTap: onAsk == null ? null : onAnalyze),
           const SizedBox(width: 6),
-          _btn(
-            scheme,
-            icon: Icons.grid_view_rounded,
-            label: '多周期',
-            onTap: onCompare,
-            emphasized: true,
-          ),
+          _btn(scheme, icon: Icons.grid_view_rounded, label: '多周期', onTap: onCompare, emphasized: true),
           const SizedBox(width: 6),
           _btn(
             scheme,
@@ -1711,9 +1528,7 @@ class _ActionBar extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             color: emphasized ? scheme.primary.withValues(alpha: 0.08) : null,
             border: Border.all(
-              color: emphasized
-                  ? scheme.primary.withValues(alpha: 0.35)
-                  : scheme.outlineVariant.withValues(alpha: 0.5),
+              color: emphasized ? scheme.primary.withValues(alpha: 0.35) : scheme.outlineVariant.withValues(alpha: 0.5),
             ),
           ),
           child: Row(
@@ -1723,11 +1538,7 @@ class _ActionBar extends StatelessWidget {
               const SizedBox(width: 3),
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: fg,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: TextStyle(fontSize: 10.5, color: fg, fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -1738,11 +1549,7 @@ class _ActionBar extends StatelessWidget {
 }
 
 class _IndBar extends StatelessWidget {
-  const _IndBar({
-    required this.state,
-    required this.onChange,
-    this.onAskIndicator,
-  });
+  const _IndBar({required this.state, required this.onChange, this.onAskIndicator});
 
   final StockPanelState state;
   final VoidCallback onChange;
@@ -1778,9 +1585,7 @@ class _IndBar extends StatelessWidget {
                                 state.toggleMain(k);
                                 onChange();
                               },
-                              onLongPress: onAskIndicator == null
-                                  ? null
-                                  : () => onAskIndicator!(k),
+                              onLongPress: onAskIndicator == null ? null : () => onAskIndicator!(k),
                             ),
                         ],
                       ),
@@ -1808,11 +1613,7 @@ class _IndBar extends StatelessWidget {
                       child: Row(
                         children: [
                           for (final k in subIndKeys)
-                            _Chip(
-                              label: indLabel(k),
-                              selected: state.isSubOn(k),
-                              onTap: () => state.toggleSub(k),
-                            ),
+                            _Chip(label: indLabel(k), selected: state.isSubOn(k), onTap: () => state.toggleSub(k)),
                         ],
                       ),
                     ),
@@ -1837,26 +1638,16 @@ class _IndBar extends StatelessWidget {
                   onChange();
                 },
                 itemBuilder: (ctx) => [
-                  for (final e in const {
-                    'PEN': '笔',
-                    'BOX': '中枢',
-                    'DIV': '背驰',
-                    'POINT': '买卖点',
-                    'FRACTAL': '分型',
-                  }.entries)
+                  for (final e in const {'PEN': '笔', 'BOX': '中枢', 'DIV': '背驰', 'POINT': '买卖点', 'FRACTAL': '分型'}.entries)
                     PopupMenuItem(
                       value: e.key,
                       height: 34,
                       child: Row(
                         children: [
                           Icon(
-                            state.isLayerOn(e.key)
-                                ? Icons.check_box_rounded
-                                : Icons.check_box_outline_blank_rounded,
+                            state.isLayerOn(e.key) ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
                             size: 15,
-                            color: state.isLayerOn(e.key)
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant,
+                            color: state.isLayerOn(e.key) ? scheme.primary : scheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 6),
                           Text(e.value, style: const TextStyle(fontSize: 12)),
@@ -1865,10 +1656,7 @@ class _IndBar extends StatelessWidget {
                     ),
                 ],
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
                     color: scheme.secondaryContainer.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(7),
@@ -1876,19 +1664,9 @@ class _IndBar extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.layers_outlined,
-                        size: 12,
-                        color: scheme.onSecondaryContainer,
-                      ),
+                      Icon(Icons.layers_outlined, size: 12, color: scheme.onSecondaryContainer),
                       const SizedBox(width: 2),
-                      Text(
-                        '层',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: scheme.onSecondaryContainer,
-                        ),
-                      ),
+                      Text('层', style: TextStyle(fontSize: 11, color: scheme.onSecondaryContainer)),
                     ],
                   ),
                 ),
@@ -1902,10 +1680,7 @@ class _IndBar extends StatelessWidget {
 
   Widget _tag(String text, ColorScheme scheme) => Padding(
     padding: const EdgeInsets.only(right: 4),
-    child: Text(
-      text,
-      style: TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant),
-    ),
+    child: Text(text, style: TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant)),
   );
 }
 
@@ -1929,8 +1704,7 @@ class _MarketBanner extends StatelessWidget {
     if (e != null && !e.isEmpty) {
       // 只显示事实，不判定阶段（阶段交给 AI / 用户判断）
       final bits = <String>[];
-      if (e.limitUp != null && e.limitDown != null)
-        bits.add('涨停 ${e.limitUp} / 跌停 ${e.limitDown}');
+      if (e.limitUp != null && e.limitDown != null) bits.add('涨停 ${e.limitUp} / 跌停 ${e.limitDown}');
       if (e.maxBoards != null) bits.add('最高 ${e.maxBoards} 板');
       if (e.amountChangePct != null) {
         final sign = e.amountChangePct! >= 0 ? '+' : '';
@@ -1945,16 +1719,11 @@ class _MarketBanner extends StatelessWidget {
     if (m != null && m.sectors.isNotEmpty) {
       // 只显示「成交额最大的两个板块」这个事实，不替用户判是不是主线。
       // 判定权在 AI / 用户；横幅只做数据提示。
-      final top = [...m.sectors]
-        ..sort(
-          (a, b) => (b.amountSharePct ?? 0).compareTo(a.amountSharePct ?? 0),
-        );
+      final top = [...m.sectors]..sort((a, b) => (b.amountSharePct ?? 0).compareTo(a.amountSharePct ?? 0));
       final heads = top
           .take(2)
           .map((s) {
-            final sh = s.amountSharePct == null
-                ? '—'
-                : s.amountSharePct!.toStringAsFixed(1);
+            final sh = s.amountSharePct == null ? '—' : s.amountSharePct!.toStringAsFixed(1);
             return '${s.name} $sh%';
           })
           .join(' · ');
@@ -1973,11 +1742,7 @@ class _MarketBanner extends StatelessWidget {
           for (final p in parts)
             Text(
               p.text,
-              style: TextStyle(
-                fontSize: 10.5,
-                color: p.color,
-                fontWeight: FontWeight.w500,
-              ),
+              style: TextStyle(fontSize: 10.5, color: p.color, fontWeight: FontWeight.w500),
             ),
         ],
       ),
@@ -1986,11 +1751,7 @@ class _MarketBanner extends StatelessWidget {
 }
 
 class _QuoteBar extends StatelessWidget {
-  const _QuoteBar({
-    required this.quote,
-    required this.focusBar,
-    required this.focusDate,
-  });
+  const _QuoteBar({required this.quote, required this.focusBar, required this.focusDate});
 
   final Quote? quote;
   final Bar? focusBar;
@@ -2012,11 +1773,7 @@ class _QuoteBar extends StatelessWidget {
           children: [
             Text(
               focusDate ?? '',
-              style: TextStyle(
-                fontSize: 10,
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
             ),
             const SizedBox(width: 8),
             _kv('开', b.o.toStringAsFixed(2), scheme),
@@ -2041,20 +1798,12 @@ class _QuoteBar extends StatelessWidget {
             children: [
               Text(
                 q.name,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
-                ),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: scheme.onSurface),
               ),
               const SizedBox(width: 6),
               Text(
                 q.price.toStringAsFixed(2),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                ),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
               ),
               const SizedBox(width: 4),
               Text(
@@ -2135,15 +1884,9 @@ class _QuoteBar extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            k,
-            style: TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant),
-          ),
+          Text(k, style: TextStyle(fontSize: 9.5, color: scheme.onSurfaceVariant)),
           const SizedBox(width: 2),
-          Text(
-            v,
-            style: TextStyle(fontSize: 10, color: color ?? scheme.onSurface),
-          ),
+          Text(v, style: TextStyle(fontSize: 10, color: color ?? scheme.onSurface)),
         ],
       ),
     );
@@ -2181,13 +1924,7 @@ class _MinuteCanvas extends StatelessWidget {
 }
 
 class _MinutePainter extends CustomPainter {
-  _MinutePainter({
-    required this.series,
-    required this.up,
-    required this.down,
-    required this.grid,
-    required this.text,
-  });
+  _MinutePainter({required this.series, required this.up, required this.down, required this.grid, required this.text});
 
   final MinuteSeries series;
   final Color up;
@@ -2325,27 +2062,14 @@ class _MinutePainter extends CustomPainter {
         final h = vols[i] / maxV * (subH - 4);
         final x = xOf(i);
         canvas.drawRect(
-          Rect.fromLTRB(
-            x - bw / 2,
-            size.height - 2 - h,
-            x + bw / 2,
-            size.height - 2,
-          ),
-          Paint()
-            ..color = (pts[i].price >= prev ? up : down).withValues(
-              alpha: 0.45,
-            ),
+          Rect.fromLTRB(x - bw / 2, size.height - 2 - h, x + bw / 2, size.height - 2),
+          Paint()..color = (pts[i].price >= prev ? up : down).withValues(alpha: 0.45),
         );
       }
     }
 
     // 时间刻度：9:30 / 11:30 / 13:00 / 15:00
-    final marks = <int, String>{
-      0: '9:30',
-      120: '11:30',
-      121: '13:00',
-      241: '15:00',
-    };
+    final marks = <int, String>{0: '9:30', 120: '11:30', 121: '13:00', 241: '15:00'};
     for (final e in marks.entries) {
       final x = xOf(e.key);
       if (x > padLeft + w) continue;
@@ -2362,12 +2086,7 @@ class _MinutePainter extends CustomPainter {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.onLongPress,
-  });
+  const _Chip({required this.label, required this.selected, required this.onTap, this.onLongPress});
 
   final String label;
   final bool selected;
@@ -2385,9 +2104,7 @@ class _Chip extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           decoration: BoxDecoration(
-            color: selected
-                ? scheme.primary.withValues(alpha: 0.16)
-                : Colors.transparent,
+            color: selected ? scheme.primary.withValues(alpha: 0.16) : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
@@ -2449,9 +2166,7 @@ class _KlineCanvas extends StatelessWidget {
 
     // 分型只在图层打开时才算（包含处理有成本）。纯计算，无 IO。
     final wantFractal = layers['FRACTAL'] ?? false;
-    final fractals = wantFractal
-        ? ChanFractal.find(ChanFractal.merge(bars))
-        : const <Fractal>[];
+    final fractals = wantFractal ? ChanFractal.find(ChanFractal.merge(bars)) : const <Fractal>[];
 
     return LayoutBuilder(
       builder: (context, c) {
@@ -2550,9 +2265,7 @@ class _KlinePainter extends CustomPainter {
     // 副图占 26%，主图占其余。
     // 副图总高度：没选任何副图就不占；选了多个按 0.20/个，上限占 45%。
     final nSub = subInds.length;
-    final subH = nSub == 0
-        ? 0.0
-        : math.min(size.height * 0.45, size.height * 0.20 * nSub);
+    final subH = nSub == 0 ? 0.0 : math.min(size.height * 0.45, size.height * 0.20 * nSub);
     final mainH = size.height - subH - padTop - 2;
     final chartW = size.width - padLeft - padRight;
     if (chartW <= 0 || mainH <= 0) return;
@@ -2592,11 +2305,7 @@ class _KlinePainter extends CustomPainter {
     final textStyle = TextStyle(color: text, fontSize: 8.5);
     for (var i = 0; i <= 3; i++) {
       final y = padTop + mainH * i / 3;
-      canvas.drawLine(
-        Offset(padLeft, y),
-        Offset(padLeft + chartW, y),
-        gridPaint,
-      );
+      canvas.drawLine(Offset(padLeft, y), Offset(padLeft + chartW, y), gridPaint);
       final price = maxH - span * i / 3;
       final tp = TextPainter(
         text: TextSpan(text: price.toStringAsFixed(2), style: textStyle),
@@ -2725,11 +2434,7 @@ class _KlinePainter extends CustomPainter {
         final tp = TextPainter(
           text: TextSpan(
             text: pt.label,
-            style: TextStyle(
-              color: cc,
-              fontSize: 8,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: cc, fontSize: 8, fontWeight: FontWeight.w600),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
@@ -2753,9 +2458,7 @@ class _KlinePainter extends CustomPainter {
             ..lineTo(x + 3, y + dy + (isBottom ? 5 : -5))
             ..close();
           final paint = Paint()
-            ..color = (isBottom ? up : down).withValues(
-              alpha: f.isStrong ? 0.95 : 0.45,
-            )
+            ..color = (isBottom ? up : down).withValues(alpha: f.isStrong ? 0.95 : 0.45)
             ..style = f.isStrong ? PaintingStyle.fill : PaintingStyle.stroke
             ..strokeWidth = 1;
           canvas.drawPath(path, paint);
@@ -2808,12 +2511,7 @@ class _KlinePainter extends CustomPainter {
 
       final top = yOf(math.max(b.o, b.c));
       final bot = yOf(math.min(b.o, b.c));
-      final rect = Rect.fromLTRB(
-        cx - bodyW / 2,
-        top,
-        cx + bodyW / 2,
-        math.max(bot, top + 0.8),
-      );
+      final rect = Rect.fromLTRB(cx - bodyW / 2, top, cx + bodyW / 2, math.max(bot, top + 0.8));
 
       // 空心 K：上涨用描边，下跌仍实心（与 Eta 的 HOLLOW 口径一致）
       if (hollow && isUp && bodyW > 2.5) {
@@ -2852,9 +2550,7 @@ class _KlinePainter extends CustomPainter {
           canvas.drawPath(
             p,
             Paint()
-              ..color = (k < maColors.length ? maColors[k] : text).withValues(
-                alpha: 0.9,
-              )
+              ..color = (k < maColors.length ? maColors[k] : text).withValues(alpha: 0.9)
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1,
           );
@@ -2868,9 +2564,7 @@ class _KlinePainter extends CustomPainter {
       Offset(padLeft, ly),
       Offset(padLeft + chartW, ly),
       Paint()
-        ..color = (bars.last.c >= bars.last.o ? up : down).withValues(
-          alpha: 0.65,
-        )
+        ..color = (bars.last.c >= bars.last.o ? up : down).withValues(alpha: 0.65)
         ..strokeWidth = 0.8,
     );
 
@@ -2878,12 +2572,7 @@ class _KlinePainter extends CustomPainter {
     final fi = focusIndex - offset;
     if (fi >= 0 && fi < bars.length) {
       canvas.drawRect(
-        Rect.fromLTRB(
-          padLeft + fi * step,
-          padTop,
-          padLeft + (fi + 1) * step,
-          padTop + mainH,
-        ),
+        Rect.fromLTRB(padLeft + fi * step, padTop, padLeft + (fi + 1) * step, padTop + mainH),
         Paint()..color = up.withValues(alpha: 0.06),
       );
     }
@@ -2893,39 +2582,20 @@ class _KlinePainter extends CustomPainter {
       final crossPaint = Paint()
         ..color = text.withValues(alpha: 0.65)
         ..strokeWidth = 0.9;
-      canvas.drawLine(
-        Offset(cx, padTop),
-        Offset(cx, size.height - 2),
-        crossPaint,
-      );
+      canvas.drawLine(Offset(cx, padTop), Offset(cx, size.height - 2), crossPaint);
       final cy = yOf(bars[ci].c);
-      canvas.drawLine(
-        Offset(padLeft, cy),
-        Offset(padLeft + chartW, cy),
-        crossPaint,
-      );
+      canvas.drawLine(Offset(padLeft, cy), Offset(padLeft + chartW, cy), crossPaint);
       // 右侧价格气泡
       final tp = TextPainter(
         text: TextSpan(
           text: bars[ci].c.toStringAsFixed(2),
-          style: TextStyle(
-            color: (bars[ci].c >= bars[ci].o ? up : down),
-            fontSize: 9,
-          ),
+          style: TextStyle(color: (bars[ci].c >= bars[ci].o ? up : down), fontSize: 9),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
       final bh = tp.height + 4;
-      final rect = Rect.fromLTWH(
-        padLeft + chartW + 1,
-        cy - bh / 2,
-        padRight - 2,
-        bh,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-        Paint()..color = grid,
-      );
+      final rect = Rect.fromLTWH(padLeft + chartW + 1, cy - bh / 2, padRight - 2, bh);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)), Paint()..color = grid);
       tp.paint(canvas, Offset(rect.left + 3, rect.top + 2));
     }
 
@@ -2963,25 +2633,12 @@ class _KlinePainter extends CustomPainter {
         case ShapeKind.hline:
           final y = yOf(sh.p1);
           if (y < padTop || y > padTop + mainH) break;
-          canvas.drawLine(
-            Offset(padLeft, y),
-            Offset(padLeft + chartW, y),
-            paint,
-          );
-          _label(
-            canvas,
-            sh.p1.toStringAsFixed(2),
-            Offset(padLeft + chartW + 3, y - 8),
-            color,
-          );
+          canvas.drawLine(Offset(padLeft, y), Offset(padLeft + chartW, y), paint);
+          _label(canvas, sh.p1.toStringAsFixed(2), Offset(padLeft + chartW + 3, y - 8), color);
 
         case ShapeKind.trendline:
           if (sh.i2 == null || sh.p2 == null) break;
-          canvas.drawLine(
-            Offset(xAt(sh.i1), yOf(sh.p1)),
-            Offset(xAt(sh.i2!), yOf(sh.p2!)),
-            paint,
-          );
+          canvas.drawLine(Offset(xAt(sh.i1), yOf(sh.p1)), Offset(xAt(sh.i2!), yOf(sh.p2!)), paint);
 
         case ShapeKind.ray:
           if (sh.i2 == null || sh.p2 == null) break;
@@ -2992,18 +2649,11 @@ class _KlinePainter extends CustomPainter {
           if (x2 == x1) break;
           // 延伸到右边界
           final t = (padLeft + chartW - x1) / (x2 - x1);
-          canvas.drawLine(
-            Offset(x1, y1),
-            Offset(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t),
-            paint,
-          );
+          canvas.drawLine(Offset(x1, y1), Offset(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t), paint);
 
         case ShapeKind.rect:
           if (sh.i2 == null || sh.p2 == null) break;
-          final r = Rect.fromPoints(
-            Offset(xAt(sh.i1), yOf(sh.p1)),
-            Offset(xAt(sh.i2!), yOf(sh.p2!)),
-          );
+          final r = Rect.fromPoints(Offset(xAt(sh.i1), yOf(sh.p1)), Offset(xAt(sh.i2!), yOf(sh.p2!)));
           canvas.drawRect(r, Paint()..color = color.withValues(alpha: 0.08));
           canvas.drawRect(r, paint);
 
@@ -3018,11 +2668,7 @@ class _KlinePainter extends CustomPainter {
           _arrowHead(canvas, from, to, color);
 
         case ShapeKind.dot:
-          canvas.drawCircle(
-            Offset(xAt(sh.i1), yOf(sh.p1)),
-            2.6,
-            Paint()..color = color,
-          );
+          canvas.drawCircle(Offset(xAt(sh.i1), yOf(sh.p1)), 2.6, Paint()..color = color);
       }
     }
   }
@@ -3057,14 +2703,7 @@ class _KlinePainter extends CustomPainter {
   }
 
   /// 副图：按选中的指标平分副图区域，从上到下依次排列。
-  void _paintSub(
-    Canvas canvas,
-    Size size,
-    double chartW,
-    double padLeft,
-    double subH,
-    double maxV,
-  ) {
+  void _paintSub(Canvas canvas, Size size, double chartW, double padLeft, double subH, double maxV) {
     if (subInds.isEmpty || subH <= 0) return;
 
     final top = size.height - subH;
@@ -3097,15 +2736,7 @@ class _KlinePainter extends CustomPainter {
     }
   }
 
-  void _paintOneSub(
-    Canvas canvas,
-    String kind,
-    double chartW,
-    double padLeft,
-    double top,
-    double subH,
-    double maxV,
-  ) {
+  void _paintOneSub(Canvas canvas, String kind, double chartW, double padLeft, double top, double subH, double maxV) {
     final step = chartW / bars.length;
     double xOf(int i) => padLeft + (i + 0.5) * step;
     final bottom = top + subH;
@@ -3117,12 +2748,7 @@ class _KlinePainter extends CustomPainter {
         final h = maxV == 0 ? 0.0 : b.v / maxV * (subH - 8);
         final isUp = b.c >= b.o;
         canvas.drawRect(
-          Rect.fromLTRB(
-            xOf(i) - step * 0.31,
-            bottom - 3 - h,
-            xOf(i) + step * 0.31,
-            bottom - 3,
-          ),
+          Rect.fromLTRB(xOf(i) - step * 0.31, bottom - 3 - h, xOf(i) + step * 0.31, bottom - 3),
           Paint()..color = (isUp ? up : down).withValues(alpha: 0.5),
         );
       }
@@ -3174,12 +2800,7 @@ class _KlinePainter extends CustomPainter {
         if (v == null) continue;
         final y = yOf(v);
         canvas.drawRect(
-          Rect.fromLTRB(
-            xOf(i) - step * 0.28,
-            math.min(y, zero),
-            xOf(i) + step * 0.28,
-            math.max(y, zero),
-          ),
+          Rect.fromLTRB(xOf(i) - step * 0.28, math.min(y, zero), xOf(i) + step * 0.28, math.max(y, zero)),
           Paint()..color = (v >= 0 ? up : down).withValues(alpha: 0.65),
         );
       }
