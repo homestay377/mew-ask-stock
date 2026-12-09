@@ -196,8 +196,9 @@ class SnapshotRow {
     if (code.startsWith('43') ||
         code.startsWith('83') ||
         code.startsWith('87') ||
-        code.startsWith('92'))
+        code.startsWith('92')) {
       return '北交所';
+    }
     if (code.startsWith('60')) return '主板';
     if (code.startsWith('00')) return '主板';
     return '其他';
@@ -670,8 +671,9 @@ class MarketFunnel {
   static String _prefixed(String code) {
     if (code.startsWith('6')) return 'sh$code';
     if (code.startsWith('0') || code.startsWith('3')) return 'sz$code';
-    if (code.startsWith('4') || code.startsWith('8') || code.startsWith('9'))
+    if (code.startsWith('4') || code.startsWith('8') || code.startsWith('9')) {
       return 'bj$code';
+    }
     return 'sh$code';
   }
 

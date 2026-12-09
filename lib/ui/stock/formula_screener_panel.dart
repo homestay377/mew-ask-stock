@@ -491,7 +491,7 @@ class _FormulaScreenerPanelState extends State<FormulaScreenerPanel> {
 
     return ListView.separated(
       itemCount: sorted.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (ctx, i) {
         final d = sorted[i];
         final hit = d.error == null && d.signals.isNotEmpty;

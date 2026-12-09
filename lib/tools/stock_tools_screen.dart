@@ -181,8 +181,9 @@ Map<String, AppTool> screenToolMap() {
                 .toSet()
                 .take(limit)
                 .toList();
-            if (codes.isEmpty)
+            if (codes.isEmpty) {
               return jsonEncode({'error': 'codes 里没有有效的 6 位代码'});
+            }
             pool = [
               for (final c in codes)
                 SnapshotRow(
