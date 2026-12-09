@@ -1274,16 +1274,120 @@ class StockSource {
   final Map<String, _MinuteEntry> _minuteCache = {};
 
   /// 带缓存的分时。分时窗口收紧到 15 秒（盘中变化快）。
+  ///
+  /// 分三层：
+  ///  1. 内存（15 秒）——盘中同一个标的反复刷
+  ///  2. **磁盘（同一交易日）**——切走再回来、重启 App 都不用重拉
+  ///  3. 网络
+  ///
+  /// ## 为什么磁盘缓存要按交易日失效
+  ///
+  /// 分时是「当天」的数据，隔天完全无效。所以缓存文件里记着数据日期，
+  /// 读的时候比对**行情自带的日期**而不是文件修改时间——
+  /// 文件修改时间会被系统时区、备份恢复之类的事情搞乱。
+  ///
+  /// 读坏了就当没有：分时是展示层，坏缓存不该让看图失败。
   Future<MinuteSeries> minuteCached(String symbol) {
     final key = normalize(symbol);
     final hit = _minuteCache[key];
-    if (hit != null && DateTime.now().difference(hit.at).inMilliseconds < _minuteFreshMs) {
+    if (hit != null &&
+        DateTime.now().difference(hit.at).inMilliseconds < _minuteFreshMs) {
       return Future.value(hit.series);
     }
-    return minute(key).then((m) {
-      _minuteCache[key] = _MinuteEntry(m, DateTime.now());
-      return m;
+    // 内存没有 → 看磁盘（同一交易日才有意义）
+    return _minuteFromDisk(key).then((disk) {
+      if (disk != null) {
+        _minuteCache[key] = _MinuteEntry(disk, DateTime.now());
+        return disk;
+      }
+      return minute(key).then((m) {
+        _minuteCache[key] = _MinuteEntry(m, DateTime.now());
+        unawaited(_minuteToDisk(key, m));
+        return m;
+      });
     });
+  }
+
+  /// 分时磁盘缓存的文件路径。
+  static File? _minuteFile(String code) {
+    final root = diskRoot;
+    if (root == null) return null;
+    // 代码里可能带 sh/sz 前缀，文件名直接用规范化后的代码
+    return File('${root.path}/stock/minute_${code.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}.json');
+  }
+
+  /// 从磁盘读分时。[code] 是已规范化的代码。
+  Future<MinuteSeries?> _minuteFromDisk(String code) async {
+    try {
+      final f = _minuteFile(code);
+      if (f == null || !await f.exists()) return null;
+      final raw = await f.readAsString();
+      if (raw.trim().isEmpty) return null;
+      final j = jsonDecode(raw);
+      if (j is! Map) return null;
+      if (j['v'] != 1) return null;
+      final date = '${j['date'] ?? ''}';
+      if (date.isEmpty) return null;
+
+      // ★ 只有「今天是这个交易日」才用。隔天的分时是废数据。
+      final today = _todayCompact();
+      if (date != today) return null;
+
+      final name = '${j['name'] ?? code}';
+      final prevClose = (j['prev_close'] is num) ? (j['prev_close'] as num).toDouble() : 0.0;
+      final rawPoints = j['points'];
+      if (rawPoints is! List || rawPoints.isEmpty) return null;
+      final points = <MinutePoint>[];
+      for (final e in rawPoints) {
+        if (e is! List || e.length < 4) continue;
+        points.add(
+          MinutePoint(
+            '${e[0]}',
+            (e[1] as num).toDouble(),
+            (e[2] as num).toDouble(),
+            (e[3] as num).toDouble(),
+          ),
+        );
+      }
+      if (points.isEmpty) return null;
+      return MinuteSeries(symbol: code, name: name, date: date, points: points, prevClose: prevClose);
+    } catch (_) {
+      // 读坏了就当没有：分时是展示层，坏缓存不该让看图失败
+      return null;
+    }
+  }
+
+  /// 写分时到磁盘。写失败静默。
+  Future<void> _minuteToDisk(String code, MinuteSeries m) async {
+    try {
+      final f = _minuteFile(code);
+      if (f == null) return;
+      await f.parent.create(recursive: true);
+      final tmp = File('${f.path}.${nextTmpSeq()}.tmp');
+      await tmp.writeAsString(
+        jsonEncode({
+          'v': 1,
+          'date': m.date,
+          'name': m.name,
+          'prev_close': m.prevClose,
+          'points': [
+            for (final p in m.points) [p.time, p.price, p.volume, p.amount],
+          ],
+        }),
+        flush: true,
+      );
+      await tmp.rename(f.path);
+    } catch (_) {
+      // 忽略：缓存写失败不影响本次展示
+    }
+  }
+
+  /// `yyyyMMdd`（北京时间）。
+  static String _todayCompact() {
+    final now = nowCst();
+    final mo = now.month < 10 ? '0${now.month}' : '${now.month}';
+    final d = now.day < 10 ? '0${now.day}' : '${now.day}';
+    return '${now.year}$mo$d';
   }
 
   /// 带缓存的实时快照。行情卡与分时共用，避免重复请求。

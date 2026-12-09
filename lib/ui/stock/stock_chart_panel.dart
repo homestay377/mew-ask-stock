@@ -37,7 +37,9 @@ import '../../stock/market_source.dart';
 import 'chart_gesture.dart';
 import 'stock_search_sheet.dart';
 import 'multi_period_view.dart';
+import 'alert_drawer.dart';
 import 'formula_screener_panel.dart';
+import 'ledger_drawer.dart';
 import 'watchlist_drawer.dart';
 
 /// 主图指标键，顺序与 Eta 的 `MAIN_IND_KEYS` 一致。
@@ -365,6 +367,12 @@ class _StockChartPanelState extends State<StockChartPanel> {
   /// 公式选股面板是否打开。
   bool _screenerOpen = false;
 
+  /// 持仓台账抽屉是否打开。
+  bool _ledgerOpen = false;
+
+  /// 预警抽屉是否打开。
+  bool _alertOpen = false;
+
   /// 多周期对照视图是否打开。
   ///
   /// 与「展开/收起」是两件事：对照视图是同一只股票的另一种看法，
@@ -607,12 +615,28 @@ class _StockChartPanelState extends State<StockChartPanel> {
                   onCompare: _series == null ? null : () => setState(() => _multiView = true),
                   onScanWatch: _scanWatchlist,
                   onScreener: () => setState(() => _screenerOpen = true),
+                  onLedger: () => setState(() => _ledgerOpen = true),
+                  onAlert: () => setState(() => _alertOpen = true),
                   onAsk: widget.onAsk,
                 ),
               Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.35)),
               Expanded(child: _buildBody(scheme)),
             ],
           ),
+          if (_ledgerOpen)
+            Positioned.fill(
+              child: LedgerDrawer(
+                onPick: (code, name) {
+                  setState(() => _ledgerOpen = false);
+                  widget.state.setSymbol(code, name: name);
+                },
+                onClose: () => setState(() => _ledgerOpen = false),
+              ),
+            ),
+          if (_alertOpen)
+            Positioned.fill(
+              child: AlertDrawer(onClose: () => setState(() => _alertOpen = false)),
+            ),
           if (_screenerOpen)
             Positioned.fill(
               child: FormulaScreenerPanel(
@@ -1466,7 +1490,15 @@ class _PeriodRow extends StatelessWidget {
 ///
 /// 没有实现的动作不放按钮。这里三个都实现了，所以三个都在。
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({this.onAnalyze, this.onCompare, this.onScanWatch, this.onScreener, this.onAsk});
+  const _ActionBar({
+    this.onAnalyze,
+    this.onCompare,
+    this.onScanWatch,
+    this.onScreener,
+    this.onLedger,
+    this.onAlert,
+    this.onAsk,
+  });
 
   final VoidCallback? onAnalyze;
   final VoidCallback? onCompare;
@@ -1474,6 +1506,12 @@ class _ActionBar extends StatelessWidget {
 
   /// 打开公式选股面板。不依赖 AI 通道，所以恒可用。
   final VoidCallback? onScreener;
+
+  /// 打开持仓台账。
+  final VoidCallback? onLedger;
+
+  /// 打开价格预警。
+  final VoidCallback? onAlert;
 
   /// 为 null 表示面板没有接 AI 通道（比如测试环境），此时两个 AI 按钮不可点。
   final void Function(String)? onAsk;
@@ -1496,13 +1534,73 @@ class _ActionBar extends StatelessWidget {
             onTap: onAsk == null ? null : onScanWatch,
           ),
           const SizedBox(width: 6),
-          _btn(
-            scheme,
-            icon: Icons.filter_alt_rounded,
-            label: '公式选股',
-            onTap: onScreener,
+          // ★ 手机屏幕放不下 6 个按钮，所以「公式选股 / 持仓 / 预警」收进菜单。
+          //   前三个是看盘时高频点的，后三个是「进去看一眼」的，层级不同。
+          _moreBtn(scheme),
+        ],
+      ),
+    );
+  }
+
+  /// 「更多」菜单：公式选股 / 持仓台账 / 价格预警。
+  Widget _moreBtn(ColorScheme scheme) {
+    return Expanded(
+      child: PopupMenuButton<String>(
+        tooltip: '更多',
+        onSelected: (v) {
+          switch (v) {
+            case 'screener':
+              onScreener?.call();
+            case 'ledger':
+              onLedger?.call();
+            case 'alert':
+              onAlert?.call();
+          }
+        },
+        itemBuilder: (ctx) => [
+          const PopupMenuItem(
+            value: 'screener',
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.filter_alt_rounded, size: 20),
+              title: Text('公式选股', style: TextStyle(fontSize: 13)),
+            ),
+          ),
+          const PopupMenuItem(
+            value: 'ledger',
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.account_balance_wallet_outlined, size: 20),
+              title: Text('我的持仓', style: TextStyle(fontSize: 13)),
+            ),
+          ),
+          const PopupMenuItem(
+            value: 'alert',
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.notifications_active_outlined, size: 20),
+              title: Text('价格预警', style: TextStyle(fontSize: 13)),
+            ),
           ),
         ],
+        child: Container(
+          height: 32,
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.more_horiz, size: 16, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 4),
+              Text(
+                '更多',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

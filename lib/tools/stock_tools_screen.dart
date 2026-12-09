@@ -91,7 +91,31 @@ Map<String, AppTool> screenToolMap() {
               .clamp(1, 100)
               .toInt();
 
-          final r = await MarketFunnel.screen(filter: filter);
+          // ★ 快路径：条件只涉及涨停股时，用涨停池接口（0.17 秒）
+          //   而不是全市场扫描（15 秒）。失败自动退回全市场。
+          ScreenResult? fast;
+          var usedFastPath = false;
+          if (FastPath.canUseLimitUpPool(filter)) {
+            final pool = await FastPath.limitUpPool();
+            if (pool != null && pool.isNotEmpty) {
+              final filtered = applyScreenFilter(pool, filter);
+              fast = ScreenResult(
+                rows: filtered,
+                totalScanned: pool.length,
+                funnel: [
+                  FunnelStage('涨停池', pool.length),
+                  FunnelStage(
+                    '条件过滤',
+                    filtered.length,
+                    dropped: pool.length - filtered.length,
+                  ),
+                ],
+              );
+              usedFastPath = true;
+            }
+          }
+
+          final r = fast ?? await MarketFunnel.screen(filter: filter);
           final rows = [...r.rows]
             ..sort((a, b) => b.changePct.compareTo(a.changePct));
           final payload = {
@@ -103,6 +127,9 @@ Map<String, AppTool> screenToolMap() {
             if (r.totalScanned == 0)
               'hint': '全市场快照没取到，可能是网络问题。稍后重试，或直接用 screen_formula 传具体代码',
           };
+          if (usedFastPath) {
+            payload['fast_path'] = '涨停池（东财专用接口，比全市场扫描快约 90 倍）';
+          }
           final card = screenMarketCard(payload);
           return jsonEncode({if (card != null) 'card': card.toJson(), ...payload});
         } catch (e) {
@@ -222,7 +249,13 @@ Map<String, AppTool> screenToolMap() {
             limit: limit,
             loader: (code) async {
               try {
-                final s = await sharedStockSource.kline(code, period: 'day');
+                // ★ 用 screenBarCount（250）而不是缠论的 640：
+                //   选股公式最长只到 MA60，多拉的 390 根纯属浪费，实测慢一倍。
+                final s = await sharedStockSource.kline(
+                  code,
+                  period: 'day',
+                  count: DeepScanner.screenBarCount,
+                );
                 return s.bars;
               } catch (_) {
                 return null;

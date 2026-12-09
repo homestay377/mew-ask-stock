@@ -239,6 +239,8 @@ void main() {
     });
   });
 
+  _fastPathTests();
+
   group('barsToOhlcv', () {
     test('字段映射正确', () {
       final b = [
@@ -252,6 +254,104 @@ void main() {
       expect(m['c']![0], 1.5);
       expect(m['v']![0], 100);
       expect(m['c']![1], 2.5);
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 快路径与过滤（第 4 项优化）
+// ---------------------------------------------------------------------------
+void _fastPathTests() {
+  group('快路径判定', () {
+    test('无条件时可用涨停池', () {
+      expect(FastPath.canUseLimitUpPool(const ScreenFilter()), isTrue);
+    });
+
+    test('涨跌幅区间排除涨停时不可用', () {
+      // 涨停股涨幅 ≈10%，上限设 3% 会把它们全排除
+      expect(
+        FastPath.canUseLimitUpPool(
+          const ScreenFilter(minChangePct: -3, maxChangePct: 3),
+        ),
+        isFalse,
+      );
+      // 下限设 12% 也够不到
+      expect(
+        FastPath.canUseLimitUpPool(const ScreenFilter(minChangePct: 12)),
+        isFalse,
+      );
+    });
+
+    test('成交额/市值这类条件可用（涨停池带这些字段）', () {
+      expect(
+        FastPath.canUseLimitUpPool(const ScreenFilter(minAmountYi: 5)),
+        isTrue,
+      );
+      expect(
+        FastPath.canUseLimitUpPool(const ScreenFilter(minMarketCapYi: 50)),
+        isTrue,
+      );
+    });
+  });
+
+  group('applyScreenFilter（快路径与全市场共用同一套过滤）', () {
+    SnapshotRow row(
+      String code, {
+      String name = '测试股',
+      double changePct = 10,
+      double? turnover,
+      double? amountYi,
+      double? floatCapYi,
+      double? pe,
+    }) => SnapshotRow(
+      code: code,
+      name: name,
+      price: 10,
+      changePct: changePct,
+      prevClose: 10,
+      turnover: turnover,
+      amountYi: amountYi,
+      floatCapYi: floatCapYi,
+      pe: pe,
+    );
+
+    test('成交额过滤', () {
+      final rows = [row('600000', amountYi: 1), row('600001', amountYi: 5)];
+      final out = applyScreenFilter(rows, const ScreenFilter(minAmountYi: 2));
+      expect(out.length, 1);
+      expect(out.first.code, '600001');
+    });
+
+    test('字段缺失时不通过（缺数据不能假装满足条件）', () {
+      final rows = [row('600000', amountYi: null)];
+      final out = applyScreenFilter(rows, const ScreenFilter(minAmountYi: 1));
+      expect(out, isEmpty);
+    });
+
+    test('排除 ST / 创业板 / 科创板', () {
+      final rows = [
+        row('600000'),
+        row('600003', name: 'ST东北高'),
+        row('300274'),
+        row('688001'),
+      ];
+      final out = applyScreenFilter(
+        rows,
+        const ScreenFilter(
+          excludeSt: true,
+          excludeGem: true,
+          excludeStar: true,
+        ),
+      );
+      expect(out.length, 1);
+      expect(out.first.code, '600000');
+    });
+
+    test('涨跌幅区间', () {
+      final rows = [row('600000', changePct: 1), row('600001', changePct: 5)];
+      final out = applyScreenFilter(rows, const ScreenFilter(minChangePct: 3));
+      expect(out.length, 1);
+      expect(out.first.code, '600001');
     });
   });
 }

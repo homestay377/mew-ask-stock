@@ -69,6 +69,21 @@ class _FormulaScreenerPanelState extends State<FormulaScreenerPanel> {
   bool _showLibrary = false;
 
   @override
+  void initState() {
+    super.initState();
+    // ★ 打开就扫一遍，不让用户面对一个空列表。
+    //
+    // 交互上想的是「今天有什么值得看的」，不是「我要配置一个筛选器」。
+    // 让他先填条件再点运行，等于把配置负担甩给用户。
+    //
+    // 用 addPostFrameCallback 而不是直接在 initState 里调：
+    // 扫描会 setState，首帧还没画完就 setState 会报错。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _run();
+    });
+  }
+
+  @override
   void dispose() {
     _input.dispose();
     super.dispose();
@@ -104,7 +119,12 @@ class _FormulaScreenerPanelState extends State<FormulaScreenerPanel> {
         formula: _formula,
         loader: (code) async {
           try {
-            final s = await sharedStockSource.kline(code, period: 'day');
+            // 与工具层同一口径：选股只要 250 根
+            final s = await sharedStockSource.kline(
+              code,
+              period: 'day',
+              count: DeepScanner.screenBarCount,
+            );
             return s.bars;
           } catch (_) {
             return null;

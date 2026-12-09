@@ -38,7 +38,8 @@ ReportCard? marketOverviewCard(Map<String, dynamic> payload) {
       if (name.isEmpty || price == null) continue;
       facts.add('$name ${_fmt(price)}${pct == null ? '' : ' ${_pct(pct)}'}');
     }
-    if (facts.isNotEmpty) layers.add(LayerSlot(key: 'index', label: '指数', facts: facts));
+    if (facts.isNotEmpty)
+      layers.add(LayerSlot(key: 'index', label: '指数', facts: facts));
   }
 
   // ---- 涨跌分布 ----
@@ -49,10 +50,21 @@ ReportCard? marketOverviewCard(Map<String, dynamic> payload) {
     final limitUp = _num(breadth['limit_up']);
     final limitDown = _num(breadth['limit_down']);
     final facts = <String>[];
-    if (up != null && down != null) facts.add('上涨 ${up.toInt()} 家 / 下跌 ${down.toInt()} 家');
-    if (limitUp != null) facts.add('涨停 ${limitUp.toInt()} 家${limitDown == null ? '' : ' / 跌停 ${limitDown.toInt()} 家'}');
+    if (up != null && down != null)
+      facts.add('上涨 ${up.toInt()} 家 / 下跌 ${down.toInt()} 家');
+    if (limitUp != null)
+      facts.add(
+        '涨停 ${limitUp.toInt()} 家${limitDown == null ? '' : ' / 跌停 ${limitDown.toInt()} 家'}',
+      );
     if (facts.isNotEmpty) {
-      layers.add(LayerSlot(key: 'breadth', label: '涨跌分布', facts: facts, asOf: _str(breadth['date'])));
+      layers.add(
+        LayerSlot(
+          key: 'breadth',
+          label: '涨跌分布',
+          facts: facts,
+          asOf: _str(breadth['date']),
+        ),
+      );
     }
   }
 
@@ -71,7 +83,8 @@ ReportCard? marketOverviewCard(Map<String, dynamic> payload) {
         '$name${pct == null ? '' : ' ${_pct(pct)}'}${inflow == null ? '' : '（主力 ${_yi(inflow)}）'}',
       );
     }
-    if (facts.isNotEmpty) layers.add(LayerSlot(key: 'sector', label: title, facts: facts));
+    if (facts.isNotEmpty)
+      layers.add(LayerSlot(key: 'sector', label: title, facts: facts));
   }
 
   // ---- 涨停 ----
@@ -92,7 +105,8 @@ ReportCard? marketOverviewCard(Map<String, dynamic> payload) {
       }
       if (names.isNotEmpty) facts.add(names.join('、'));
     }
-    if (facts.isNotEmpty) layers.add(LayerSlot(key: 'limit_up', label: '涨停', facts: facts));
+    if (facts.isNotEmpty)
+      layers.add(LayerSlot(key: 'limit_up', label: '涨停', facts: facts));
   }
 
   // ---- 两融 ----
@@ -106,7 +120,8 @@ ReportCard? marketOverviewCard(Map<String, dynamic> payload) {
       if (date == null || bal == null) continue;
       facts.add('$date 两融余额 ${_yi(bal)}');
     }
-    if (facts.isNotEmpty) layers.add(LayerSlot(key: 'margin', label: '两融', facts: facts));
+    if (facts.isNotEmpty)
+      layers.add(LayerSlot(key: 'margin', label: '两融', facts: facts));
   }
 
   // ---- 龙虎榜 ----
@@ -120,7 +135,8 @@ ReportCard? marketOverviewCard(Map<String, dynamic> payload) {
       if (name == null) continue;
       facts.add('$name${pct == null ? '' : ' ${_pct(pct)}'}');
     }
-    if (facts.isNotEmpty) layers.add(LayerSlot(key: 'billboard', label: '龙虎榜', facts: facts));
+    if (facts.isNotEmpty)
+      layers.add(LayerSlot(key: 'billboard', label: '龙虎榜', facts: facts));
   }
 
   // ---- 热门 ----
@@ -134,7 +150,8 @@ ReportCard? marketOverviewCard(Map<String, dynamic> payload) {
       if (name == null) continue;
       facts.add(rank == null ? name : '${rank.toInt()}. $name');
     }
-    if (facts.isNotEmpty) layers.add(LayerSlot(key: 'hot', label: '人气榜', facts: facts));
+    if (facts.isNotEmpty)
+      layers.add(LayerSlot(key: 'hot', label: '人气榜', facts: facts));
   }
 
   if (layers.isEmpty) return null;
@@ -167,7 +184,8 @@ ReportCard? marketEmotionCard(Map<String, dynamic> payload) {
     take('decline', '下跌');
     take('amount_yi', '成交额(亿)');
     take('amount_chg_pct', '量能环比(%)');
-    if (items.isNotEmpty) layers.add(LayerSlot(key: 'emotion', label: '情绪事实', facts: items));
+    if (items.isNotEmpty)
+      layers.add(LayerSlot(key: 'emotion', label: '情绪事实', facts: items));
   }
 
   // 派生指标
@@ -178,7 +196,8 @@ ReportCard? marketEmotionCard(Map<String, dynamic> payload) {
   if (upPct != null) derived.add('上涨占比 ${_fmt(upPct)}%');
   final chg = _num(payload['amount_chg_pct']);
   if (chg != null) derived.add('成交额环比 ${_pct(chg)}');
-  if (derived.isNotEmpty) layers.add(LayerSlot(key: 'derived', label: '派生', facts: derived));
+  if (derived.isNotEmpty)
+    layers.add(LayerSlot(key: 'derived', label: '派生', facts: derived));
 
   if (layers.isEmpty) return null;
   return ReportCard(asOf: _str(payload['trade_date']), layers: layers);
@@ -195,7 +214,8 @@ ReportCard? marketMainlineCard(Map<String, dynamic> payload) {
     final chg = _num(market['change_pct']);
     if (amt != null) facts.add('两市成交 ${_yi(amt)}');
     if (chg != null) facts.add('指数 ${_pct(chg)}');
-    if (facts.isNotEmpty) layers.add(LayerSlot(key: 'market', label: '市场', facts: facts));
+    if (facts.isNotEmpty)
+      layers.add(LayerSlot(key: 'market', label: '市场', facts: facts));
   }
 
   final sectors = payload['sectors'];
@@ -207,9 +227,12 @@ ReportCard? marketMainlineCard(Map<String, dynamic> payload) {
       final share = _num(e['share_pct']);
       final stage = _str(e['stage']);
       if (name == null) continue;
-      facts.add('$name${share == null ? '' : ' 占比 ${_fmt(share)}%'}${stage == null ? '' : ' · $stage'}');
+      facts.add(
+        '$name${share == null ? '' : ' 占比 ${_fmt(share)}%'}${stage == null ? '' : ' · $stage'}',
+      );
     }
-    if (facts.isNotEmpty) layers.add(LayerSlot(key: 'sector', label: '板块主线', facts: facts));
+    if (facts.isNotEmpty)
+      layers.add(LayerSlot(key: 'sector', label: '板块主线', facts: facts));
   }
 
   if (layers.isEmpty) return null;
@@ -231,7 +254,10 @@ ReportCard? screenMarketCard(Map<String, dynamic> payload) {
       if (label == null || count == null) continue;
       parts.add('$label ${count.toInt()}');
     }
-    if (parts.isNotEmpty) layers.add(LayerSlot(key: 'funnel', label: '漏斗', facts: [parts.join(' → ')]));
+    if (parts.isNotEmpty)
+      layers.add(
+        LayerSlot(key: 'funnel', label: '漏斗', facts: [parts.join(' → ')]),
+      );
   }
 
   final stocks = payload['stocks'];
@@ -244,9 +270,12 @@ ReportCard? screenMarketCard(Map<String, dynamic> payload) {
       final pct = _num(e['change_pct']);
       final amt = _num(e['amount_yi']);
       if (name == null || code == null) continue;
-      facts.add('$name $code${pct == null ? '' : ' ${_pct(pct)}'}${amt == null ? '' : ' 额${_fmt(amt)}亿'}');
+      facts.add(
+        '$name $code${pct == null ? '' : ' ${_pct(pct)}'}${amt == null ? '' : ' 额${_fmt(amt)}亿'}',
+      );
     }
-    if (facts.isNotEmpty) layers.add(LayerSlot(key: 'stocks', label: '筛选结果', facts: facts));
+    if (facts.isNotEmpty)
+      layers.add(LayerSlot(key: 'stocks', label: '筛选结果', facts: facts));
   }
 
   if (layers.isEmpty) return null;
