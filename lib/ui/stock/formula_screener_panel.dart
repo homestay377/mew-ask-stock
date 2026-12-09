@@ -79,7 +79,14 @@ class _FormulaScreenerPanelState extends State<FormulaScreenerPanel> {
     // 用 addPostFrameCallback 而不是直接在 initState 里调：
     // 扫描会 setState，首帧还没画完就 setState 会报错。
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _run();
+      if (!mounted) return;
+      if (shouldAutoScan(
+        hasResult: _screen != null,
+        running: _running,
+        hadError: _error != null,
+      )) {
+        _run();
+      }
     });
   }
 
@@ -608,3 +615,4 @@ class _FormulaScreenerPanelState extends State<FormulaScreenerPanel> {
     return parts.join('  ');
   }
 }
+

@@ -200,20 +200,14 @@ class _AlertDrawerState extends State<AlertDrawer> {
   }
 
   /// 规则的展示文案。
-  ///
-  /// ★ 成本类规则要显示**实际取的成本价**，不能显示 threshold（那是 0）。
-  String _describeRule(AlertRule r) {
-    if (r.kind.needsCost) {
-      final p = StockLedger.instance.positions
-          .where((x) => x.code == r.code)
-          .firstOrNull;
-      final cost = p?.cost;
-      if (cost == null) {
-        return '${r.kind.label}（台账里没有成本，不会触发）';
-      }
-      return '${r.kind.label} ${cost.toStringAsFixed(2)}';
-    }
-    return r.describe();
+  String _describeRule(AlertRule r) => r.describeWithCost(costOf(r.code));
+
+  /// 台账里这只票的成本，没有则 null。
+  double? costOf(String code) {
+    final p = StockLedger.instance.positions
+        .where((x) => x.code == code)
+        .firstOrNull;
+    return p?.cost;
   }
 
   /// 添加规则。分两步：选类型 → 填阈值。

@@ -158,6 +158,22 @@ class AlertRule {
     AlertKind.nearLimitUp => '距涨停 ${threshold.toStringAsFixed(1)}% 内',
     AlertKind.nearLimitDown => '距跌停 ${threshold.toStringAsFixed(1)}% 内',
   };
+
+  /// 界面展示文案：成本类规则要带上**实际取的成本价**。
+  ///
+  /// ★ 成本类规则的 `threshold` 是 0（自动取台账成本），直接调 [describe]
+  ///   会显示成「跌破成本价」，但用户更想知道「跌破多少」。而如果台账里
+  ///   没有这只票，规则**永远不会触发**——这必须说出来，不能显示一个
+  ///   看起来正常的文案让用户以为在监控。
+  ///
+  /// 放在逻辑层而不是 UI 层，是为了能被纯 Dart 单测覆盖。
+  String describeWithCost(double? cost) {
+    if (!kind.needsCost) return describe();
+    if (cost == null || cost <= 0) {
+      return '${kind.label}（台账里没有成本，不会触发）';
+    }
+    return '${kind.label} ${cost.toStringAsFixed(2)}';
+  }
 }
 
 /// 一次触发。

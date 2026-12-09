@@ -240,6 +240,7 @@ void main() {
   });
 
   _barCountTests();
+  _autoScanTests();
   _fastPathTests();
 
   group('barsToOhlcv', () {
@@ -299,6 +300,41 @@ void _barCountTests() {
     test('深扫的 limit 不超过上限', () {
       expect(DeepScanner.maxDeep, 50);
       expect(DeepScanner.deepConcurrency, greaterThan(0));
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 面板自动扫描（第 2 项优化）
+// ---------------------------------------------------------------------------
+void _autoScanTests() {
+  group('面板自动扫描判定', () {
+    test('首次打开（无结果、未在跑、无错误）→ 扫', () {
+      expect(
+        shouldAutoScan(hasResult: false, running: false, hadError: false),
+        isTrue,
+      );
+    });
+
+    test('已有结果时不重扫（15 秒的等待不该重复付）', () {
+      expect(
+        shouldAutoScan(hasResult: true, running: false, hadError: false),
+        isFalse,
+      );
+    });
+
+    test('正在扫描时不重复请求', () {
+      expect(
+        shouldAutoScan(hasResult: false, running: true, hadError: false),
+        isFalse,
+      );
+    });
+
+    test('上次失败时不自动重试（避免一进来就反复打网络）', () {
+      expect(
+        shouldAutoScan(hasResult: false, running: false, hadError: true),
+        isFalse,
+      );
     });
   });
 }

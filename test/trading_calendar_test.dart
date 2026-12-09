@@ -191,7 +191,9 @@ void main() {
       TradingCalendar.setDayLoader((_) async => ['2026-12-07', '2026-12-08']);
       // 但快照时间戳是今天
       final today = fmtDate(nowCst());
-      TradingCalendar.setQuoteTimeLoader(() async => '${today.replaceAll('-', '')}093000');
+      TradingCalendar.setQuoteTimeLoader(
+        () async => '${today.replaceAll('-', '')}093000',
+      );
 
       final s = await TradingCalendar.nowSession();
       expect(s.isTradingDay, isTrue);
@@ -571,6 +573,36 @@ void main() {
       await e.add(rule('000001', AlertKind.priceAbove, 10));
       expect(await e.removeByCode('600519'), 2);
       expect(e.rules.length, 1);
+    });
+
+    // ------------------------------------------------------------------
+    // 界面文案（第 3 项：预警界面）
+    //
+    // 成本类规则的 threshold 是 0（自动取台账成本），直接 describe 会
+    // 显示成「跌破成本价」；但界面上必须让用户看到**具体的成本数字**，
+    // 否则他不知道规则到底在哪个价位响。台账里没这只票时更要明说
+    // 「不会触发」——不能显示一个看似正常的文案让人以为在监控。
+    // ------------------------------------------------------------------
+
+    test('价格类规则的文案就是 describe', () {
+      final r = rule('600519', AlertKind.priceBelow, 68.2);
+      expect(r.describeWithCost(null), '价格下穿 68.20');
+      // 价格类不看成本，传了也不影响
+      expect(r.describeWithCost(100), '价格下穿 68.20');
+    });
+
+    test('成本类规则带上实际成本价', () {
+      final r = rule('600519', AlertKind.breakCostDown, 0);
+      expect(r.describeWithCost(68.5), contains('68.50'));
+      expect(r.describeWithCost(68.5), contains('跌破成本'));
+    });
+
+    test('台账没有成本时明说「不会触发」', () {
+      final r = rule('600519', AlertKind.breakCostUp, 0);
+      final text = r.describeWithCost(null);
+      expect(text, contains('不会触发'), reason: '不能显示看似正常的文案让人以为在监控');
+      // 0 也当没有（成本为 0 没有金融意义）
+      expect(r.describeWithCost(0), contains('不会触发'));
     });
   });
 

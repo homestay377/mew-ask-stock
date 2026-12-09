@@ -1050,3 +1050,27 @@ bool _passesFilter(SnapshotRow r, ScreenFilter f) {
   if (f.maxPe != null && (r.pe == null || r.pe! > f.maxPe!)) return false;
   return true;
 }
+
+/// 选股面板打开时该不该自动扫描。
+///
+/// 抽到逻辑层是为了能被纯 Dart 单测覆盖——这条规则有明确的产品理由，
+/// 不该只写在 `initState` 的注释里：
+///
+/// **打开就扫，不让用户面对空列表。** 交互上用户想的是「今天有什么值得
+/// 看的」，不是「我要配置一个筛选器」。让他先填条件再点运行，等于把
+/// 配置负担甩给用户。
+///
+/// 三种情况不自动扫：
+///  - 已有结果：从别的页切回来不该重扫（15 秒的等待不该重复付）
+///  - 正在扫描：避免重复请求
+///  - 上次失败：避免一进来就反复打网络，等用户手动点重试
+bool shouldAutoScan({
+  required bool hasResult,
+  required bool running,
+  required bool hadError,
+}) {
+  if (running) return false;
+  if (hasResult) return false;
+  if (hadError) return false;
+  return true;
+}
