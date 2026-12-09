@@ -147,8 +147,22 @@ class TradingCalendar {
   /// 取数函数。启动时由 `main.dart` 接上真实实现；单测里可以注入假数据。
   static TradingDayLoader? _loader;
 
+  /// 实时行情时间戳的取数函数。
+  ///
+  /// 为什么需要它：交易日集合来自**日线**，而当天日线要到收盘后才有。
+  /// 早上 8 点查「今天是不是交易日」时，集合里根本没有今天——如果只看集合，
+  /// 就会把正常的交易日判成休市（这个 bug 真实发生过：周三早上判「休市」）。
+  ///
+  /// 实时快照能补上这个缺口：只要指数快照的时间戳是今天，今天**一定**是交易日。
+  /// 这是事实证据，比任何推断都可靠。
+  static Future<String?> Function()? _quoteTimeLoader;
+
   /// 接上取数函数。传 null 表示断开（单测里用来恢复初始状态）。
   static void setDayLoader(TradingDayLoader? loader) => _loader = loader;
+
+  /// 接上实时行情时间戳取数。传 null 恢复默认（不用实时证据）。
+  static void setQuoteTimeLoader(Future<String?> Function()? fn) =>
+      _quoteTimeLoader = fn;
 
   /// 交易日集合缓存（`yyyy-MM-dd` → true）。
   ///
@@ -174,7 +188,19 @@ class TradingCalendar {
   }) async {
     final days = await tradingDays(index: index);
     if (days == null || days.isEmpty) return null;
-    return days.contains(date);
+    if (days.contains(date)) return true;
+
+    // ★ 不在集合里要分三种情况，不能一律当成「休市」：
+    final sorted = days.toList()..sort();
+    if (date.compareTo(sorted.last) > 0) {
+      // 晚于数据最后一天：当天的日线还没生成。
+      // **绝不能判成休市**——否则每天早上 8 点查都会说「今天休市」。
+      return null;
+    }
+    if (date.compareTo(sorted.first) < 0) return null;
+
+    // 落在数据区间内却缺失 → 那是节假日（从日线缺口中推导出的事实）
+    return false;
   }
 
   /// 取交易日集合。取不到返回 null（不是空集合——空集合会被误读成「没有交易日」）。
@@ -222,9 +248,12 @@ class TradingCalendar {
       );
     }
     final date = fmtDate(t);
-    final trading = await isTradingDay(date);
+    // 报价自带的时间戳是**今天**的，这本身就是「今天是交易日」的证据，
+    // 不需要再问交易日集合（集合里可能还没有今天）。
+    final today = fmtDate(nowCst());
+    final trading = date == today ? true : await isTradingDay(date);
     if (trading == false) {
-      // 报价日期本身不是交易日：这只能是坏数据，不是「休市」。
+      // 报价日期不是交易日：这只能是坏数据，不是「休市」。
       return DaySession(
         state: SessionState.unknown,
         marketDate: date,
@@ -267,19 +296,59 @@ class TradingCalendar {
   }) async {
     final now = nowCst();
     final date = fmtDate(now);
+
+    // ★ 第一优先：实时行情的时间戳。
+    //
+    // 这是最硬的证据——如果指数快照的时间戳是今天，今天**一定**是交易日，
+    // 不管日线有没有生成。早上 8 点日线还没有，但快照从 9:15 起就有。
+    final quoteDate = await _todayFromQuote();
+    if (quoteDate != null && quoteDate == date) {
+      return DaySession(
+        state: sessionStateAt(now, market),
+        marketDate: date,
+        reason: '实时行情时间戳为今天，确认是交易日',
+      );
+    }
+
     final trading = await isTradingDay(date);
     if (trading == false) {
       return DaySession(
         state: SessionState.nonTradingDay,
         marketDate: date,
-        reason: '$date 不是交易日（周末或节假日）',
+        reason: '$date 不在交易日序列里（周末或节假日）',
       );
     }
-    return DaySession(
-      state: sessionStateAt(now, market),
-      marketDate: date,
-      reason: trading == null ? '交易日序列取不到，只按时间判定' : null,
-    );
+    if (trading == null) {
+      // ★ 判不出来时的兜底：**按交易日处理**。
+      //
+      // 这里的选择是不对称的：
+      //  - 真交易日误判成休市 → 用户以为今天没盘，错过一整天
+      //  - 真休市误判成交易日 → 界面显示「盘前/已收盘」，但数据本来就是
+      //    上一交易日的，分析结论不会错，只是措辞不准
+      //
+      // 后者的代价小得多，所以判不出来时选后者。
+      return DaySession(
+        state: sessionStateAt(now, market),
+        marketDate: date,
+        reason: '交易日序列没有今天（日线未生成），按交易日处理；'
+            '若今天实际休市，下方数据是上一交易日的',
+      );
+    }
+    return DaySession(state: sessionStateAt(now, market), marketDate: date);
+  }
+
+  /// 用实时快照的时间戳判断「今天」。取不到返回 null。
+  static Future<String?> _todayFromQuote() async {
+    final fn = _quoteTimeLoader;
+    if (fn == null) return null;
+    try {
+      final raw = await fn();
+      final t = parseQuoteTime(raw);
+      if (t == null) return null;
+      return fmtDate(t);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 最近一个已收盘交易日的日期（`yyyy-MM-dd`），判不出来返回 null。

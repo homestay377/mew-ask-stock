@@ -53,6 +53,16 @@ Future<void> main() async {
   // 交易日历的取数函数在这里接上：用上证指数日线的日期序列反推交易日。
   // 为什么不内置节假日表——表一定会过期，而过期的表会让程序「自信地」
   // 把交易日判成休市。指数日线里有的日期就是交易日，这是事实。
+  // 实时行情时间戳：判断「今天是不是交易日」时，日线还没生成（早上 8 点），
+  // 但指数快照已经有今天的日期。这是比日线更及时的证据。
+  TradingCalendar.setQuoteTimeLoader(() async {
+    try {
+      final q = await sharedStockSource.quote('sh000001');
+      return q.time;
+    } catch (_) {
+      return null;
+    }
+  });
   TradingCalendar.setDayLoader((index) async {
     final series = await StockSource().kline(index, period: 'day');
     final days = <String>[];

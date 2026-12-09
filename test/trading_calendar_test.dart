@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mewhub/stock/alert_runner.dart';
 import 'package:mewhub/stock/stock_alert.dart';
 import 'package:mewhub/stock/stock_ledger.dart';
+import 'package:mewhub/stock/data_quality.dart';
 import 'package:mewhub/stock/trading_calendar.dart';
 
 /// 交易日历 / 持仓台账 / 预警 三件套的回归测试。
@@ -101,7 +102,10 @@ void main() {
       TradingCalendar.clearCache();
       TradingCalendar.setDayLoader(null);
     });
-    tearDown(() => TradingCalendar.setDayLoader(null));
+    tearDown(() {
+      TradingCalendar.setDayLoader(null);
+      TradingCalendar.setQuoteTimeLoader(null);
+    });
 
     test('没接取数函数时返回 null（不知道），不是空集合', () async {
       // 「不知道」和「没有交易日」是两件事，不能混
@@ -113,7 +117,13 @@ void main() {
     test('注入取数函数后按集合判定', () async {
       TradingCalendar.setDayLoader((_) async => ['2026-12-07', '2026-12-08']);
       expect(await TradingCalendar.isTradingDay('2026-12-08'), isTrue);
-      expect(await TradingCalendar.isTradingDay('2026-12-06'), isFalse);
+      // 12-06 早于数据首日：不知道，不是「不是交易日」
+      expect(await TradingCalendar.isTradingDay('2026-12-06'), isNull);
+      // 区间内缺失才能确定是节假日。
+      // ★ 必须清缓存：tradingDays 有 12 小时缓存，换了 loader 也还是旧数据。
+      TradingCalendar.clearCache();
+      TradingCalendar.setDayLoader((_) async => ['2026-12-07', '2026-12-09']);
+      expect(await TradingCalendar.isTradingDay('2026-12-08'), isFalse);
     });
 
     test('取数抛异常时退回缓存，没有缓存则 null', () async {
@@ -121,10 +131,10 @@ void main() {
       expect(await TradingCalendar.tradingDays(), isNull);
     });
 
-    test('行情日期不在交易日序列里 → unknown，不是休市', () async {
-      // 周六的报价只可能是坏数据
-      TradingCalendar.setDayLoader((_) async => ['2026-12-07', '2026-12-08']);
-      final s = await TradingCalendar.sessionOfQuote('20261205100000');
+    test('行情日期落在数据区间内却缺失 → unknown，不是休市', () async {
+      // 12-08 在区间内（07 和 09 都有）却缺失 → 报价日期是节假日，属坏数据
+      TradingCalendar.setDayLoader((_) async => ['2026-12-07', '2026-12-09']);
+      final s = await TradingCalendar.sessionOfQuote('20261208100000');
       expect(s.state, SessionState.unknown);
       expect(s.reason, contains('不在交易日序列'));
     });
@@ -142,6 +152,64 @@ void main() {
       expect(s.state, SessionState.open);
       expect(s.marketDate, '2026-12-08');
       expect(s.isTradingDay, isTrue);
+    });
+
+    // ------------------------------------------------------------------
+    // 回归：2026-12-09（周三）早上 8:53 被误判成「休市」
+    //
+    // 根因：交易日集合来自日线，而当天日线要到收盘后才有。早上查「今天
+    // 是不是交易日」时集合里没有今天，于是被判成非交易日 → 界面显示休市。
+    //
+    // 这个 bug 的代价不对称：真交易日误判成休市，用户会错过一整天。
+    // ------------------------------------------------------------------
+
+    test('晚于数据最后一天 → null（不知道），不是 false（休市）', () async {
+      // 数据只到 12-08，问 12-09（第二天早上）
+      TradingCalendar.setDayLoader((_) async => ['2026-12-07', '2026-12-08']);
+      expect(
+        await TradingCalendar.isTradingDay('2026-12-09'),
+        isNull,
+        reason: '当天日线还没生成，不能断言「不是交易日」',
+      );
+    });
+
+    test('落在数据区间内却缺失 → false（真的节假日）', () async {
+      // 区间内缺失才能确定是节假日
+      TradingCalendar.setDayLoader(
+        (_) async => ['2026-12-07', '2026-12-09', '2026-12-10'],
+      );
+      expect(await TradingCalendar.isTradingDay('2026-12-08'), isFalse);
+    });
+
+    test('早于数据第一天 → null', () async {
+      TradingCalendar.setDayLoader((_) async => ['2026-12-07', '2026-12-08']);
+      expect(await TradingCalendar.isTradingDay('2026-12-01'), isNull);
+    });
+
+    test('实时行情时间戳是今天 → 确认交易日，不看日线集合', () async {
+      // 日线只到昨天（早上 8 点的真实情况）
+      TradingCalendar.setDayLoader((_) async => ['2026-12-07', '2026-12-08']);
+      // 但快照时间戳是今天
+      final today = fmtDate(nowCst());
+      TradingCalendar.setQuoteTimeLoader(() async => '${today.replaceAll('-', '')}093000');
+
+      final s = await TradingCalendar.nowSession();
+      expect(s.isTradingDay, isTrue);
+      expect(s.state, isNot(SessionState.nonTradingDay));
+    });
+
+    test('判不出交易日时按交易日处理，不显示休市', () async {
+      // 完全没有交易日数据，也没有行情
+      TradingCalendar.setDayLoader((_) async => null);
+      TradingCalendar.setQuoteTimeLoader(null);
+
+      final s = await TradingCalendar.nowSession();
+      expect(
+        s.state,
+        isNot(SessionState.nonTradingDay),
+        reason: '判不出来时宁可当交易日，也不能让用户以为今天没盘',
+      );
+      expect(s.reason, isNotNull);
     });
   });
 

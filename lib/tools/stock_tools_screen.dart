@@ -24,6 +24,7 @@ library;
 import 'dart:convert';
 
 import '../stock/formula_library.dart';
+import '../stock/market_card.dart';
 import '../stock/market_funnel.dart';
 import '../stock/stock_source.dart';
 import 'stock_tools_common.dart';
@@ -93,7 +94,7 @@ Map<String, AppTool> screenToolMap() {
           final r = await MarketFunnel.screen(filter: filter);
           final rows = [...r.rows]
             ..sort((a, b) => b.changePct.compareTo(a.changePct));
-          return jsonEncode({
+          final payload = {
             ...r.toJson(),
             'shown': rows.take(limit).length,
             'stocks': [for (final s in rows.take(limit)) s.toJson()],
@@ -101,7 +102,9 @@ Map<String, AppTool> screenToolMap() {
               'note': '还有 ${r.rows.length - limit} 只没列出，可以加条件收窄或提高 limit',
             if (r.totalScanned == 0)
               'hint': '全市场快照没取到，可能是网络问题。稍后重试，或直接用 screen_formula 传具体代码',
-          });
+          };
+          final card = screenMarketCard(payload);
+          return jsonEncode({if (card != null) 'card': card.toJson(), ...payload});
         } catch (e) {
           return jsonEncode({'error': '全市场扫描失败：$e'});
         }

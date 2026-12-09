@@ -8,6 +8,7 @@ import 'dart:convert';
 import '../core/util.dart';
 import '../stock/emotion_cycle.dart';
 import '../stock/mainline.dart';
+import '../stock/market_card.dart';
 import '../stock/ttl_cache.dart';
 import '../stock/news_signal.dart';
 import '../stock/life_line.dart';
@@ -44,14 +45,19 @@ Map<String, AppTool> marketToolMap() {
         'limit': intProp('每类返回条数，默认 8，上限 20'),
       }),
       promptHint:
-          '「今天涨得最好的板块」= 按 change_pct 从高到低，取 sectors 数组前几条；'
-          '**不要按 net_inflow_yi（主力净流入）排序**，那会给出完全不同的名单。'
-          '回答里引用板块时写清涨跌幅数字与该板块的领涨股，不要只写板块名。'
-          '市场问题里的指数、板块、涨停数、两融、龙虎榜、热榜数字必须来自这个工具，不要凭印象说「今天普涨」。'
-          '每个数字都要注明时间（as_of / date）与来源模块名。'
-          'errors 里出现的模块就是取不到，如实说明，不要用板块涨幅去反推涨停家数这类指标。'
-          '注意：北向资金的逐日净额接口当前返回全 0（额度披露已停），不要把它当有效数据用。'
-          'fast_news 是 7×24 快讯，引用带时间与关联股；billboard_seats 看游资/机构席位，买一席位不代表继续涨；limit_up_reason 是涨停股行业分布，集中在同一板块即当日主线，只看数量不臆测持续性。',
+          '★ 返回里带 `card`，指数/涨跌分布/板块/涨停/两融/龙虎榜/人气榜**已经画在卡片上**。\n'
+          '**不要把这些数字再复述一遍**——用户已经看到了。只说卡片上没有的判断。\n'
+          '\n'
+          '回答格式（务必短）：\n'
+          '· 一句话结论：今天市场是什么状态（强/弱/分化），不超过 40 字。\n'
+          '· 至多 2 条补充：卡片里看不出来的东西（比如「涨停集中在同一个板块」\n'
+          '  这种需要横看才能得出的判断）。\n'
+          '· **不要**逐条列指数、不要重复板块涨跌幅、不要念涨停股名单。\n'
+          '\n'
+          '口径：\n'
+          '· 「今天涨得最好的板块」= 按 change_pct 排序，**不要按 net_inflow_yi 排**。\n'
+          '· errors 里出现的模块就是取不到，如实说，不要用别的模块反推。\n'
+          '· 北向资金逐日净额接口返回全 0（额度披露已停），不要当有效数据用。',
       execute: (args) async {
         final wanted = asList(args['modules'])
             .map((e) => asStr(e).trim().toLowerCase())
@@ -139,7 +145,9 @@ Map<String, AppTool> marketToolMap() {
 
         if (errors.isNotEmpty) payload['errors'] = errors;
         payload['unavailable'] = ['北向资金逐日净额（接口返回全 0，额度披露已停）', '连板梯队细分（只有每只股的连板数）'];
-        return jsonEncode(payload);
+        // ★ 把数字摆进卡片，模型就不用再逐条复述了（见 market_card.dart）
+        final card = marketOverviewCard(payload);
+        return jsonEncode({if (card != null) 'card': card.toJson(), ...payload});
       },
     ),
 
@@ -247,7 +255,8 @@ Map<String, AppTool> marketToolMap() {
 
           if (errors.isNotEmpty) payload['errors'] = errors;
           TtlCache.put(cacheKey, payload);
-          return jsonEncode(payload);
+          final card = marketMainlineCard(payload);
+          return jsonEncode({if (card != null) 'card': card.toJson(), ...payload});
         } catch (e) {
           return jsonEncode({'error': '$e'});
         }
@@ -263,7 +272,11 @@ Map<String, AppTool> marketToolMap() {
           '判断「今天主线是什么 / 资金在哪个方向 / 哪个板块最强」时用它拿数据。',
       parameters: objectSchema({'top': intProp('候选板块数，默认 8，上限 15')}),
       promptHint:
-          '这是原始数据，**没有给你主线结论**——是不是主线、走到哪个阶段，由你判断，且必须引用下面这些数字作依据：\n'
+          '★ 返回里带 `card`，板块占比/阶段/中军**已经画在卡片上**。\n'
+          '**不要复述卡片里的数字**，只说判断：哪个板块够格当主线、为什么、还缺什么。\n'
+          '结论控制在 3 句以内。\n'
+          '\n'
+          '判断依据（自己心里用，不要逐条抄进回答）：\n'
           '\n'
           '判断「够不够格当主线」，主要看：\n'
           '· 市场整体有没有增量（marketSource.change_pct 明显为正才算放量）\n'
@@ -345,10 +358,12 @@ Map<String, AppTool> marketToolMap() {
 回答「今天能不能做」「该重仓还是空仓」「市场情绪怎么样」时用它拿数据。''',
       parameters: objectSchema({}),
       promptHint:
-          '这是原始数据，没有给你阶段结论——**阶段由你判断，并且必须引用上面的数字作为依据**。\n'
-          '· 判断时把几组数一起看：涨跌停比、连板高度、上涨占比、成交额环比。\n'
-          '· 不要只看指数涨跌：指数涨 2% 但只有 20 家涨停，那是权重拉抬，不是情绪好。\n'
-          '· 引用数字要准确，工具给多少就说多少，不要凑整、不要估。\n'
+          '★ 返回里带 `card`，涨跌停/连板高度/上涨占比/成交额环比**已经画在卡片上**。\n'
+          '**不要复述这些数字**。只给一句阶段判断 + 至多一条理由，40 字以内。\n'
+          '\n'
+          '判断口径（不要抄进回答）：\n'
+          '· 把几组数一起看：涨跌停比、连板高度、上涨占比、成交额环比。\n'
+          '· 不要只看指数涨跌：指数涨 2% 但只有 20 家涨停，那是权重拉抬。\n'
           '· 数不出结论就说「数据不支持判断」，不要硬给阶段。',
       execute: (args) async {
         try {
@@ -424,7 +439,8 @@ Map<String, AppTool> marketToolMap() {
             },
           };
           if (errors.isNotEmpty) payload['errors'] = errors;
-          return jsonEncode(payload);
+          final card = marketEmotionCard(payload);
+          return jsonEncode({if (card != null) 'card': card.toJson(), ...payload});
         } catch (e) {
           return jsonEncode({'error': '$e'});
         }
