@@ -239,6 +239,7 @@ void main() {
     });
   });
 
+  _barCountTests();
   _fastPathTests();
 
   group('barsToOhlcv', () {
@@ -261,6 +262,47 @@ void main() {
 // ---------------------------------------------------------------------------
 // 快路径与过滤（第 4 项优化）
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 深扫根数（第 1 项优化）
+// ---------------------------------------------------------------------------
+//
+// 这两个数字**必须不同**，而且各有各的理由：
+//  - 缠论 640：BARSLAST / SUMBARS / BACKSET 依赖左侧历史，窗口短了会在
+//    左沿凭空造中枢（见 chanlun.dart 顶部与 docs/chanlun-limits.md）
+//  - 选股 250：公式最长只到 MA60，多拉 390 根纯属浪费（实测慢一倍）
+//
+// 最危险的回归是有人「统一」这两个值：
+//  - 统一成 250 → 缠论结构错
+//  - 统一成 640 → 选股慢一倍
+// 所以这里钉死它们不相等，并且各自在合理区间。
+void _barCountTests() {
+  group('深扫根数', () {
+    test('选股用 250，不是缠论的 640', () {
+      // 缠论的 chanBarCount = 640 定义在 stock_source.dart，那里 import 了
+      // core/paths（依赖 path_provider），纯 Dart 单测加载不了。
+      // 所以这里用字面量钉住，并在注释里写明出处——CI 的 flutter test
+      // 环境能加载完整依赖，必要时可改成直接引用常量。
+      const chanBars = 640; // stock_source.dart: chanBarCount
+      expect(DeepScanner.screenBarCount, 250);
+      expect(
+        DeepScanner.screenBarCount,
+        isNot(chanBars),
+        reason: '两个值混用会出事：选股用 640 慢一倍，缠论用 250 结构会错',
+      );
+    });
+
+    test('250 根足够覆盖最长的选股公式（MA60）', () {
+      // 所有预置公式里最长的回看窗口是 MA60，250 根留了 4 倍余量
+      expect(DeepScanner.screenBarCount, greaterThan(60 * 2));
+    });
+
+    test('深扫的 limit 不超过上限', () {
+      expect(DeepScanner.maxDeep, 50);
+      expect(DeepScanner.deepConcurrency, greaterThan(0));
+    });
+  });
+}
+
 void _fastPathTests() {
   group('快路径判定', () {
     test('无条件时可用涨停池', () {
